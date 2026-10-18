@@ -1,0 +1,77 @@
+# MeowUI 接入参考（给 AI 与调用方）
+
+这组文档只覆盖**使用 MeowUI 写应用代码**：普通 Compose 应用与 libxposed 模块设置页。库内部实现规则见 [`AGENTS.md`](../../AGENTS.md)，这里不重复。
+
+对应 **0.2.0-rc01**。RC 阶段仅支持源码级接入，并使用最新 Miuix 快照。文中的行号与签名指向当前源码，API 以源码为准。
+
+## 阅读顺序
+
+1. 本页：两个入口、禁止事项、可信来源。
+2. [组件契约](component-contracts.md)：key、受控状态、Section id、写入失败、连接状态、平台边界，按功能族链到真实源码与组件手册。
+3. [配方与可编译示例](recipes.md)：普通应用与 Xposed 两条完整接入路径，直接链到仓库里能编译的文件。
+
+需要人类可读的完整说明时，权威文档是 [开始使用](../getting-started.md)、[组件手册](../components.md)、[libxposed 接入](../xposed.md)。
+
+## 两个入口
+
+| 入口 | 依赖 | `PreferenceStore` 来源 | 页面代码 |
+| --- | --- | --- | --- |
+| 普通 Android / Desktop 应用 | `meowui` | `rememberMeowPreferenceStore(name)`（Android）或 `rememberMeowPreferenceStore(directory, name)`（Desktop），再交给 `MeowPreferenceProvider` | 同一份 |
+| libxposed 设置页 | `meowui-xposed` | `setMeowXposedContent(preferenceName)`、`MeowXposedActivity` 或 `MeowXposedPreferenceHost` | 同一份 |
+
+- 当前仓库只有三个库模块：`meowui-core`、`meowui`、`meowui-xposed`。`meowui-core` 由 `meowui` 以 `api` 传递，调用侧不单独声明。
+- **普通应用只引入 `meowui`，不引入 `meowui-xposed`，也不依赖 libxposed。**
+- libxposed 接入仅适用于 Android；Desktop 没有也不会模拟 service。
+
+## 单份业务、双风格
+
+页面、`PreferenceKey`、回调与 Section 只写一份，`MeowTheme(appearance = appearance)` 根据外观状态选择 Material 3 Expressive 或 Miuix 原生实现。调用侧不写风格分支拼界面，也不接收底层私有控件类型。
+
+外观设置优先复用内置页面。以下为结构示意，`appearance` 和 `onAppearanceChange` 由宿主提供；存储映射的可编译写法见[配方](recipes.md)：
+
+```kotlin
+MeowTheme(appearance = appearance) {
+    MeowAppearancePage(
+        appearance = appearance,
+        onAppearanceChange = onAppearanceChange,
+    )
+}
+```
+
+主题和外观页共用同一份状态。通过 `MeowAppearanceLabels`、`MeowAppearanceOptions` 定制文案和选项；已有页面外壳时嵌入 `MeowAppearanceContent`。不要自行重画内置外观选项，也不要通过 `extraContent` 添加重复设置。
+
+同一份业务页面可放入普通应用的 `MeowPreferenceProvider` 或 Xposed 的 `setMeowXposedContent`；差别在 store 与宿主入口。
+
+## 禁止杜撰
+
+写代码前先在源码里确认名字与参数，不要凭印象补全：
+
+- 本组文档是常用入口的索引，不是完整 API 清单。未列出的 `MeowXxx` 函数、参数和枚举值，必须在当前源码或组件手册核实后才能使用。
+- 绑定 key 的重载按组件区分：switch / checkbox 用 `PreferenceKey<Boolean>`，slider 用 `PreferenceKey<Float>`，textInput 用 `PreferenceKey<String>`；popup / `choice` 可绑定存储支持的任意 `PreferenceKey<T>`，包括 `Int`、`Long` 和 `Set<String>`。需要其它交互形式时，用 `rememberMeowPreferenceValue` 与受控组件组合，不要把非 Float key 传给滑条。
+- 不把 `onWriteResult` 加给不提供它的函数。Android 侧它在 `MeowPreferenceProvider`、`setMeowXposedContent`、`MeowXposedPreferenceHost`、`MeowXposedActivity.onWriteResult` 上；`rememberMeowPreferenceWriter` 也有自己的可选 `onWriteResult`。
+- 不写“已发布坐标”“独立 Hook 制品”“Desktop 已全平台验证”。0.2 只在源码模式可用：需要 `includeBuild` 与已初始化的 Miuix 子模块，`meowui` 与 `meowui-xposed` 的 Maven 发布任务会主动拒绝执行。
+- 这些示例使用已有依赖即可接入；不要为切换两套风格再添加底层 UI 依赖或维护第二份页面。
+
+## 可信来源
+
+| 内容 | 位置 |
+| --- | --- |
+| key、store、写入结果契约 | [`PreferenceStore.kt`](../../meowui-core/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/core/preference/PreferenceStore.kt)、[`PreferenceKey.kt`](../../meowui-core/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/core/preference/PreferenceKey.kt) |
+| key 绑定与 Provider | [`MeowPreferenceBinding.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/preference/MeowPreferenceBinding.kt) |
+| 绑定 key 的组件实现 | [`MeowStoredPreferences.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowStoredPreferences.kt) |
+| 组件与 Section builder | [`MeowPreferences.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowPreferences.kt)、[`MeowPreferenceSectionScope.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowPreferenceSectionScope.kt) |
+| 主题入口 | [`MeowTheme.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/theme/MeowTheme.kt) |
+| Android 本地存储 | [`MeowDataStorePreferenceStore.android.kt`](../../meowui/src/androidMain/kotlin/io/github/lingqiqi5211/meowui/preference/MeowDataStorePreferenceStore.android.kt) |
+| Desktop 本地存储 | [`MeowDataStorePreferenceStore.desktop.kt`](../../meowui/src/desktopMain/kotlin/io/github/lingqiqi5211/meowui/preference/MeowDataStorePreferenceStore.desktop.kt) |
+| Xposed 页面入口 | [`MeowXposed.kt`](../../meowui-xposed/src/main/kotlin/io/github/lingqiqi5211/meowui/xposed/MeowXposed.kt) |
+| Xposed 存储与 Hook 进程 | [`LibXposedPreferenceStore.kt`](../../meowui-xposed/src/main/kotlin/io/github/lingqiqi5211/meowui/libxposed/LibXposedPreferenceStore.kt) |
+
+## 验证方式
+
+改动只涉及调用侧代码时，按自己的工程跑编译即可；在 MeowUI 仓库内改动示例后至少运行：
+
+```bash
+./gradlew :sample:compileDebugKotlin :meowui-xposed:compileDebugUnitTestKotlin
+```
+
+需要 `--offline` 时先确认依赖已经缓存。真机、截图与 ADB 检查不属于编译验证，未执行就不要声称通过。

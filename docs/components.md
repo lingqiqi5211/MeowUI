@@ -1,6 +1,19 @@
 # 组件手册
 
+组件调用侧分为两种入口，页面和 key 契约相同：
+
+| 接入方式 | 依赖 | `PreferenceStore` 来源 | 适用场景 |
+|---|---|---|---|
+| 普通 Android / Desktop 应用 | `meowui` | Android `rememberMeowPreferenceStore(name)`；Desktop `rememberMeowPreferenceStore(directory, name)`，或调用方自己的实现 | 普通应用、工具、Magisk 管理器 |
+| libxposed 设置页 / Hook | `meowui-xposed` | 设置页由 `setMeowXposedContent` 提供；Hook 进程使用 `createPreferenceStore` | libxposed 模块 |
+
+两种设置页入口使用相同的 `PreferenceKey`、组件、Section builder 和 `PreferenceWriteResult`；Hook 进程只读取或观察设置，不使用 Compose 页面组件。组件不暴露 DataStore、libxposed 或 Material/Miuix 私有类型；差异只在入口和存储后端。普通应用的内置 DataStore 只支持单进程，同一文件不能再由另一个 DataStore delegate 打开；存储加载失败会通过 `Disconnected` 与写入结果呈现，不会清空原文件。完整样例分别见[开始使用](getting-started.md)中的“普通应用：内置本地存储”章节与[libxposed 接入](xposed.md)。
+
 MeowUI 的公共组件只暴露一套业务 API。`MeowTheme` 根据 `MeowUiStyle.MaterialExpressive` 或 `MeowUiStyle.Miuix` 选择对应实现，调用侧不应编写两份页面。
+
+设置契约类型（`MeowUiStyle`、`PreferenceKey`、`PreferenceStore`、`InMemoryPreferenceStore`、`PreferenceWriteResult`）位于 KMP 模块 `meowui-core`，包名仍是 `io.github.lingqiqi5211.meowui.core[.preference]`；`meowui` 以 `api` 传递，组件页不需要额外依赖。Compose 组件同样只维护一份源码，位于 `meowui` 的 `commonMain`。
+
+给接入方 AI 的阅读顺序、契约索引和可编译示例见 [AI 接入参考](ai/README.md)。
 
 ## 组件总览
 
@@ -20,9 +33,72 @@ MeowUI 的公共组件只暴露一套业务 API。`MeowTheme` 根据 `MeowUiStyl
 
 ## 设置分组
 
-`MeowPreferenceSection` 会在首次显示前收集本组最终可见的全部项目，取得完整项目数后再统一绘制。Material 3 Expressive 因此能从第一帧就按最终位置计算单项、首项、中间项和末项圆角，不会先以错误数量或错误方向显示，再二次修正。
+`MeowPreferenceSection` 的 `content` 是普通构建器（不是 Composable）。每次组合都完整跑一趟，跑出来的就是这一帧最终可见的行，然后交给当前风格的渲染器：
 
-动态条件项建议使用稳定 key。绑定 `PreferenceKey` 的设置项会使用对应 key 保持身份稳定；自定义内容通过 `item(key = ...)` 显式提供稳定 key。
+- Material 3 Expressive 在首次绘制前就拿到最终数量，按最终位置计算单项、首项、中间项和末项圆角，不会先按错误数量显示、再二次修正。
+- Miuix 仍是原生分组卡片，条目就是这一趟声明的那几行。
+
+因为 `content` 不是 Composable，`if`、`for` 与空列表都按普通 Kotlin 语义生效：列表选出来是空的，分组自然变空；恢复后分组重新出现，不需要额外的“这一趟重跑了”声明。`stringResource`、`remember`、CompositionLocal 这类调用要么放在 `MeowPreferenceSection` 之前算好，要么放进行内的叶子 Composable。
+
+每个可见行必须有唯一 id，id 决定重排时的状态归属。标题相同但内容不同的行用不同 id 即可共存；同一趟里出现重复 id 会抛 `IllegalArgumentException`。
+
+```kotlin
+// 组合调用放在分组之前：这里算好，content 里就只剩普通 Kotlin。
+val sectionTitle = stringResource(R.string.section_features)
+
+MeowPreferenceSection(title = sectionTitle) {
+    switch(id = "enabled", title = "启用功能", key = SettingsKeys.Enabled)
+
+    action(id = "advanced", title = "高级选项", onClick = { openAdvanced() })
+
+    if (showAdvanced) {
+        slider(id = "intensity", title = "强度", key = SettingsKeys.Intensity)
+    }
+
+    // 普通 for 循环：列表为空就是没有这些行。
+    for (preset in presets) {
+        action(id = preset.id, title = preset.name, onClick = { apply(preset) })
+    }
+}
+```
+
+常用行有对应的短助手（见下一节 [行助手](#行助手)）；参数表覆盖不到的高级参数用 `item` 直接放顶层组件：
+
+```kotlin
+MeowPreferenceSection(title = "说明") {
+    item(id = "notice") {
+        Text("更改设置后重新启动目标应用。", modifier = Modifier.padding(16.dp))
+    }
+
+    // 需要 groups、optionLeading 等高级参数时，仍用顶层组件，行为和单用时一致。
+    item(id = "spinner", container = false) {
+        MeowPopupPreference(
+            title = "分组选项",
+            value = mode,
+            options = emptyList(),
+            groups = listOf(listOf("快", "均衡"), listOf("慢", "手动")),
+            onValueChange = { mode = it },
+        )
+    }
+}
+```
+
+`item` 的 `container` 为 true（默认）时由分区补上 Material 的条目容器；库内的 `MeowXxxPreference` 自己就是带容器的 ListItem，`item` 里放它们时传 `container = false`。自绘容器的内容（例如自带选中态色块的选项卡）同样传 false。
+
+### 行助手
+
+分组内可以直接用短助手，常用参数沿用下表对应组件的语义，第一个参数是必填的 `id`。助手未提供的高级参数通过 `item` 调用对应组件。带 `key` 的重载绑定 `PreferenceKey`，此时 `key` 只表示设置项写哪个 key，`id` 仍要单独给。
+
+| 助手 | 对应组件 |
+| --- | --- |
+| `action(id, title, …, onClick)` | `MeowActionPreference` |
+| `switch(id, title, checked, onCheckedChange)` / `switch(id, key, title)` | `MeowSwitchPreference` |
+| `checkbox(id, title, checked, onCheckedChange)` / `checkbox(id, key, title)` | `MeowCheckboxPreference` |
+| `slider(id, title, value, onValueChange)` / `slider(id, key, title)` | `MeowSliderPreference` |
+| `choice(id, title, value, options, onValueChange)` / `choice(id, key, title, options)` | `MeowPopupPreference` |
+| `textInput(id, title, value, onValueChange)` / `textInput(id, key, title)` | `MeowTextInputPreference` |
+
+分组外的位置仍然直接用这些组件，两处行为一致。分组的行只在这几个助手与 `item` 里声明：`content` 不是 Composable，直接在里面调用组件编译不过，写进 `item` 叶子的才属于分组。
 
 ## 触觉反馈
 
@@ -30,26 +106,10 @@ MeowUI 的公共组件只暴露一套业务 API。`MeowTheme` 根据 `MeowUiStyl
 
 ```kotlin
 MeowPreferenceSection(title = "功能") {
-    MeowSwitchPreference(
-        title = "启用功能",
-        key = SettingsKeys.Enabled,
-    )
+    switch(id = "enabled", title = "启用功能", key = SettingsKeys.Enabled)
 
     if (showAdvanced) {
-        MeowSliderPreference(
-            title = "强度",
-            key = SettingsKeys.Intensity,
-        )
-    }
-}
-```
-
-自定义内容必须通过 `item` 加入分组，并提供稳定 key：
-
-```kotlin
-MeowPreferenceSection(title = "说明") {
-    item(key = "notice") {
-        Text("更改设置后重新启动目标应用。", modifier = Modifier.padding(16.dp))
+        slider(id = "intensity", title = "强度", key = SettingsKeys.Intensity)
     }
 }
 ```
@@ -372,8 +432,8 @@ MeowSearchBar(
     // 库里一致的一块一块形态，组件只负责边距与系统栏/键盘让位。
     if (query.isNotBlank()) {
         MeowPreferenceSection {
-            results.forEach { item ->
-                MeowActionPreference(title = item.title, onClick = { onPick(item) })
+            for (result in results) {
+                action(id = result.id, title = result.title, onClick = { onPick(result) })
             }
         }
     }
@@ -438,7 +498,7 @@ MeowPreferencePage(
 
 页面内容滚动时，Material 3 Expressive 与 Miuix 会分别使用各自的顶栏滚动行为。顶栏展开、过渡和收起期间，背景应始终与正文表面连续。
 
-`MeowPreferenceScreen` 使用 `Column` + `verticalScroll`，分组也会收集并组合全部可见项，适合数量有限的设置页。大量动态数据应使用 `MeowScaffold` + `LazyColumn`，每条数据放进独立且带稳定 key 的 lazy item；把整份长列表放进一个 `MeowPreferenceSection` 不会获得懒加载。
+`MeowPreferenceScreen` 使用 `Column` + `verticalScroll`，每个分组在绘制前就把行定下来，适合数量有限的设置页。大量动态数据应使用 `MeowScaffold` + `LazyColumn`，每条数据放进独立且带稳定 key 的 lazy item；把整份长列表放进一个 `MeowPreferenceSection` 不会获得懒加载。
 
 `MeowPreferenceScreen`、`MeowPullToRefresh` 等库内容器自动接入顶栏滚动行为，调用侧不必重复接。自建滚动容器（`LazyColumn` / `verticalScroll`）想让顶栏跟随折叠时，在其祖先上加 `Modifier.meowScaffoldScroll()`（不在 `MeowScaffold` 内时为空操作）。`MeowPullToRefresh` 还会在顶栏折叠着时把下拉增量先喂给顶栏展开，展开完毕剩余才进入下拉刷新。
 
@@ -521,7 +581,7 @@ items.forEachIndexed { index, item ->
 }
 ```
 
-KernelSU 首页式状态卡/信息卡。默认是当前风格的普通卡面；`containerColor`/`contentColor` 给状态色调（内容色会作为 `LocalContentColor` 提供）；`onClick` 让整卡可点。`index`/`count` 适合条目数由数据决定、放进 `LazyColumn` 的列表卡——走不了 `MeowPreferenceSection` 编译期收集 DSL 的场景；组内间距由组件自动补齐。
+KernelSU 首页式状态卡/信息卡。默认是当前风格的普通卡面；`containerColor`/`contentColor` 给状态色调（内容色会作为 `LocalContentColor` 提供）；`onClick` 让整卡可点。`index`/`count` 适合条目数由数据决定、放进 `LazyColumn` 的列表卡——这样拿不到同一个分组里的连续位置，用这两个参数自己给；组内间距由组件自动补齐。
 
 ## Snackbar
 
@@ -602,6 +662,8 @@ MeowColorPaletteDialog(
 
 ## 外观设置页
 
+普通应用、Xposed recipe 与 Desktop 示例都应优先复用 `MeowAppearancePage`；已有页面外壳时使用 `MeowAppearanceContent`。通过 `labels`、`options` 和条目扩展槽定制，不通过 `extraContent` 重复绘制内置设置。完整接入示例见 [AI 配方](ai/recipes.md#外观页统一复用)。
+
 `MeowAppearance` 集中保存 UI 风格、深浅模式、动态取色、种子色、色彩风格、色彩标准、预测性返回偏好与界面缩放。把同一份状态交给主题和外观页即可：
 
 ```kotlin
@@ -616,10 +678,10 @@ MeowTheme(appearance = appearance) {
 
 - **头图**：默认显示内置的 `MeowAppearancePreview` —— 一块随主题实时着色的迷你界面，按设备形态自动切换（手机为竖屏单栏、展开态折叠屏为铰链双栏、平板为横屏侧栏布局）。`showPreview = false` 可去掉头图；`previewContent` 不为 null 时用自定义内容替换，同样不需要区分 Material 与 Miuix。
 - **按功能块裁剪**：`options: MeowAppearanceOptions` 决定显示哪些功能块——头图、主题色（色票、Monet 开关、色彩风格、色彩标准）、深浅模式、AMOLED、界面风格、悬浮底栏、模糊、预测式返回、界面缩放，默认 `All`；`None` 关掉全部，只剩调用侧自己的内容。一个分组里的功能块全关、也没有自定义条目时，整组连标题一起不显示。
-- **自定义条目**：`colorItems`、`interfaceItems` 是 `MeowPreferenceSectionScope` lambda，追加到「颜色」「界面」分组末尾，可用分组内的任何设置项；给了它们，对应分组就会显示。`extraContent` 追加在全部内置分组之后，可放整组。
+- **自定义条目**：`colorItems`、`interfaceItems` 是普通的 `MeowPreferenceSectionScope.() -> Unit`，追加到「颜色」「界面」分组末尾，可用分组内任何行助手；给了它们，对应分组就会显示。这个 lambda 不是 Composable，需要 `stringResource`、`remember` 或其它组合调用的内容，放进行内 `item(id) { ... }` 的叶子。`extraContent` 追加在全部内置分组之后，可放整组。
 - 界面缩放范围为 80%–110%，松开 Slider 后提交；系统字体缩放比例保持不变。
-- 源码 debug 路径的 `MeowPaletteStyle.Cmf` 固定使用 `MeowColorSpec.Spec2026`，两套 UI 都支持。utilities 6 对 TonalSpot、Neutral、Vibrant、Expressive 的 2026 请求会降为 2025，因此这四种风格只显示 2021 / 2025；直接传入 2026 时也归为 2025。其余风格继续使用 2021。色彩标准只有一个有效选项时不可切换，有多个选项时可打开菜单选择。色彩标准独立于 Material 3 Expressive 的组件、形状与动效。
-- release 与宿主 `includeBuild` 路径使用 Maven Miuix 0.9.4，外观页隐藏 2026 / CMF；直接传入或从设置恢复 `Spec2026` 时回退为 2025，`Cmf` 回退为 TonalSpot / 2025。不支持现代标准的其他风格仍回退为 2021。默认值不变，取色预览与实际主题采用相同规则。
+- 当前源码基线的 `MeowPaletteStyle.Cmf` 固定使用 `MeowColorSpec.Spec2026`，两套 UI 都支持。utilities 6 对 TonalSpot、Neutral、Vibrant、Expressive 的 2026 请求会降为 2025，因此这四种风格只显示 2021 / 2025；直接传入 2026 时也归为 2025。其余风格继续使用 2021。色彩标准只有一个有效选项时不可切换，有多个选项时可打开菜单选择。色彩标准独立于 Material 3 Expressive 的组件、形状与动效。
+- 直接构建与宿主 `includeBuild` 均使用固定 Miuix 源码及 utilities 6，不再使用 Maven 0.9.4 的旧配色适配路径。普通应用与 Xposed 的有效配色选项一致，默认值不变，取色预览与实际主题采用相同规则。RC 阶段仅支持源码级接入，并使用最新 Miuix 快照，见[开始使用](getting-started.md)。
 - `amoledDarkEnabled` 为 AMOLED 纯黑深色开关（背景与 surface 容器压成纯黑，保留 surfaceBright 卡片层次），叠加在深色模式上——深色生效时（含跟随系统进入深色）即应用；仅 Material 3 Expressive 分支生效并显示该开关，Miuix 分支忽略。
 - `blurEnabled`（默认开）控制顶栏与悬浮底栏的内置背景磨砂：在 `MeowScaffold` 内且设备支持 RuntimeShader 时，栏体对身后内容做模糊并叠半透明底色；关闭或设备不支持时自动回退不透明底色。该开关经 `MeowTheme(appearance = …)` 统一入口生效。模糊经 RuntimeShader 实现，Android 13 起可用（`MeowBlur.isSupported`）；更低版本外观页不显示模糊开关，主题也忽略 `blurEnabled`。
 - `floatingNavigationBarEnabled`（默认开）只保存偏好：应用的底栏按它选择 `MeowNavigationBarStyle.Floating` 或 `Standard`（sample 即如此）。外观页的界面分组有对应开关。
@@ -632,7 +694,7 @@ MeowTheme(appearance = appearance) {
 
 宿主自带顶栏与滚动容器（例如页面本身就是 `MeowNavHost` 里的一屏）时，用 `MeowAppearanceContent` 只嵌入选项正文，参数与 `MeowAppearancePage` 一致，去掉了页面壳。
 
-`MeowAppearancePage` 只是把公开组件按固定顺序拼装。需要不同的布局、增删设置项或改文案结构时，直接用同一批积木搭自己的页面，状态仍然是一份 `MeowAppearance`：
+只有内置页面及其 `labels`、`options`、条目扩展槽都无法满足布局需求时，才考虑组合基础组件实现自定义外观页；常规接入直接复用上述封装。自定义页面仍使用同一份 `MeowAppearance`：
 
 ```kotlin
 @Composable
@@ -668,13 +730,15 @@ fun MyAppearancePage(
 
         // 4. 其余选项照常用偏好分组组装
         MeowPreferenceSection(title = "界面") {
-            MeowPopupPreference(
+            choice(
+                id = "paletteStyle",
                 title = "调色板风格",
                 value = appearance.paletteStyle,
                 options = MeowPaletteStyle.entries,
                 onValueChange = { onChange(appearance.copy(paletteStyle = it)) },
             )
-            MeowSwitchPreference(
+            switch(
+                id = "predictiveBack",
                 title = "预测式返回",
                 checked = appearance.predictiveBackEnabled,
                 onCheckedChange = { onChange(appearance.copy(predictiveBackEnabled = it)) },

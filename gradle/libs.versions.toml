@@ -9,13 +9,19 @@ androidx-core = "1.19.1"
 activity-compose = "1.13.0"
 lifecycle = "2.11.0"
 compose = "1.12.1"
+# Compose Multiplatform 插件与 Material3：meowui 已改为 KMP。CMP 1.12.2 的 Compose 访问器在
+# Android 上映射到 androidx 1.13.0-alpha02，CMP Material3 1.13.0-alpha01 映射到
+# androidx material3 1.5.0-alpha27，因此 androidMain 再普通声明 beta01 让 Gradle 冲突解析选取。
+compose-multiplatform = "1.12.2"
+compose-material3-cmp = "1.13.0-alpha01"
 material3 = "1.5.0-beta01"
 miuix = "0.9.4"
 mavenPublish = "0.37.0"
 kotlinx-serialization = "1.11.0"
-materialKolor = "5.0.1"
 materialColorUtilities = "6.0.0"
 coroutines = "1.11.0"
+# 普通应用本地持久化：官方 DataStore Preferences KMP（Android + desktop JVM 同坐标）。
+datastore = "1.2.1"
 libxposed-api = "102.0.0"
 libxposed-service = "102.0.0"
 junit = "4.13.2"
@@ -36,22 +42,33 @@ compose-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview"
 compose-foundation = { module = "androidx.compose.foundation:foundation", version.ref = "compose" }
 # Icons 独立停留在最后发布的 1.7.8，不跟随 Compose UI 的版本号。
 compose-material-icons-extended = { module = "androidx.compose.material:material-icons-extended", version = "1.7.8" }
+# 共享层用 CMP 的同一份图标：上游把该 artifact 固定在 1.7.3，两端坐标各自解析。
+compose-material-icons-extended-cmp = { module = "org.jetbrains.compose.material:material-icons-extended", version = "1.7.3" }
 compose-material3 = { module = "androidx.compose.material3:material3", version.ref = "material3" }
+compose-material3-cmp = { module = "org.jetbrains.compose.material3:material3", version.ref = "compose-material3-cmp" }
+# 共享层用 CMP 坐标（同一份 .module 在 Android 与 Desktop 各自解析），不用已废弃的 compose.* 访问器。
+compose-runtime-cmp = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "compose-multiplatform" }
+compose-ui-cmp = { module = "org.jetbrains.compose.ui:ui", version.ref = "compose-multiplatform" }
+compose-foundation-cmp = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "compose-multiplatform" }
 
 miuix-ui = { module = "top.yukonga.miuix.kmp:miuix-ui", version.ref = "miuix" }
 miuix-preference = { module = "top.yukonga.miuix.kmp:miuix-preference", version.ref = "miuix" }
 miuix-icons = { module = "top.yukonga.miuix.kmp:miuix-icons", version.ref = "miuix" }
-miuix-blur-android = { module = "top.yukonga.miuix.kmp:miuix-blur", version.ref = "miuix" }
+miuix-blur = { module = "top.yukonga.miuix.kmp:miuix-blur", version.ref = "miuix" }
 miuix-nav = { module = "top.yukonga.miuix.kmp:miuix-nav", version.ref = "miuix" }
 
 androidx-navigationevent-compose = { module = "androidx.navigationevent:navigationevent-compose", version = "1.2.0" }
+# Desktop 的返回事件由 CMP 的 ui-backhandler 提供（Escape），Android 走系统返回。
+jetbrains-compose-ui-backhandler = { module = "org.jetbrains.compose.ui:ui-backhandler", version.ref = "compose-multiplatform" }
 kotlinx-serialization-core = { module = "org.jetbrains.kotlinx:kotlinx-serialization-core", version.ref = "kotlinx-serialization" }
 
-materialkolor = { module = "com.materialkolor:material-kolor", version.ref = "materialKolor" }
 material-color-utilities = { module = "com.materialkolor:material-color-utilities", version.ref = "materialColorUtilities" }
 
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
+kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
+
+datastore-preferences-core = { module = "androidx.datastore:datastore-preferences-core", version.ref = "datastore" }
 
 libxposed-api = { module = "io.github.libxposed:api", version.ref = "libxposed-api" }
 libxposed-service = { module = "io.github.libxposed:service", version.ref = "libxposed-service" }
@@ -66,6 +83,9 @@ androidx-test-espresso-core = { module = "androidx.test.espresso:espresso-core",
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 android-library = { id = "com.android.library", version.ref = "agp" }
+android-kotlin-multiplatform-library = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
+kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
 compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+compose-multiplatform = { id = "org.jetbrains.compose", version.ref = "compose-multiplatform" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 maven-publish = { id = "com.vanniktech.maven.publish", version.ref = "mavenPublish" }

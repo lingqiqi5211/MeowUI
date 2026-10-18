@@ -1,0 +1,135 @@
+# 组件契约
+
+按功能族索引：先说这条契约必须成立的条件，再指向真实源码与组件手册段落。参数语义以源码为准，手册给人类可读的解释。
+
+源码路径前缀：`core` = `meowui-core/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/core`，`ui` = `meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui`，`xposed` = `meowui-xposed/src/main/kotlin/io/github/lingqiqi5211/meowui`。
+
+## 1. key 与存储
+
+| 契约 | 源码 | 手册 |
+| --- | --- | --- |
+| `PreferenceKey<T : Any>` 携带名称、类型与默认值；支持 `Boolean`、`Int`、`Long`、`Float`、`String`、`Set<String>` | [`PreferenceKey.kt`](../../meowui-core/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/core/preference/PreferenceKey.kt) | [定义共享 key](../getting-started.md#定义共享-key) |
+| `PreferenceStore` 的 `read` / `observe` / `write` / `delete` / `clear` 与 `connectionState` | [`PreferenceStore.kt`](../../meowui-core/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/core/preference/PreferenceStore.kt) | [普通应用：内置本地存储](../getting-started.md#普通应用内置本地存储) |
+| 内存实现，仅用于预览与测试 | [`InMemoryPreferenceStore.kt`](../../meowui-core/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/core/preference/InMemoryPreferenceStore.kt) | 同上 |
+
+必须成立：
+
+- 同名 key 在所有进程中必须保持类型一致。不要依赖不同存储实现对类型冲突采用同一种报错方式；例如内存与本地存储会检查类型，Xposed 的读取失败可能按默认值回退。改名视为新 key，需要显式迁移。
+- 默认值就是“存储不可用时的行为”，必须是安全值：可疑功能默认关闭、上限默认保守。
+- `PreferenceKey` 与 `PreferenceStore` 都是 KMP 公共 API，签名里没有 Android 类型；调用侧不要为了拿值而持有 DataStore 或 SharedPreferences 类型。
+
+## 2. 绑定层
+
+| 契约 | 源码 | 手册 |
+| --- | --- | --- |
+| `MeowPreferenceProvider(store, onWriteResult, content)` 提供 store 与写入结果回调 | [`MeowPreferenceBinding.kt:28`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/preference/MeowPreferenceBinding.kt) | [开始使用](../getting-started.md#普通应用内置本地存储) |
+| `rememberMeowPreferenceValue` / `rememberMeowPreferenceState` 读并观察 | [`MeowPreferenceBinding.kt:47`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/preference/MeowPreferenceBinding.kt) | [受控组件](../getting-started.md#受控组件) |
+| `rememberMeowPreferenceConnectionState` 观察连接状态 | [`MeowPreferenceBinding.kt:80`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/preference/MeowPreferenceBinding.kt) | [连接状态](../xposed.md#连接状态) |
+| `rememberMeowPreferenceWriter` 返回普通写函数，自带可选 `onWriteResult` | [`MeowPreferenceBinding.kt:88`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/preference/MeowPreferenceBinding.kt) | 同上 |
+| `currentMeowPreferenceStore()` 取最近的 store，没有时抛错 | [`MeowPreferenceBinding.kt:41`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/preference/MeowPreferenceBinding.kt) | — |
+
+必须成立：
+
+- key 绑定组件必须在 `MeowPreferenceProvider`（普通应用）或 Xposed 宿主入口内使用；否则组合直接失败，不会静默读到默认值。
+- 同一 key 的写入串行执行：一个绑定实例上的连续写入按顺序落地，不并发覆盖。
+- 只能用一种写法：绑定 `key`，或自己持有 `value` + `onValueChange`。已经传了 `key` 时，不要在附加回调里再写同一个 key。
+
+## 3. Section 与行身份
+
+| 契约 | 源码 | 手册 |
+| --- | --- | --- |
+| `MeowPreferenceSection(modifier, title, content)`：`content` 是普通 builder，不是 Composable | [`MeowPreferences.kt:220`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowPreferences.kt) | [设置分组](../components.md#设置分组) |
+| `item` / `action` / `switch` / `checkbox` / `slider` / `choice` / `textInput` 的行助手 | [`MeowPreferenceSectionScope.kt:30`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowPreferenceSectionScope.kt) | [行助手](../components.md#行助手) |
+
+必须成立：
+
+- 每个可见行必须给唯一 `id: Any`。同一趟里重复 id 会抛 `IllegalArgumentException`；`id` 决定重排与状态归属，`key` 只决定写哪个设置。
+- `if`、`for`、空列表按普通 Kotlin 语义生效；Material 分支首次绘制就拿到最终行数并算出分段圆角，不会先画错再修正。
+- `stringResource`、`remember`、`LocalContext` 这类组合调用放在 `MeowPreferenceSection` 之前算好，或放进 `item { … }` 的叶子 Composable。直接在 builder 里调用 Composable 编译不过。
+- 库内 `MeowXxxPreference` 自带容器，`item` 里放它们时传 `container = false`；自绘容器的内容同样传 `false`。
+
+## 4. 开关、滑条、选择、文本
+
+| 功能族 | 绑定 key 的实现 | 受控实现 | 手册 |
+| --- | --- | --- | --- |
+| Switch | [`MeowStoredPreferences.kt:20`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowStoredPreferences.kt) | [`MeowPreferences.kt:395`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowPreferences.kt) | [Switch](../components.md#switch) |
+| Checkbox | [`MeowStoredPreferences.kt:49`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowStoredPreferences.kt) | [`MeowPreferences.kt:431`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowPreferences.kt) | [Checkbox](../components.md#checkbox) |
+| Slider | [`MeowStoredPreferences.kt:78`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowStoredPreferences.kt) | [`MeowPreferences.kt:468`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowPreferences.kt) | [Slider](../components.md#slider) |
+| Popup / 单选 | [`MeowStoredPreferences.kt:143`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowStoredPreferences.kt) | [`MeowPreferences.kt:639`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowPreferences.kt) | [Popup / Dropdown / Spinner](../components.md#popup--dropdown--spinner) |
+| Text input | [`MeowStoredPreferences.kt:173`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowStoredPreferences.kt) | [`MeowPreferences.kt:694`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowPreferences.kt) | [Text input](../components.md#text-input) |
+| Action | — | [`MeowPreferences.kt:341`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowPreferences.kt) | [Action](../components.md#action) |
+| Button | — | [`MeowPreferences.kt:742`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowPreferences.kt) | [Button](../components.md#button) |
+
+必须成立：
+
+- 绑定重载按组件区分：switch / checkbox 用 `PreferenceKey<Boolean>`，slider 用 `PreferenceKey<Float>`，textInput 用 `PreferenceKey<String>`；popup / `choice` 接受存储支持的任意 `PreferenceKey<T>`，包括 `Int`、`Long`、`Set<String>`。其它交互可通过值观察与受控组件组合。
+- 开关、复选、单选只提交一次：整行可点，内部控件不再触发同一操作。`onCheckedChange`、`onValueChange` 只做业务通知。
+- key 绑定滑条拖动期间显示草稿，松手才写一次；受控滑条的 `onValueChange` 则随值变化通知调用侧。`steps`、`valueText`、`showDefaultValue` / `defaultValue` 的语义两套风格一致。
+- 附加 `onCheckedChange` / `onValueChange` 表示交互通知，不代表保存成功。保存结果以 `onWriteResult` 为准，不能在附加回调中直接显示成功。
+- 文本输入在 Dialog 里确认后才提交，取消不写。
+
+## 5. 写入失败与连接状态
+
+| 结果 | 含义 | 页面必须做的 |
+| --- | --- | --- |
+| `PreferenceWriteResult.Success` | 已提交 | 不需要提示 |
+| `PreferenceWriteResult.NotConnected` | 当前没有可用连接（service 未绑定、存储未就绪） | 说明“没有保存” |
+| `PreferenceWriteResult.Failure(cause)` | 写入失败，`cause` 保留原始异常 | 显示错误并记录 `cause` |
+
+必须成立：
+
+- 每个写入路径都要有可见失败渠道：`MeowPreferenceProvider(onWriteResult = …)`、`setMeowXposedContent(onWriteResult = …)`、`MeowXposedPreferenceHost(onWriteResult = …)` 或 `MeowXposedActivity.onWriteResult`。
+- 失败不得被吞掉，也不得显示成“保存成功”。推荐用 `MeowTip(style = MeowTipStyle.Error)` 就地显示，并允许用户关闭。
+- 连接状态为 `Connecting`、`Connected`、`Disconnected(cause)`。`Disconnected` 时 key 绑定组件自动禁用；`Connecting` 不自动禁用。内置 DataStore 在首次加载前读取默认值，写入等待加载结果；Xposed 没有同样的等待保证，无可用后端时返回 `NotConnected`。
+- 普通应用的 DataStore 入口是单进程的：同一文件不要再由另一个 DataStore delegate 打开，也不要自己关闭返回的 store。
+
+源码：[`PreferenceStore.kt`](../../meowui-core/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/core/preference/PreferenceStore.kt)、[`MeowStoredPreferences.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowStoredPreferences.kt)。手册：[写入结果](../xposed.md#写入结果)、[连接状态](../xposed.md#连接状态)、[Tip](../components.md#tip)。
+
+## 6. 页面与主题
+
+| 契约 | 源码 | 手册 |
+| --- | --- | --- |
+| `MeowTheme(style, darkTheme, dynamicColor, seedColor, paletteStyle, dimensions, content)` | [`MeowTheme.kt:213`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/theme/MeowTheme.kt) | [一次编写，两套 UI](../getting-started.md#一次编写两套-ui) |
+| `MeowTheme(appearance, dimensions, content)` 用统一 `MeowAppearance` | [`MeowTheme.kt:242`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/theme/MeowTheme.kt) | [外观设置页](../components.md#外观设置页) |
+| `MeowPreferencePage(title, …, content)` 顶栏 + 可滚动设置内容 | [`MeowPreferencePage.kt:14`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowPreferencePage.kt) | [Preference page](../components.md#preference-page) |
+| `MeowTip(message, title, style, actionText, onAction)` | [`MeowFeedback.kt:58`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowFeedback.kt) | [Tip](../components.md#tip) |
+
+必须成立：
+
+- 外观设置复用 `MeowAppearancePage(appearance, onAppearanceChange, …)`，已有顶栏和滚动容器时用 `MeowAppearanceContent`；主题和页面共用一份 `MeowAppearance`。页面不保存设置，宿主处理回调与写入结果，用 `labels`/`options` 定制，不重复实现内置选项。
+- 页面外层必须有一个 `MeowTheme`；库内组件读取当前风格与配色，没有主题会抛错。
+- 配色、间距、形状来自 `MeowTheme.colors` / `typography` / `shapes` / `dimensions`，不要在组件里散落相近的魔法值。
+- 子页面返回按钮通过 `MeowPreferencePage(onBackClick = …)` 获得风格原生形态。
+- 图标按钮提供 `contentDescription`；选择、开关与导航项带正确角色与选中状态。
+
+## 7. 平台边界
+
+| 边界 | 普通应用 | Xposed |
+| --- | --- | --- |
+| 可用模块 | `meowui` | `meowui-xposed`（传递 `meowui`） |
+| 存储入口 | `rememberMeowPreferenceStore` / `meowPersistentPreferenceStore` | `setMeowXposedContent` / `MeowXposedPreferenceHost` / `MeowXposedActivity` / `XposedModule.createPreferenceStore` |
+| 远程连接 | 不需要 | 设置页通过 `XposedServicePreferenceStore` 跟随 service；Hook 侧通过 `XposedModule.getRemotePreferences` 创建 `XposedModulePreferenceStore`，不绑定设置页 service |
+| 生命周期 | store 由库复用，不关闭 | `XposedServicePreferenceStore` 必须由持有者 `close()`；`MeowXposedPreferenceHost` 已在 `onDispose` 关闭 |
+| 平台 | Android + Desktop（Desktop 只验证过 Windows 部分交互） | 仅 Android |
+
+必须成立：
+
+- Hook 回调不依赖 Compose、Activity 或设置页生命周期；长期 store 只创建一次，collector 不重复启动。
+- `preferenceName` 非空，设置进程与 Hook 进程使用同一个值。
+- Desktop 侧没有 libxposed，也没有 `MeowActivity`/`setMeowContent`；Desktop 入口自己开窗口。
+
+源码：[`MeowXposed.kt`](../../meowui-xposed/src/main/kotlin/io/github/lingqiqi5211/meowui/xposed/MeowXposed.kt)、[`LibXposedPreferenceStore.kt`](../../meowui-xposed/src/main/kotlin/io/github/lingqiqi5211/meowui/libxposed/LibXposedPreferenceStore.kt)、[`MeowDataStorePreferenceStore.android.kt`](../../meowui/src/androidMain/kotlin/io/github/lingqiqi5211/meowui/preference/MeowDataStorePreferenceStore.android.kt)、[`MeowDataStorePreferenceStore.desktop.kt`](../../meowui/src/desktopMain/kotlin/io/github/lingqiqi5211/meowui/preference/MeowDataStorePreferenceStore.desktop.kt)。手册：[Hook 进程](../xposed.md#hook-进程)、[手动管理设置进程存储](../xposed.md#手动管理设置进程存储)。
+
+## 8. 其他功能族
+
+| 功能族 | 源码 | 手册 |
+| --- | --- | --- |
+| Dialog（Alert / 单选 / 多选 / 文本 / Loading） | [`MeowDialogs.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowDialogs.kt) | [Dialog](../components.md#dialog) |
+| 顶栏与图标菜单 | [`MeowTopBar.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowTopBar.kt) | [顶栏图标与菜单 Popup](../components.md#顶栏图标与菜单-popup) |
+| Tab / 底栏 / 导航分页 | [`MeowNavigation.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowNavigation.kt)、[`MeowNavigationPager.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowNavigationPager.kt) | [Tab](../components.md#tab)、[普通与悬浮底栏](../components.md#普通与悬浮底栏) |
+| 页面栈 | [`MeowNavHost.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowNavHost.kt) | [页面栈](../components.md#页面栈) |
+| 搜索 | [`MeowSearchBar.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowSearchBar.kt) | [搜索框](../components.md#搜索框) |
+| Bottom Sheet / 卡片 / 自适应布局 | [`MeowBottomSheet.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowBottomSheet.kt)、[`MeowCard.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowCard.kt)、[`MeowAdaptiveLayout.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowAdaptiveLayout.kt) | [Bottom Sheet](../components.md#bottom-sheet)、[内容卡片](../components.md#内容卡片)、[自适应布局](../components.md#自适应布局) |
+| Snackbar / 下拉刷新 | [`MeowSnackbar.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowSnackbar.kt)、[`MeowFeedback.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowFeedback.kt) | [Snackbar](../components.md#snackbar)、[下拉刷新](../components.md#下拉刷新) |
+
+这一族同样受上面七节约束：稳定 key、单一点击语义、状态由调用侧持有、写入失败可见。

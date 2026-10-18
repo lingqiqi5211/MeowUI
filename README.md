@@ -8,7 +8,7 @@ MeowUI 是一套 **双风格 Compose UI 样式库**：业务层只编写一份�
 
 - **一次编写，两套 UI**：调用侧不维护 Material 与 Miuix 两份页面，风格分支全部封装在库内部，公共 API 不暴露任何 Material 或 Miuix 类型。
 - **成套外观设置页**：内置 `MeowAppearancePage`，包含主题预览头图（按手机/折叠屏/平板自适应，可关闭或自定义）、色票取色、深浅模式、调色板风格与色彩标准、界面风格切换、预测式返回偏好与界面缩放；也可以用同一批积木（`MeowAppearancePreview`、`MeowColorPicker`、`MeowTabRow`、偏好分组）搭建完全自定义的外观页。
-- **主题可定制**：种子色经 tonal palette 展开为完整 MD3 配色，Miuix 分支经 Monet 引擎生成同源配色（可整体关闭 Monet 回到 Miuix 原生配色）；支持多种调色板风格、2021/2025 色彩标准（源码 debug 另含 2026 与 CMF）、系统动态取色与统一取色窗口；浅深色与配色切换在两个分支都做逐色平滑过渡，系统栏亮暗自动跟随主题。
+- **主题可定制**：种子色经 tonal palette 展开为完整 MD3 配色，Miuix 分支经 Monet 引擎生成同源配色（可整体关闭 Monet 回到 Miuix 原生配色）；支持多种调色板风格、2021/2025 色彩标准及 CMF 的 2026 标准、系统动态取色与统一取色窗口；浅深色与配色切换在两个分支都做逐色平滑过渡，系统栏亮暗自动跟随主题。
 - **设置项直接绑定 key**：常用组件只需传入 `title`、`key` 和必要选项，即可自动读取、观察并写回设置；写入结果通过 `PreferenceWriteResult` 统一上报。也全部提供受控（`value` + 回调）版本。
 - **各自遵循原生体系**：Material 分支使用 Material 3 Expressive 组件、segmented 圆角与 Expressive 动效（悬浮底栏为滑动胶囊指示器）；Miuix 分支使用 Miuix 官方组件、squircle 与滚动反馈。
 - **完整设置页组件**：设置分组与列表、Dialog、Popup、可滚动大标题顶栏（含返回键与图标菜单）、Tab、普通/悬浮底栏、Bottom Sheet、Tip 和下拉刷新。
@@ -19,16 +19,22 @@ MeowUI 是一套 **双风格 Compose UI 样式库**：业务层只编写一份�
 | 构件 | 用途 |
 | --- | --- |
 | `meowui` | 双 UI 主题、全部 Compose 组件、外观设置页、偏好绑定与 Blur；**不依赖 libxposed，任何 Compose 应用可直接使用** |
+| `meowui-core` | 平台无关核心（KMP：Android + desktop JVM）：`MeowUiStyle`、`PreferenceKey`、`PreferenceStore` 与内存实现；由 `meowui` 以 `api` 传递，调用侧不需要单独声明 |
 | `meowui-xposed` | libxposed 集成：设置 Activity/Compose 入口 + Hook 进程的远程设置连接 |
-| `sample` | 两套 UI 与公开 API 的预览应用（仅演示用，不发布） |
+| `sample` | Android 双 UI 与公开 API 的预览应用（仅演示用，不发布） |
+| `sample-desktop` | Desktop 双 UI 示例及真实窗口交互验证（仅演示用，不发布） |
+
+`meowui-core` 的核心实现位于 `commonMain`；`meowui` 的组件、主题、设置绑定与两套适配同样只在 `commonMain` 维护一份，Android 侧仅保留 Activity 与系统/窗口能力的平台实现。Desktop 示例 `sample-desktop` 使用相同的共享 UI；Windows 已验证复用内置外观页后的双风格设置写入、搜索、导航、深浅主题和空 backdrop 回退（49 项通过）。尚未验证 macOS / Linux，也不代表全部组件均已完成桌面验收。普通应用接入 `meowui`、Xposed 接入 `meowui-xposed` 的单入口方式不变，两边使用同一份组件文档，仅 `PreferenceStore` 与入口不同。
 
 ## 引入
+
+本页示例对应 **0.2.0-rc01 源码预发布版**，包括新的 Section 构建器。下列坐标只用于源码替换，尚未上传 Maven 仓库；普通应用与 Xposed 都需要配置下文的 `includeBuild`。
 
 ### Xposed 模块（设置页与 Hook 进程同一构件）
 
 ```kotlin
 dependencies {
-    implementation("io.github.lingqiqi5211.meowui:meowui-xposed:0.1.5")
+    implementation("io.github.lingqiqi5211.meowui:meowui-xposed:0.2.0-rc01")
 }
 ```
 
@@ -36,28 +42,40 @@ dependencies {
 
 ```kotlin
 dependencies {
-    implementation("io.github.lingqiqi5211.meowui:meowui:0.1.5")
+    implementation("io.github.lingqiqi5211.meowui:meowui:0.2.0-rc01")
 }
 ```
 
-用 `MeowPreferenceProvider` 提供一个 `PreferenceStore` 实现（内存版 `InMemoryPreferenceStore` 可直接用；持久化版按需包装 SharedPreferences、DataStore 或你自己的配置通道，比如 Magisk 管理器的守护进程配置），其余用法与 Xposed 场景完全一致：
+用 `MeowPreferenceProvider` 提供一个 `PreferenceStore`。普通应用推荐使用库内置的 DataStore 入口；它在 Android 使用应用私有目录，在 Desktop 使用调用方指定的配置目录：
 
 ```kotlin
 setMeowContent {
+    val store = rememberMeowPreferenceStore("settings") // Android
     MeowPreferenceProvider(store) {
-        MeowTheme(appearance = appearance) {
-            // MeowPreferencePage / MeowAppearancePage / ...
+        MeowTheme(style = MeowUiStyle.MaterialExpressive) {
+            SettingsPage()
         }
     }
 }
 ```
 
+Desktop 将目录显式传入：
+
+```kotlin
+val store = rememberMeowPreferenceStore(
+    directory = File(System.getProperty("user.home"), ".my-app"),
+    name = "settings",
+)
+```
+
+如果应用已有 DataStore、DataStore delegate 或其他配置通道，也可以自行实现 `PreferenceStore`；同一个文件只能选择一个 DataStore 实例，不能同时用 `meowPersistentPreferenceStore` 和同文件的 `preferencesDataStore`。普通应用入口不依赖 libxposed。
+
 ### 源码级接入（composite build）
 
-可以通过 composite build 接入 MeowUI 源码，Miuix 依赖从 Maven Central 解析：
+可以通过 composite build 接入开发树，MeowUI 和 Miuix 都从源码构建：
 
 ```bash
-git clone --recurse-submodules https://github.com/lingqiqi5211/MeowUI.git
+git clone --branch v0.2.0-rc01 --recurse-submodules https://github.com/lingqiqi5211/MeowUI.git
 ```
 
 然后在宿主项目的 `settings.gradle.kts` 中加入（路径按实际目录调整）：
@@ -66,23 +84,25 @@ git clone --recurse-submodules https://github.com/lingqiqi5211/MeowUI.git
 includeBuild("../MeowUI")
 ```
 
-依赖坐标保持不变，Gradle 会把 `io.github.lingqiqi5211.meowui:*` 替换为源码工程。只有直接构建本仓库时，Miuix 才通过 submodule 参与源码构建。
+依赖坐标保持上面的写法，Gradle 会把 `io.github.lingqiqi5211.meowui:*` 替换为源码工程。普通 Android 宿主无需改为 KMP。已验证普通应用宿主编译与递归 Miuix 源码替换；Xposed 的库内测试通过，独立外部 Xposed 宿主仍待验证。
 
 **注意事项：**
 
-- **submodule 初始化**：直接构建本仓库前执行 `git submodule update --init --recursive`；宿主 `includeBuild` 接入不要求检出 Miuix 子模块。
-- **Android SDK 定位**：直接构建本仓库时，MeowUI 会把自己 `local.properties` 里的 `sdk.dir` 同步给 miuix，保留其中其他属性；若 MeowUI 目录下没有这份文件（如 CI 环境），请保证 `ANDROID_HOME` 已设置。
-- **工具链对齐**：复合构建运行在宿主 Gradle 上。以本仓库的 `gradle/wrapper/gradle-wrapper.properties`、`.java-version` 与 `gradle/libs.versions.toml` 为准；当前配置为 Gradle 9.8.1、JDK 25、AGP 9.4.1、Kotlin 2.4.21，字节码目标仍为 JVM 21。
-- **宿主的 Miuix 版本**：按 Maven 依赖解析规则选择；宿主另行声明版本可能改变最终解析结果，需要核对兼容性。
-- **源码冷构建**：直接构建本仓库时包含 Miuix 源码编译；宿主 `includeBuild` 接入不包含这一层源码构建。
-- **工程名避让**：复合构建树内的工程名不要与 `meowui`、`miuix` 只差大小写（Windows 不区分大小写，类型安全访问器的生成文件会撞名）。
+- **submodule 初始化**：直接构建和宿主 `includeBuild` 都要求执行 `git submodule update --init --recursive`。
+- **Android SDK 定位**：MeowUI 会把自己 `local.properties` 里的 `sdk.dir` 同步给 Miuix，保留其他属性；也可以设置 `ANDROID_HOME`。Windows 的 `local.properties` 路径需符合 Java Properties 转义规则，使用正斜杠可避免反斜杠转义问题。
+- **工具链对齐**：复合构建运行在宿主 Gradle 上，以本仓库的 wrapper、`.java-version` 与版本目录为准：Gradle 9.8.1、JDK 25、AGP 9.4.1、Kotlin 2.4.21，字节码 JVM 21。
+- **源码构建要求**：两种接入均包含 Miuix 源码编译。当前上游发布插件会调用 Git，宿主需位于有提交的 Git 仓库中，否则配置可能失败。
+- **工程名避让**：复合构建树内工程名不要与 `meowui`、`miuix` 只差大小写，避免 Windows 生成文件冲突。
 
-### 依赖的 miuix 版本
+### 开发依赖与发行状态
 
-- **本仓库 debug 构建**：submodule 固定到上游 `main` 的提交 `292d8ec6e5850ab2af72cce2b90cbd4a6a42e175`，包含 0.9.4 之后尚未发布的修复。
-- **release 与宿主 `includeBuild` 接入**：使用 Maven **0.9.4**，release 不替换为子模块源码，保证 AAR 与发布 POM 的二进制 API 一致。
+`meowui.miuix.mode=source` 是当前唯一支持的模式：固定子模块提交 `8972f941c194bd3c4e14c34543d5ebc7b39e40da`，配合 utilities 6。直接构建与宿主接入使用同一功能基线，不再按 debug / release 或宿主切换到 Maven 0.9.4。
 
-debug 源码路径额外包含未发布的导航焦点、Pager 手势与 Blur 修复，Maven 0.9.4 不包含这些后续修复。源码 debug 的 CMF 调色板使用 2026 色彩标准，两种 UI 风格均使用 utilities 6 生成配色；普通现代调色板的 2026 请求会由上游降为 2025，外观页只显示实际生效的标准。release 与宿主路径保留 MaterialKolor 5 / Miuix 0.9.4，`Spec2026` 回退为 2025，`Cmf` 回退为 TonalSpot / 2025，外观页隐藏不可用选项。其余不支持现代标准的调色板继续使用 2021。BreadcrumbBar 与配色生成器的版本差异通过编译期适配隔离。上游新增桌面窗口模块不接入 Android 组件 API。
+CMF 使用 2026 标准；TonalSpot、Neutral、Vibrant、Expressive 的 2026 请求归为 2025，页面只显示实际有效的标准。其他不支持现代标准的调色板使用 2021。取色预览与实际主题规则一致。
+
+Compose Multiplatform 插件为 1.12.2，CMP Material3 为 1.13.0-alpha01；Android 保留 Material3 1.5.0-beta01，实际解析的 Compose runtime / UI / foundation 为 1.13.0-alpha02，Desktop 为 1.13.0-alpha01。版本声明见 `gradle/libs.versions.toml`。
+
+**RC 阶段仅支持源码级接入，并使用最新 Miuix 快照。** 本次固定为 `0.9.4-8972f941-SNAPSHOT` 对应源码。Maven 发布暂不开放。
 
 ## 最小示例
 
@@ -118,7 +138,8 @@ class SettingsActivity : ComponentActivity() {
             ) {
                 MeowPreferencePage(title = "模块设置") {
                     MeowPreferenceSection(title = "界面") {
-                        MeowPopupPreference(
+                        choice(
+                            id = "uiStyle",
                             title = "界面风格",
                             key = SettingsKeys.UiStyle,
                             options = listOf("material", "miuix"),
@@ -129,11 +150,9 @@ class SettingsActivity : ComponentActivity() {
                     }
 
                     MeowPreferenceSection(title = "功能") {
-                        MeowSwitchPreference(
-                            title = "启用功能",
-                            key = SettingsKeys.Enabled,
-                        )
-                        MeowPopupPreference(
+                        switch(id = "enabled", title = "启用功能", key = SettingsKeys.Enabled)
+                        choice(
+                            id = "mode",
                             title = "运行模式",
                             key = SettingsKeys.Mode,
                             options = listOf("balanced", "performance"),
@@ -146,18 +165,19 @@ class SettingsActivity : ComponentActivity() {
 }
 ```
 
-分组内容是 `@Composable` DSL，行参数可以直接使用 `stringResource` 等资源调用；子页面顶栏通过 `MeowPreferencePage(onBackClick = ...)` 获得风格原生的返回按钮。
+分组内容是普通构建器，`stringResource`、`remember` 等组合调用应放在 `MeowPreferenceSection` 之前，或放进 `item` 的叶子内容；子页面顶栏通过 `MeowPreferencePage(onBackClick = ...)` 获得风格原生的返回按钮。
 
 完整的外观设置能力（统一状态 `MeowAppearance` + 默认页 `MeowAppearancePage` + 自定义外观页指引）见[组件手册的「外观设置页」章节](docs/components.md#外观设置页)。
 
 ## 文档
 
 - [文档目录](docs/README.md)
+- [接入参考（给 AI）](docs/ai/README.md)
 - [开始使用](docs/getting-started.md)
 - [组件手册](docs/components.md)
 - [libxposed 接入](docs/xposed.md)
 - [双 UI 设计规范](docs/design-guidelines.md)
 
-运行 `sample` 模块可在同一部设备上对比两套风格的真实效果（`./gradlew :sample:assembleDebug`）。
+运行 `sample` 模块可在同一部 Android 设备上对比两套风格（`./gradlew :sample:assembleDebug`）。Desktop 示例使用 `./gradlew :sample-desktop:run`；需要可见桌面会话的交互验证使用 `./gradlew :sample-desktop:runAutomation`。示例当前使用内存设置，退出进程后不保存。
 
 许可证见 [LICENSE](LICENSE)。

@@ -13,9 +13,9 @@
 
 | 改动内容 | 所属位置 |
 | --- | --- |
-| 类型化 key、存储接口、无 UI 状态 | `meowui` 的 `core` 包 |
-| 双 UI 主题与 Compose 组件 | `meowui` 的 `component` / `theme` 包 |
-| 模糊与无模糊回退 | `meowui` 的 `blur` 包 |
+| 类型化 key、存储接口、无 UI 状态 | `meowui-core/src/commonMain` 的 `core` 包 |
+| 双 UI 主题与 Compose 组件 | `meowui/src/androidMain` 的 `component` / `theme` 包（共享 UI 迁移尚未完成） |
+| 模糊与无模糊回退 | `meowui` 的 `theme/MeowBlur` 与相关组件 |
 | libxposed 远程设置连接 | `meowui-xposed` 的 `libxposed` 包 |
 | 设置 Activity 与 Compose 生命周期组合 | `meowui-xposed` 的 `xposed` 包 |
 | 公开 API 的实际预览 | `sample` |
@@ -52,7 +52,7 @@
 - README 只保留项目介绍、模块选择、引入方式、最小 key 绑定示例和文档入口。
 - 详细接入、组件与设计说明写入 `docs/`。
 - 文档中的函数名、类型名、参数名和模块关系必须与当前源码一致。
-- MeowUI 尚未发布 Maven Central 或可确认的 JitPack 坐标；发布前不得写入虚构依赖。
+- 0.2 开发树尚未发布，当前示例按源码接入使用；不得将开发树的新 API 写成远程历史版本已提供。
 - 不写开发流水账，也不把未验证能力描述为可用。
 
 ## 验证

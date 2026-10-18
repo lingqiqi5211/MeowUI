@@ -44,18 +44,22 @@
 
 | 模块 | 职责 | 不得包含 |
 | --- | --- | --- |
-| `meowui` | 双 UI 主题、设置项、Dialog、Popup、Scaffold、导航、反馈、自适应布局、Blur，以及 `core` 包（`MeowUiStyle`、`PreferenceKey`、`PreferenceStore` 与内存实现） | libxposed 连接实现 |
+| `meowui-core` | 平台无关核心（`MeowUiStyle`、`PreferenceKey`、`PreferenceStore` 与内存实现），KMP：Android target + `jvm("desktop")` | Compose、Android UI、libxposed 连接 |
+| `meowui` | 双 UI 主题、设置项、Dialog、Popup、Scaffold、导航、反馈、自适应布局、Blur；以 `api(project(":meowui-core"))` 传递核心 | libxposed 连接实现 |
 | `meowui-xposed` | libxposed 集成：`libxposed` 包（远程设置连接与存储适配，无 Compose）+ `xposed` 包（Activity/Compose 入口） | 重复实现组件或存储逻辑 |
 | `sample` | 展示公开 API 和两套 UI 的真实效果 | 库核心实现、只供示例使用的私有捷径 |
 
 允许的主要依赖方向：
 
 ```text
+meowui ---------> meowui-core
 meowui-xposed --> meowui
 sample ---------> meowui
 ```
 
-包边界仍然生效：`io.github.lingqiqi5211.meowui.core` 与 `...libxposed` 包不得引用 Compose 页面生命周期；不得为了调用方便反转依赖。
+`io.github.lingqiqi5211.meowui.core` 位于 `meowui-core` 的 `commonMain`，只能依赖 coroutines；`...libxposed` 包不得引用 Compose 页面生命周期；不得为了调用方便反转依赖。
+
+`meowui-core` 与 `meowui` 的共享实现都在 `commonMain`：组件、主题、设置绑定与两套风格适配只有一份源码，`src/androidMain` 只保留 `MeowActivity` 与系统/窗口/返回的平台实现（`...meowui.platform` 的 expect/actual），Desktop 实现放在 `src/desktopMain`。测试在 `src/androidHostTest/kotlin`；`compileKotlinDesktop` 通过只说明共享源码可编译，不代表 Desktop 窗口与交互已验证。开发基线统一为 `meowui.miuix.mode=source`，直接构建与宿主均要求初始化 Miuix 子模块，不支持旧 Maven 0.9.4 混合路径。RC 阶段仅支持源码级接入，并使用最新 Miuix 快照。
 
 ## 公共组件与状态
 
@@ -122,9 +126,10 @@ sample ---------> meowui
 | 改动范围 | 最低检查 |
 | --- | --- |
 | 仅文档 | `git diff --check`、相对链接、代码围栏、API 名称、模块关系、发布状态 |
-| `core` / `preference` 包 | 静态检查；获准构建时运行 `:meowui:testDebugUnitTest` |
+| `meowui-core` | 静态检查；获准构建时运行 `:meowui-core:desktopTest` 与 `:meowui-core:testAndroidHostTest` |
+| `meowui` 的 `preference` 包 | 静态检查；获准构建时运行 `:meowui:testAndroidHostTest` |
 | `libxposed` 包 | 静态检查；获准构建时运行 `:meowui-xposed:testDebugUnitTest` 与对应编译任务 |
-| Compose 组件 | 静态检查；获准构建时至少编译 `:meowui` |
+| Compose 组件 | 静态检查；获准构建时至少运行 `:meowui:compileAndroidMain`，相关回归用 `:meowui:testAndroidHostTest` |
 | sample 视觉 | 同时检查两种风格、浅色、深色、动态取色关闭、首次显示、状态切换与滚动；获准时构建 `:sample:assembleDebug` |
 | Blur | 同时检查开启、关闭、系统不支持与 backdrop 为 `null` 的路径 |
 

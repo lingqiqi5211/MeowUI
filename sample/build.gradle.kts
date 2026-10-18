@@ -12,15 +12,24 @@ kotlin {
 
 android {
     namespace = "io.github.lingqiqi5211.meowui.sample"
-    compileSdk = libs.versions.compileSdk.get().toInt()
+    compileSdk =
+        libs.versions.compileSdk
+            .get()
+            .toInt()
     compileSdkMinor = 0
 
     defaultConfig {
         applicationId = "io.github.lingqiqi5211.meowui.sample"
-        minSdk = libs.versions.minSdk.get().toInt()
-        targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 5
-        versionName = "0.1.4"
+        minSdk =
+            libs.versions.minSdk
+                .get()
+                .toInt()
+        targetSdk =
+            libs.versions.targetSdk
+                .get()
+                .toInt()
+        versionCode = 6
+        versionName = project.version.toString()
     }
 
     compileOptions {

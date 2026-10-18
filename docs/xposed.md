@@ -5,19 +5,23 @@ MeowUI **只支持 libxposed API**，本文所有示例均采用 libxposed API �
 ## 模块关系
 
 ```text
-共享 PreferenceKey（io.github.lingqiqi5211.meowui.core.preference）
+meowui-core（io.github.lingqiqi5211.meowui.core.preference：同一份 PreferenceKey/PreferenceStore）
 ├─ 设置进程：meowui-xposed → XposedServicePreferenceStore → libxposed service
 └─ Hook 进程：meowui-xposed（libxposed 包） → XposedModulePreferenceStore → remote preferences
 ```
+
+`meowui-core` 是 KMP 模块（Android + desktop JVM），包名与 API 与 0.1 相同；`meowui-xposed` 通过 `meowui` 的 `api` 依赖拿到这些类型，仍然只需声明 `meowui-xposed` 一个坐标。Desktop 共享 UI 已有 `sample-desktop` 示例，Windows 双风格基本交互已验证；libxposed 接入仍仅适用于 Android，普通 Desktop 示例不依赖 libxposed。
 
 `meowui-xposed` 同时承载两侧能力：`io.github.lingqiqi5211.meowui.xposed` 包提供设置 Activity/Compose 入口并自动管理设置进程的存储生命周期；`io.github.lingqiqi5211.meowui.libxposed` 包连接 libxposed 远程设置，供 Hook 进程使用（不涉及 Compose）。
 
 ## 依赖
 
+RC 阶段仅支持[源码级接入](getting-started.md#使用-composite-build)，并使用最新 Miuix 快照。
+
 ```kotlin
 // 设置页与 Hook 模块使用同一构件
 dependencies {
-    implementation("io.github.lingqiqi5211.meowui:meowui-xposed:0.1.5")
+    implementation("io.github.lingqiqi5211.meowui:meowui-xposed:0.2.0-rc01")
 
     // libxposed API 在本库中是 compileOnly（运行时由框架提供，不进 POM），
     // Hook 模块需要自行声明——Xposed 模块工程通常本来就有这一行：
@@ -110,12 +114,10 @@ class SettingsActivity : MeowXposedActivity() {
 
 ```kotlin
 MeowPreferenceSection(title = "功能") {
-    MeowSwitchPreference(
-        title = "启用功能",
-        key = SettingsKeys.Enabled,
-    )
+    switch(id = "enabled", title = "启用功能", key = SettingsKeys.Enabled)
 
-    MeowPopupPreference(
+    choice(
+        id = "mode",
         title = "运行模式",
         key = SettingsKeys.Mode,
         options = listOf("balanced", "performance"),
@@ -123,7 +125,9 @@ MeowPreferenceSection(title = "功能") {
 }
 ```
 
-组件会读取、观察并写回当前 `PreferenceStore`。附加回调用于业务通知，不要在回调中再次写入同一个 key。
+分组内的行用 `switch`、`choice` 等助手或 `item` 声明，每个可见行要有唯一 `id`；`key` 只表示写哪个 `PreferenceKey`。普通 `if`/`for` 决定这一帧有哪些行，空列表就是没有行。`stringResource`、`remember` 这类组合调用放在 `MeowPreferenceSection` 之前，或放进 `item` 的叶子。
+
+组件会读取、观察并写回当前 `PreferenceStore`。附加回调用于业务通知，不要在回调中再次写入同一个 key。同一份页面代码在普通应用中（自己提供 `PreferenceStore`）与 Xposed 设置页中通用，两边的差别只是 store 与入口。
 
 ## 连接状态
 

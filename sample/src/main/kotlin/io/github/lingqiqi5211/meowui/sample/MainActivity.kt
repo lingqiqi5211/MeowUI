@@ -55,7 +55,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import io.github.lingqiqi5211.meowui.component.MeowActionPreference
 import io.github.lingqiqi5211.meowui.component.MeowAlertDialog
 import io.github.lingqiqi5211.meowui.component.MeowAlertStyle
 import io.github.lingqiqi5211.meowui.component.MeowAppearancePage
@@ -64,7 +63,6 @@ import io.github.lingqiqi5211.meowui.component.MeowBreadcrumbBar
 import io.github.lingqiqi5211.meowui.component.MeowBreadcrumbItem
 import io.github.lingqiqi5211.meowui.component.MeowButton
 import io.github.lingqiqi5211.meowui.component.MeowCard
-import io.github.lingqiqi5211.meowui.component.MeowCheckboxPreference
 import io.github.lingqiqi5211.meowui.component.MeowColorPaletteDialog
 import io.github.lingqiqi5211.meowui.component.MeowColorPaletteMode
 import io.github.lingqiqi5211.meowui.component.MeowLoadingDialog
@@ -81,13 +79,10 @@ import io.github.lingqiqi5211.meowui.component.MeowPullToRefresh
 import io.github.lingqiqi5211.meowui.component.MeowScaffold
 import io.github.lingqiqi5211.meowui.component.MeowSearchBar
 import io.github.lingqiqi5211.meowui.component.MeowSingleChoiceDialog
-import io.github.lingqiqi5211.meowui.component.MeowSliderPreference
 import io.github.lingqiqi5211.meowui.component.MeowSnackbarResult
-import io.github.lingqiqi5211.meowui.component.MeowSwitchPreference
 import io.github.lingqiqi5211.meowui.component.MeowTabRow
 import io.github.lingqiqi5211.meowui.component.MeowTabRowStyle
 import io.github.lingqiqi5211.meowui.component.MeowTextInputDialog
-import io.github.lingqiqi5211.meowui.component.MeowTextInputPreference
 import io.github.lingqiqi5211.meowui.component.MeowTip
 import io.github.lingqiqi5211.meowui.component.MeowTopBarAction
 import io.github.lingqiqi5211.meowui.component.rememberMeowSnackbarState
@@ -134,21 +129,22 @@ private object SamplePreferences {
 // MeowNavHost 的返回栈元素:枚举可以直接进 Bundle,rememberSaveable 无需自定义 saver。
 private enum class SampleRoute { Main, Appearance }
 
-private val navigationItems = listOf(
-    MeowNavigationItem(
-        label = "Settings",
-        icon = Icons.Rounded.Settings,
-    ),
-    MeowNavigationItem(
-        label = "Dialogs",
-        icon = Icons.Rounded.ChatBubble,
-        badge = "4",
-    ),
-    MeowNavigationItem(
-        label = "About",
-        icon = Icons.Rounded.Info,
-    ),
-)
+private val navigationItems =
+    listOf(
+        MeowNavigationItem(
+            label = "Settings",
+            icon = Icons.Rounded.Settings,
+        ),
+        MeowNavigationItem(
+            label = "Dialogs",
+            icon = Icons.Rounded.ChatBubble,
+            badge = "4",
+        ),
+        MeowNavigationItem(
+            label = "About",
+            icon = Icons.Rounded.Info,
+        ),
+    )
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -176,31 +172,36 @@ private fun SampleApp() {
         store,
     )
     val floatingLabels by rememberMeowPreferenceValue(SamplePreferences.FloatingLabels, store)
-    val style = if (styleName == SamplePreferences.MiuixStyle) {
-        MeowUiStyle.Miuix
-    } else {
-        MeowUiStyle.MaterialExpressive
-    }
-    val paletteStyle = MeowPaletteStyle.entries.firstOrNull { it.name == paletteStyleName }
-        ?: MeowPaletteStyle.TonalSpot
-    val themeMode = MeowThemeMode.entries.firstOrNull { it.name == themeModeName }
-        ?: MeowThemeMode.System
-    val colorSpec = MeowColorSpec.entries.firstOrNull { it.name == colorSpecName }
-        ?: MeowColorSpec.Spec2025
-    val appearance = MeowAppearance(
-        style = style,
-        themeMode = themeMode,
-        dynamicColor = dynamicColor,
-        seedColor = Color(seedColorValue),
-        paletteStyle = paletteStyle,
-        colorSpec = colorSpec,
-        miuixMonetEnabled = miuixMonet,
-        amoledDarkEnabled = amoledDark,
-        blurEnabled = blurEnabled,
-        floatingNavigationBarEnabled = floatingNavigation,
-        predictiveBackEnabled = predictiveBack,
-        interfaceScale = interfaceScale,
-    )
+    val style =
+        if (styleName == SamplePreferences.MiuixStyle) {
+            MeowUiStyle.Miuix
+        } else {
+            MeowUiStyle.MaterialExpressive
+        }
+    val paletteStyle =
+        MeowPaletteStyle.entries.firstOrNull { it.name == paletteStyleName }
+            ?: MeowPaletteStyle.TonalSpot
+    val themeMode =
+        MeowThemeMode.entries.firstOrNull { it.name == themeModeName }
+            ?: MeowThemeMode.System
+    val colorSpec =
+        MeowColorSpec.entries.firstOrNull { it.name == colorSpecName }
+            ?: MeowColorSpec.Spec2025
+    val appearance =
+        MeowAppearance(
+            style = style,
+            themeMode = themeMode,
+            dynamicColor = dynamicColor,
+            seedColor = Color(seedColorValue),
+            paletteStyle = paletteStyle,
+            colorSpec = colorSpec,
+            miuixMonetEnabled = miuixMonet,
+            amoledDarkEnabled = amoledDark,
+            blurEnabled = blurEnabled,
+            floatingNavigationBarEnabled = floatingNavigation,
+            predictiveBackEnabled = predictiveBack,
+            interfaceScale = interfaceScale,
+        )
 
     MeowPreferenceProvider(store) {
         MeowTheme(appearance = appearance) {
@@ -232,7 +233,7 @@ private fun SampleSettings(
     val snackbarState = rememberMeowSnackbarState()
 
     // NavDisplay 会缓存 entry 的内容 lambda，直接捕获的参数会停在旧快照上
-    //（表现为外观页开关点了不刷新）；经 rememberUpdatedState 中转后，
+    // （表现为外观页开关点了不刷新）；经 rememberUpdatedState 中转后，
     // 缓存的 lambda 每次重组都能读到最新值。
     val currentAppearance by rememberUpdatedState(appearance)
     val currentFloatingLabels by rememberUpdatedState(floatingLabels)
@@ -272,53 +273,54 @@ private fun SampleSettings(
         }
     }
     // remember 保证 lambda 稳定；内部经 currentAppearance 读取最新状态做差量写入。
-    val updateAppearance: (MeowAppearance) -> Unit = remember {
-        { updated ->
-            val current = currentAppearance
-            if (updated.style != current.style) {
-                writeStyle(
-                    if (updated.style == MeowUiStyle.Miuix) {
-                        SamplePreferences.MiuixStyle
-                    } else {
-                        SamplePreferences.MaterialStyle
-                    },
-                )
-            }
-            if (updated.themeMode != current.themeMode) {
-                writeThemeMode(updated.themeMode.name)
-            }
-            if (updated.dynamicColor != current.dynamicColor) {
-                writeDynamicColor(updated.dynamicColor)
-            }
-            if (updated.seedColor != current.seedColor) {
-                writeSeedColor(updated.seedColor.toArgb())
-            }
-            if (updated.paletteStyle != current.paletteStyle) {
-                writePaletteStyle(updated.paletteStyle.name)
-            }
-            if (updated.colorSpec != current.colorSpec) {
-                writeColorSpec(updated.colorSpec.name)
-            }
-            if (updated.miuixMonetEnabled != current.miuixMonetEnabled) {
-                writeMiuixMonet(updated.miuixMonetEnabled)
-            }
-            if (updated.amoledDarkEnabled != current.amoledDarkEnabled) {
-                writeAmoledDark(updated.amoledDarkEnabled)
-            }
-            if (updated.predictiveBackEnabled != current.predictiveBackEnabled) {
-                writePredictiveBack(updated.predictiveBackEnabled)
-            }
-            if (updated.interfaceScale != current.interfaceScale) {
-                writeInterfaceScale(updated.interfaceScale)
-            }
-            if (updated.blurEnabled != current.blurEnabled) {
-                writeBlur(updated.blurEnabled)
-            }
-            if (updated.floatingNavigationBarEnabled != current.floatingNavigationBarEnabled) {
-                writeFloatingNavigation(updated.floatingNavigationBarEnabled)
+    val updateAppearance: (MeowAppearance) -> Unit =
+        remember {
+            { updated ->
+                val current = currentAppearance
+                if (updated.style != current.style) {
+                    writeStyle(
+                        if (updated.style == MeowUiStyle.Miuix) {
+                            SamplePreferences.MiuixStyle
+                        } else {
+                            SamplePreferences.MaterialStyle
+                        },
+                    )
+                }
+                if (updated.themeMode != current.themeMode) {
+                    writeThemeMode(updated.themeMode.name)
+                }
+                if (updated.dynamicColor != current.dynamicColor) {
+                    writeDynamicColor(updated.dynamicColor)
+                }
+                if (updated.seedColor != current.seedColor) {
+                    writeSeedColor(updated.seedColor.toArgb())
+                }
+                if (updated.paletteStyle != current.paletteStyle) {
+                    writePaletteStyle(updated.paletteStyle.name)
+                }
+                if (updated.colorSpec != current.colorSpec) {
+                    writeColorSpec(updated.colorSpec.name)
+                }
+                if (updated.miuixMonetEnabled != current.miuixMonetEnabled) {
+                    writeMiuixMonet(updated.miuixMonetEnabled)
+                }
+                if (updated.amoledDarkEnabled != current.amoledDarkEnabled) {
+                    writeAmoledDark(updated.amoledDarkEnabled)
+                }
+                if (updated.predictiveBackEnabled != current.predictiveBackEnabled) {
+                    writePredictiveBack(updated.predictiveBackEnabled)
+                }
+                if (updated.interfaceScale != current.interfaceScale) {
+                    writeInterfaceScale(updated.interfaceScale)
+                }
+                if (updated.blurEnabled != current.blurEnabled) {
+                    writeBlur(updated.blurEnabled)
+                }
+                if (updated.floatingNavigationBarEnabled != current.floatingNavigationBarEnabled) {
+                    writeFloatingNavigation(updated.floatingNavigationBarEnabled)
+                }
             }
         }
-    }
 
     // MeowNavHost:activity 式推入/弹出转场与预测式返回拖拽由宿主内置,
     // 关闭预测式返回时自动退化为普通返回键出栈。
@@ -329,199 +331,212 @@ private fun SampleSettings(
         predictiveBackEnabled = currentAppearance.predictiveBackEnabled,
     ) { route ->
         when (route) {
-            SampleRoute.Main ->
+            SampleRoute.Main -> {
                 MeowScaffold(
                     title = navigationItems[selectedPage].label,
                     subtitle = "One page, two native styles",
-                    actionItems = listOf(
-                        MeowTopBarAction.Icon(
-                            icon = Icons.Rounded.Info,
-                            contentDescription = "About MeowUI",
-                            onClick = { showAlert = true },
-                        ),
-                        // 级联菜单样式 A（下钻）：子菜单替换主菜单内容，顶部一行回上级。
-                        // 选完即收，子菜单里的选项带选中标记。
-                        MeowTopBarAction.Menu(
-                            icon = Icons.Rounded.Tune,
-                            contentDescription = "Cascading options",
-                            collapseOnSelection = true,
-                            groups = listOf(
-                                listOf("Sort by capture date", "Sort by date added")
-                                    .mapIndexed { index, label ->
-                                        MeowMenuItem(
-                                            text = label,
-                                            selected = cascadeSort == index,
-                                            onClick = { cascadeSort = index },
-                                        )
-                                    },
-                                listOf(
-                                    MeowMenuItem(
-                                        text = "View mode",
-                                        children = listOf("Group by date", "Compact")
-                                            .mapIndexed { index, label ->
-                                                MeowMenuItem(
-                                                    text = label,
-                                                    selected = cascadeView == index,
-                                                    onClick = { cascadeView = index },
-                                                )
-                                            },
-                                    ),
-                                    MeowMenuItem(
-                                        text = "Filter",
-                                        children = listOf("All items", "Camera album")
-                                            .mapIndexed { index, label ->
-                                                MeowMenuItem(
-                                                    text = label,
-                                                    selected = cascadeFilter == index,
-                                                    onClick = { cascadeFilter = index },
-                                                )
-                                            },
-                                    ),
-                                ),
+                    actionItems =
+                        listOf(
+                            MeowTopBarAction.Icon(
+                                icon = Icons.Rounded.Info,
+                                contentDescription = "About MeowUI",
+                                onClick = { showAlert = true },
                             ),
-                        ),
-                        // 级联菜单样式 B（下沉堆叠）：主菜单原地下沉压暗，子菜单从父项
-                        // 那一行长出来盖在上面——复刻 miuix 级联弹窗的观感。故意不自动
-                        // 收起：选完留在原地才看得出勾选有没有跟着变。
-                        MeowTopBarAction.Menu(
-                            icon = Icons.Rounded.Layers,
-                            contentDescription = "Cascading options (sink)",
-                            cascade = MeowMenuCascade.Sink,
-                            collapseOnSelection = false,
-                            groups = listOf(
-                                listOf("Sort by capture date", "Sort by date added")
-                                    .mapIndexed { index, label ->
-                                        MeowMenuItem(
-                                            text = label,
-                                            selected = sinkSort == index,
-                                            onClick = { sinkSort = index },
-                                        )
-                                    },
-                                listOf(
-                                    MeowMenuItem(
-                                        text = "View mode",
-                                        children = listOf("Group by date", "Compact")
+                            // 级联菜单样式 A（下钻）：子菜单替换主菜单内容，顶部一行回上级。
+                            // 选完即收，子菜单里的选项带选中标记。
+                            MeowTopBarAction.Menu(
+                                icon = Icons.Rounded.Tune,
+                                contentDescription = "Cascading options",
+                                collapseOnSelection = true,
+                                groups =
+                                    listOf(
+                                        listOf("Sort by capture date", "Sort by date added")
                                             .mapIndexed { index, label ->
                                                 MeowMenuItem(
                                                     text = label,
-                                                    selected = sinkView == index,
-                                                    onClick = { sinkView = index },
+                                                    selected = cascadeSort == index,
+                                                    onClick = { cascadeSort = index },
                                                 )
                                             },
-                                    ),
-                                    MeowMenuItem(
-                                        text = "Filter",
-                                        children = listOf("All items", "Camera album")
-                                            .mapIndexed { index, label ->
-                                                MeowMenuItem(
-                                                    text = label,
-                                                    selected = sinkFilter == index,
-                                                    onClick = { sinkFilter = index },
-                                                )
-                                            },
-                                    ),
-                                ),
-                            ),
-                        ),
-                        // 分组单选：三组各自单选，选完不收起，可连续改几组。
-                        MeowTopBarAction.Menu(
-                            icon = Icons.AutoMirrored.Rounded.Sort,
-                            contentDescription = "Sort options",
-                            collapseOnSelection = false,
-                            groups = listOf(
-                                listOf("Selection A-1", "Selection A-2")
-                                    .mapIndexed { index, label ->
-                                        MeowMenuItem(
-                                            text = label,
-                                            selected = groupPickA == index,
-                                            onClick = { groupPickA = index },
-                                        )
-                                    },
-                                listOf("Selection B-1", "Selection B-2", "Selection B-3")
-                                    .mapIndexed { index, label ->
-                                        MeowMenuItem(
-                                            text = label,
-                                            selected = groupPickB == index,
-                                            onClick = { groupPickB = index },
-                                        )
-                                    },
-                                listOf("C-1", "C-2", "C-3", "C-4")
-                                    .mapIndexed { index, label ->
-                                        MeowMenuItem(
-                                            text = label,
-                                            // 奇数项禁用，展示单项 enabled。
-                                            enabled = index % 2 == 0,
-                                            selected = groupPickC == index,
-                                            onClick = { groupPickC = index },
-                                        )
-                                    },
-                            ),
-                        ),
-                        // 多选：✓ 可多个，选完不收起。
-                        MeowTopBarAction.Menu(
-                            icon = Icons.Rounded.Checklist,
-                            contentDescription = "Multi selection",
-                            collapseOnSelection = false,
-                            groups = listOf(
-                                listOf("Alpha", "Beta"),
-                                listOf("Gamma", "Delta", "Epsilon"),
-                            ).map { group ->
-                                group.map { label ->
-                                    MeowMenuItem(
-                                        text = label,
-                                        selected = label in multiPicks,
-                                        onClick = {
-                                            multiPicks = if (label in multiPicks) {
-                                                multiPicks - label
-                                            } else {
-                                                multiPicks + label
-                                            }
-                                        },
-                                    )
-                                }
-                            },
-                        ),
-                        MeowTopBarAction.Menu(
-                            icon = Icons.Rounded.MoreVert,
-                            contentDescription = "More actions",
-                            items = listOf(
-                                MeowMenuItem(
-                                    text = "Open bottom sheet",
-                                    icon = Icons.Rounded.ViewAgenda,
-                                    onClick = { showBottomSheet = true },
-                                ),
-                                MeowMenuItem(
-                                    text = "About MeowUI",
-                                    icon = Icons.Rounded.Info,
-                                    onClick = { showAlert = true },
-                                ),
-                                // 级联子菜单示例:Miuix 原生堆叠弹窗,Material 同弹窗内下钻。
-                                MeowMenuItem(
-                                    text = "More",
-                                    children = listOf(
-                                        MeowMenuItem(
-                                            text = "Warning dialog",
-                                            onClick = { showWarning = true },
-                                        ),
-                                        MeowMenuItem(
-                                            text = "Loading dialog",
-                                            onClick = { showLoading = true },
+                                        listOf(
+                                            MeowMenuItem(
+                                                text = "View mode",
+                                                children =
+                                                    listOf("Group by date", "Compact")
+                                                        .mapIndexed { index, label ->
+                                                            MeowMenuItem(
+                                                                text = label,
+                                                                selected = cascadeView == index,
+                                                                onClick = { cascadeView = index },
+                                                            )
+                                                        },
+                                            ),
+                                            MeowMenuItem(
+                                                text = "Filter",
+                                                children =
+                                                    listOf("All items", "Camera album")
+                                                        .mapIndexed { index, label ->
+                                                            MeowMenuItem(
+                                                                text = label,
+                                                                selected = cascadeFilter == index,
+                                                                onClick = { cascadeFilter = index },
+                                                            )
+                                                        },
+                                            ),
                                         ),
                                     ),
-                                ),
+                            ),
+                            // 级联菜单样式 B（下沉堆叠）：主菜单原地下沉压暗，子菜单从父项
+                            // 那一行长出来盖在上面——复刻 miuix 级联弹窗的观感。故意不自动
+                            // 收起：选完留在原地才看得出勾选有没有跟着变。
+                            MeowTopBarAction.Menu(
+                                icon = Icons.Rounded.Layers,
+                                contentDescription = "Cascading options (sink)",
+                                cascade = MeowMenuCascade.Sink,
+                                collapseOnSelection = false,
+                                groups =
+                                    listOf(
+                                        listOf("Sort by capture date", "Sort by date added")
+                                            .mapIndexed { index, label ->
+                                                MeowMenuItem(
+                                                    text = label,
+                                                    selected = sinkSort == index,
+                                                    onClick = { sinkSort = index },
+                                                )
+                                            },
+                                        listOf(
+                                            MeowMenuItem(
+                                                text = "View mode",
+                                                children =
+                                                    listOf("Group by date", "Compact")
+                                                        .mapIndexed { index, label ->
+                                                            MeowMenuItem(
+                                                                text = label,
+                                                                selected = sinkView == index,
+                                                                onClick = { sinkView = index },
+                                                            )
+                                                        },
+                                            ),
+                                            MeowMenuItem(
+                                                text = "Filter",
+                                                children =
+                                                    listOf("All items", "Camera album")
+                                                        .mapIndexed { index, label ->
+                                                            MeowMenuItem(
+                                                                text = label,
+                                                                selected = sinkFilter == index,
+                                                                onClick = { sinkFilter = index },
+                                                            )
+                                                        },
+                                            ),
+                                        ),
+                                    ),
+                            ),
+                            // 分组单选：三组各自单选，选完不收起，可连续改几组。
+                            MeowTopBarAction.Menu(
+                                icon = Icons.AutoMirrored.Rounded.Sort,
+                                contentDescription = "Sort options",
+                                collapseOnSelection = false,
+                                groups =
+                                    listOf(
+                                        listOf("Selection A-1", "Selection A-2")
+                                            .mapIndexed { index, label ->
+                                                MeowMenuItem(
+                                                    text = label,
+                                                    selected = groupPickA == index,
+                                                    onClick = { groupPickA = index },
+                                                )
+                                            },
+                                        listOf("Selection B-1", "Selection B-2", "Selection B-3")
+                                            .mapIndexed { index, label ->
+                                                MeowMenuItem(
+                                                    text = label,
+                                                    selected = groupPickB == index,
+                                                    onClick = { groupPickB = index },
+                                                )
+                                            },
+                                        listOf("C-1", "C-2", "C-3", "C-4")
+                                            .mapIndexed { index, label ->
+                                                MeowMenuItem(
+                                                    text = label,
+                                                    // 奇数项禁用，展示单项 enabled。
+                                                    enabled = index % 2 == 0,
+                                                    selected = groupPickC == index,
+                                                    onClick = { groupPickC = index },
+                                                )
+                                            },
+                                    ),
+                            ),
+                            // 多选：✓ 可多个，选完不收起。
+                            MeowTopBarAction.Menu(
+                                icon = Icons.Rounded.Checklist,
+                                contentDescription = "Multi selection",
+                                collapseOnSelection = false,
+                                groups =
+                                    listOf(
+                                        listOf("Alpha", "Beta"),
+                                        listOf("Gamma", "Delta", "Epsilon"),
+                                    ).map { group ->
+                                        group.map { label ->
+                                            MeowMenuItem(
+                                                text = label,
+                                                selected = label in multiPicks,
+                                                onClick = {
+                                                    multiPicks =
+                                                        if (label in multiPicks) {
+                                                            multiPicks - label
+                                                        } else {
+                                                            multiPicks + label
+                                                        }
+                                                },
+                                            )
+                                        }
+                                    },
+                            ),
+                            MeowTopBarAction.Menu(
+                                icon = Icons.Rounded.MoreVert,
+                                contentDescription = "More actions",
+                                items =
+                                    listOf(
+                                        MeowMenuItem(
+                                            text = "Open bottom sheet",
+                                            icon = Icons.Rounded.ViewAgenda,
+                                            onClick = { showBottomSheet = true },
+                                        ),
+                                        MeowMenuItem(
+                                            text = "About MeowUI",
+                                            icon = Icons.Rounded.Info,
+                                            onClick = { showAlert = true },
+                                        ),
+                                        // 级联子菜单示例:Miuix 原生堆叠弹窗,Material 同弹窗内下钻。
+                                        MeowMenuItem(
+                                            text = "More",
+                                            children =
+                                                listOf(
+                                                    MeowMenuItem(
+                                                        text = "Warning dialog",
+                                                        onClick = { showWarning = true },
+                                                    ),
+                                                    MeowMenuItem(
+                                                        text = "Loading dialog",
+                                                        onClick = { showLoading = true },
+                                                    ),
+                                                ),
+                                        ),
+                                    ),
                             ),
                         ),
-                    ),
                     bottomBar = {
                         MeowNavigationBar(
                             items = navigationItems,
                             selectedIndex = selectedPage,
                             onItemSelected = { selectedPage = it },
-                            style = if (currentAppearance.floatingNavigationBarEnabled) {
-                                MeowNavigationBarStyle.Floating
-                            } else {
-                                MeowNavigationBarStyle.Standard
-                            },
+                            style =
+                                if (currentAppearance.floatingNavigationBarEnabled) {
+                                    MeowNavigationBarStyle.Floating
+                                } else {
+                                    MeowNavigationBarStyle.Standard
+                                },
                             showFloatingLabels = currentFloatingLabels,
                         )
                     },
@@ -551,33 +566,40 @@ private fun SampleSettings(
                             label = "sample-page",
                         ) { page ->
                             when (page) {
-                                0 -> SettingsPage(
-                                    selectedTab = selectedTab,
-                                    onTabSelected = { selectedTab = it },
-                                    onOpenAppearance = openAppearance,
-                                )
+                                0 -> {
+                                    SettingsPage(
+                                        selectedTab = selectedTab,
+                                        onTabSelected = { selectedTab = it },
+                                        onOpenAppearance = openAppearance,
+                                    )
+                                }
 
-                                1 -> DialogsPage(
-                                    onAlert = { showAlert = true },
-                                    onWarning = { showWarning = true },
-                                    onChoice = { showChoice = true },
-                                    onInput = { showInput = true },
-                                    onLoading = { showLoading = true },
-                                    onBottomSheet = { showBottomSheet = true },
-                                    onSnackbar = {
-                                        coroutineScope.launch {
-                                            val result = snackbarState.show(
-                                                message = "Mode saved",
-                                                actionLabel = "Undo",
-                                            )
-                                            if (result == MeowSnackbarResult.ActionPerformed) {
-                                                snackbarState.show("Change undone")
+                                1 -> {
+                                    DialogsPage(
+                                        onAlert = { showAlert = true },
+                                        onWarning = { showWarning = true },
+                                        onChoice = { showChoice = true },
+                                        onInput = { showInput = true },
+                                        onLoading = { showLoading = true },
+                                        onBottomSheet = { showBottomSheet = true },
+                                        onSnackbar = {
+                                            coroutineScope.launch {
+                                                val result =
+                                                    snackbarState.show(
+                                                        message = "Mode saved",
+                                                        actionLabel = "Undo",
+                                                    )
+                                                if (result == MeowSnackbarResult.ActionPerformed) {
+                                                    snackbarState.show("Change undone")
+                                                }
                                             }
-                                        }
-                                    },
-                                )
+                                        },
+                                    )
+                                }
 
-                                else -> AboutPage()
+                                else -> {
+                                    AboutPage()
+                                }
                             }
                         }
                     }
@@ -590,7 +612,8 @@ private fun SampleSettings(
                     ) {
                         // 抽屉内容的左右与底部边距由组件自身提供,这里不再叠加。
                         MeowPreferenceSection(title = "Shared content") {
-                            MeowActionPreference(
+                            action(
+                                id = "closeSheet",
                                 title = "Close sheet",
                                 summary = "Material and Miuix render this container separately.",
                                 onClick = { showBottomSheet = false },
@@ -598,8 +621,9 @@ private fun SampleSettings(
                         }
                     }
                 }
+            }
 
-            SampleRoute.Appearance ->
+            SampleRoute.Appearance -> {
                 // 头图使用库内置的 MeowAppearancePreview（按手机/折叠/平板自适应），
                 // 不需要时传 showPreview = false，或用 previewContent 自定义。
                 MeowAppearancePage(
@@ -607,6 +631,7 @@ private fun SampleSettings(
                     onAppearanceChange = updateAppearance,
                     onBackClick = closeAppearance,
                 )
+            }
         }
     }
 
@@ -700,13 +725,15 @@ private fun SettingsPage(
                     ) {
                         BasicText(
                             text = "Working",
-                            style = MeowTheme.typography.title
-                                .copy(color = MeowTheme.colors.onPrimary),
+                            style =
+                                MeowTheme.typography.title
+                                    .copy(color = MeowTheme.colors.onPrimary),
                         )
                         BasicText(
                             text = "MeowUI sample · two native styles",
-                            style = MeowTheme.typography.summary
-                                .copy(color = MeowTheme.colors.onPrimary),
+                            style =
+                                MeowTheme.typography.summary
+                                    .copy(color = MeowTheme.colors.onPrimary),
                         )
                     }
                     // 警告色调状态卡:同一张卡换 error 语义色即是 KernelSU 的警告卡。
@@ -716,35 +743,40 @@ private fun SettingsPage(
                     ) {
                         BasicText(
                             text = "Update required",
-                            style = MeowTheme.typography.title
-                                .copy(color = MeowTheme.colors.onError),
+                            style =
+                                MeowTheme.typography.title
+                                    .copy(color = MeowTheme.colors.onError),
                         )
                         BasicText(
                             text = "Warning tone via container and content colors",
-                            style = MeowTheme.typography.summary
-                                .copy(color = MeowTheme.colors.onError),
+                            style =
+                                MeowTheme.typography.summary
+                                    .copy(color = MeowTheme.colors.onError),
                         )
                     }
                     // 分段拼卡:index/count 让相邻卡片在 Material 下拼成一张分组卡片
                     // （首尾大圆角、中间小圆角），Miuix 下保持独立卡片。适合条目数由
                     // 数据决定的列表卡。外面包一层 Column,避免外层 spacedBy 插进组内。
                     Column {
-                        val modules = listOf(
-                            "Meow theme engine" to "Enabled",
-                            "Paw gesture pack" to "Enabled",
-                            "Whisker debug bridge" to "Disabled",
-                        )
+                        val modules =
+                            listOf(
+                                "Meow theme engine" to "Enabled",
+                                "Paw gesture pack" to "Enabled",
+                                "Whisker debug bridge" to "Disabled",
+                            )
                         modules.forEachIndexed { index, (name, state) ->
                             MeowCard(index = index, count = modules.size) {
                                 BasicText(
                                     text = name,
-                                    style = MeowTheme.typography.title
-                                        .copy(color = MeowTheme.colors.onSurface),
+                                    style =
+                                        MeowTheme.typography.title
+                                            .copy(color = MeowTheme.colors.onSurface),
                                 )
                                 BasicText(
                                     text = state,
-                                    style = MeowTheme.typography.summary
-                                        .copy(color = MeowTheme.colors.onSurfaceVariant),
+                                    style =
+                                        MeowTheme.typography.summary
+                                            .copy(color = MeowTheme.colors.onSurfaceVariant),
                                 )
                             }
                         }
@@ -767,37 +799,43 @@ private fun SettingsPage(
                     ) {
                         // 空查询词不铺结果：真实接入里候选集可能是全部已安装应用，
                         // 一展开就把它们全画出来既浪费一次列表构建，也把“输什么”这件事埋了。
-                        val matches = if (searchQuery.isBlank()) {
-                            emptyList()
-                        } else {
-                            listOf(
-                                "Enable feature",
-                                "Show advanced details",
-                                "Intensity",
-                                "Mode",
-                                "Nickname",
-                            ).filter { it.contains(searchQuery, ignoreCase = true) }
-                        }
+                        val matches =
+                            if (searchQuery.isBlank()) {
+                                emptyList()
+                            } else {
+                                listOf(
+                                    "Enable feature",
+                                    "Show advanced details",
+                                    "Intensity",
+                                    "Mode",
+                                    "Nickname",
+                                ).filter { it.contains(searchQuery, ignoreCase = true) }
+                            }
                         if (matches.isEmpty()) {
                             BasicText(
-                                text = if (searchQuery.isBlank()) {
-                                    "Type to search controls"
-                                } else {
-                                    "No matching control"
-                                },
-                                style = MeowTheme.typography.summary
-                                    .copy(color = MeowTheme.colors.onSurfaceVariant),
-                                modifier = Modifier.padding(
-                                    horizontal = 8.dp,
-                                    vertical = 12.dp,
-                                ),
+                                text =
+                                    if (searchQuery.isBlank()) {
+                                        "Type to search controls"
+                                    } else {
+                                        "No matching control"
+                                    },
+                                style =
+                                    MeowTheme.typography.summary
+                                        .copy(color = MeowTheme.colors.onSurfaceVariant),
+                                modifier =
+                                    Modifier.padding(
+                                        horizontal = 8.dp,
+                                        vertical = 12.dp,
+                                    ),
                             )
                         } else {
                             // 结果用普通分组：Material 下每行自己一块分段卡片，
                             // Miuix 下是一张原生分组卡，和页面里的列表长得一样。
                             MeowPreferenceSection {
                                 matches.forEach { name ->
-                                    MeowActionPreference(
+                                    action(
+                                        // 查询结果不会重复，标题本身就能当身份。
+                                        id = name,
                                         title = name,
                                         // 选中某项:留下查询词并收起,演示「调用侧程序化收起」
                                         // 与组件自己的取消(会清词)是两条不同的路径。
@@ -817,7 +855,8 @@ private fun SettingsPage(
                         mutableStateOf(listOf("Internal storage", "Android", "data"))
                     }
                     MeowPreferenceSection(title = "Breadcrumb") {
-                        MeowActionPreference(
+                        action(
+                            id = "goDeeper",
                             title = "Go deeper",
                             summary = breadcrumbPath.joinToString("/"),
                             onClick = {
@@ -840,67 +879,81 @@ private fun SettingsPage(
                     var spinnerColor by rememberSaveable { mutableStateOf("Red") }
                     var spinnerGrouped by rememberSaveable { mutableStateOf("Fast") }
                     MeowPreferenceSection(title = "Spinner") {
-                        MeowPopupPreference(
-                            title = "Accent swatch",
-                            value = spinnerColor,
-                            options = listOf("Red", "Green", "Blue", "Yellow"),
-                            onValueChange = { spinnerColor = it },
-                            optionSummary = { "The $it swatch" },
-                            optionLeading = { option ->
-                                Box(
-                                    modifier = Modifier
-                                        .padding(end = 12.dp)
-                                        .size(20.dp)
-                                        .background(
-                                            color = when (option) {
-                                                "Red" -> Color(0xFFFF5B29)
-                                                "Green" -> Color(0xFF36D167)
-                                                "Blue" -> Color(0xFF3482FF)
-                                                else -> Color(0xFFFFB21D)
-                                            },
-                                            shape = RoundedCornerShape(6.dp),
-                                        ),
-                                )
-                            },
-                        )
-                        MeowPopupPreference(
-                            title = "Grouped picker",
-                            value = spinnerGrouped,
-                            options = emptyList(),
-                            groups = listOf(
-                                listOf("Fast", "Balanced"),
-                                listOf("Slow", "Manual", "Off"),
-                            ),
-                            onValueChange = { spinnerGrouped = it },
-                            // 选完不收：可连着比较几个选项的效果。
-                            collapseOnSelection = false,
-                            optionEnabled = { it != "Manual" },
-                        )
+                        // 选项带图标、副文本、分组这些参数不在 choice 的参数表里：
+                        // 用 item 放顶层组件，行为与直接用组件完全一致。
+                        item(id = "accentSwatch", container = false) {
+                            MeowPopupPreference(
+                                title = "Accent swatch",
+                                value = spinnerColor,
+                                options = listOf("Red", "Green", "Blue", "Yellow"),
+                                onValueChange = { spinnerColor = it },
+                                optionSummary = { "The $it swatch" },
+                                optionLeading = { option ->
+                                    Box(
+                                        modifier =
+                                            Modifier
+                                                .padding(end = 12.dp)
+                                                .size(20.dp)
+                                                .background(
+                                                    color =
+                                                        when (option) {
+                                                            "Red" -> Color(0xFFFF5B29)
+                                                            "Green" -> Color(0xFF36D167)
+                                                            "Blue" -> Color(0xFF3482FF)
+                                                            else -> Color(0xFFFFB21D)
+                                                        },
+                                                    shape = RoundedCornerShape(6.dp),
+                                                ),
+                                    )
+                                },
+                            )
+                        }
+                        item(id = "groupedPicker", container = false) {
+                            MeowPopupPreference(
+                                title = "Grouped picker",
+                                value = spinnerGrouped,
+                                options = emptyList(),
+                                groups =
+                                    listOf(
+                                        listOf("Fast", "Balanced"),
+                                        listOf("Slow", "Manual", "Off"),
+                                    ),
+                                onValueChange = { spinnerGrouped = it },
+                                // 选完不收：可连着比较几个选项的效果。
+                                collapseOnSelection = false,
+                                optionEnabled = { it != "Manual" },
+                            )
+                        }
                     }
 
                     MeowPreferenceSection(title = "Controls") {
-                        MeowSwitchPreference(
+                        switch(
+                            id = "featureEnabled",
+                            key = SamplePreferences.FeatureEnabled,
                             title = "Enable feature",
                             summary = "The same page code is used by both styles",
-                            key = SamplePreferences.FeatureEnabled,
                         )
-                        MeowCheckboxPreference(
-                            title = "Show advanced details",
+                        checkbox(
+                            id = "showDetails",
                             key = SamplePreferences.ShowDetails,
+                            title = "Show advanced details",
                         )
-                        MeowSliderPreference(
-                            title = "Intensity",
+                        slider(
+                            id = "intensity",
                             key = SamplePreferences.Intensity,
+                            title = "Intensity",
                             valueText = { "${(it * 100).toInt()}%" },
                         )
-                        MeowPopupPreference(
-                            title = "Mode",
+                        choice(
+                            id = "mode",
                             key = SamplePreferences.Mode,
+                            title = "Mode",
                             options = listOf("Balanced", "Performance", "Battery saver"),
                         )
-                        MeowTextInputPreference(
-                            title = "Nickname",
+                        textInput(
+                            id = "nickname",
                             key = SamplePreferences.Nickname,
+                            title = "Nickname",
                             placeholder = "Enter a name",
                             allowBlank = false,
                             validator = { value ->
@@ -911,19 +964,22 @@ private fun SettingsPage(
 
                     // HyperCeiler 首页式应用列表：大图标 + 应用名/包名，图标可为空。
                     MeowPreferenceSection(title = "App list") {
-                        MeowActionPreference(
+                        action(
+                            id = "meowMusic",
                             title = "Meow Music",
                             summary = "com.meow.music",
                             leading = { SampleAppIcon(Color(0xFF7B4DFF), "M") },
                             onClick = {},
                         )
-                        MeowActionPreference(
+                        action(
+                            id = "pawGallery",
                             title = "Paw Gallery",
                             summary = "com.meow.gallery",
                             leading = { SampleAppIcon(Color(0xFF006D39), "P") },
                             onClick = {},
                         )
-                        MeowActionPreference(
+                        action(
+                            id = "plainApp",
                             title = "No icon app",
                             summary = "com.meow.plain",
                             onClick = {},
@@ -932,19 +988,22 @@ private fun SettingsPage(
 
                     // KernelSU 设置式选项列表：小图标 + 常规列表项，图标可为空。
                     MeowPreferenceSection(title = "Options") {
-                        MeowActionPreference(
+                        action(
+                            id = "themePalette",
                             title = "Theme palette",
                             summary = "Seed color and palette style",
                             leading = { SampleOptionIcon(Icons.Rounded.Palette) },
                             onClick = {},
                         )
-                        MeowSwitchPreference(
+                        switch(
+                            id = "notifications",
+                            key = SamplePreferences.IconRowSwitch,
                             title = "Notifications",
                             summary = "Row with a leading icon and a switch",
                             leading = { SampleOptionIcon(Icons.Rounded.Notifications) },
-                            key = SamplePreferences.IconRowSwitch,
                         )
-                        MeowActionPreference(
+                        action(
+                            id = "withoutIcon",
                             title = "Without icon",
                             summary = "The leading slot is optional",
                             onClick = {},
@@ -971,26 +1030,30 @@ private fun SettingsPage(
 @Composable
 private fun AppearanceSections(onOpenAppearance: () -> Unit) {
     MeowPreferenceSection(title = "Appearance") {
-        MeowActionPreference(
+        action(
+            id = "themeColor",
             title = "Theme color",
             summary = "Colors, theme mode, interface style, gestures, and scale",
             value = "Open",
             onClick = onOpenAppearance,
         )
-        MeowSwitchPreference(
+        switch(
+            id = "blur",
+            key = SamplePreferences.Blur,
             title = "Background blur",
             summary = "Both styles use real blur when supported and an opaque fallback otherwise",
-            key = SamplePreferences.Blur,
         )
-        MeowSwitchPreference(
+        switch(
+            id = "floatingNavigation",
+            key = SamplePreferences.FloatingNavigation,
             title = "Floating bottom bar",
             summary = "Switch between each style’s standard and floating navigation",
-            key = SamplePreferences.FloatingNavigation,
         )
-        MeowSwitchPreference(
+        switch(
+            id = "floatingLabels",
+            key = SamplePreferences.FloatingLabels,
             title = "Floating bar labels",
             summary = "Show names under the floating bottom bar icons",
-            key = SamplePreferences.FloatingLabels,
         )
     }
 }
@@ -999,28 +1062,34 @@ private fun AppearanceSections(onOpenAppearance: () -> Unit) {
 @Composable
 private fun SamplePaletteDot(color: Color) {
     Box(
-        modifier = Modifier
-            .size(20.dp)
-            .clip(CircleShape)
-            .background(color),
+        modifier =
+            Modifier
+                .size(20.dp)
+                .clip(CircleShape)
+                .background(color),
     )
 }
 
-private val SampleBreadcrumbSegments = listOf(
-    "com.meow.sample",
-    "files",
-    "cache",
-    "a-very-long-folder-name-that-gets-truncated",
-)
+private val SampleBreadcrumbSegments =
+    listOf(
+        "com.meow.sample",
+        "files",
+        "cache",
+        "a-very-long-folder-name-that-gets-truncated",
+    )
 
 /** 示例用的“应用图标”：40dp 圆形色块加首字母，实际应用应换成真实应用图标。 */
 @Composable
-private fun SampleAppIcon(color: Color, letter: String) {
+private fun SampleAppIcon(
+    color: Color,
+    letter: String,
+) {
     Box(
-        modifier = Modifier
-            .size(40.dp)
-            .clip(CircleShape)
-            .background(color),
+        modifier =
+            Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(color),
         contentAlignment = Alignment.Center,
     ) {
         BasicText(
@@ -1077,38 +1146,45 @@ private fun DialogsPage(
 
     MeowPreferenceScreen {
         MeowPreferenceSection(title = "Dialogs") {
-            MeowActionPreference(
+            action(
+                id = "information",
                 title = "Information dialog",
                 summary = "Single primary action",
                 onClick = onAlert,
             )
-            MeowActionPreference(
+            action(
+                id = "warning",
                 title = "Warning dialog",
                 summary = "Destructive emphasis",
                 onClick = onWarning,
             )
-            MeowActionPreference(
+            action(
+                id = "singleChoice",
                 title = "Single-choice dialog",
                 summary = "Changes only after confirmation",
                 onClick = onChoice,
             )
-            MeowActionPreference(
+            action(
+                id = "validatedText",
                 title = "Validated text dialog",
                 summary = "Invalid input disables confirmation",
                 onClick = onInput,
             )
-            MeowActionPreference(
+            action(
+                id = "loading",
                 title = "Loading dialog",
                 summary = "Optional dismissal behavior",
                 onClick = onLoading,
             )
-            MeowActionPreference(
+            action(
+                id = "paletteSliders",
                 title = "Color palette (sliders)",
                 summary = "Pick any color with HSV sliders",
                 trailing = { SamplePaletteDot(Color(paletteColor)) },
                 onClick = { showSliderPalette = true },
             )
-            MeowActionPreference(
+            action(
+                id = "paletteGrid",
                 title = "Color palette (grid)",
                 summary = "Pick from the HSV color grid",
                 trailing = { SamplePaletteDot(Color(paletteColor)) },
@@ -1116,14 +1192,16 @@ private fun DialogsPage(
             )
         }
         MeowPreferenceSection(title = "Window") {
-            MeowActionPreference(
+            action(
+                id = "bottomSheet",
                 title = "Open Bottom Sheet",
                 summary = "Uses the native container for each style",
                 onClick = onBottomSheet,
             )
         }
         MeowPreferenceSection(title = "Feedback") {
-            MeowActionPreference(
+            action(
+                id = "snackbar",
                 title = "Show snackbar",
                 summary = "Cross-style snackbar with an undo action",
                 onClick = onSnackbar,
@@ -1141,17 +1219,20 @@ private fun AboutPage() {
     MeowPreferenceScreen {
         AboutHero()
         MeowPreferenceSection(title = "About") {
-            MeowActionPreference(
+            action(
+                id = "sourceCode",
                 title = "View source code",
                 summary = "github.com/lingqiqi5211/MeowUI",
                 onClick = { uriHandler.openUri("https://github.com/lingqiqi5211/MeowUI") },
             )
-            MeowActionPreference(
+            action(
+                id = "licenses",
                 title = "Open source licenses",
                 summary = "Compose · Miuix · materialKolor · libxposed",
                 onClick = { showLicenses = true },
             )
-            MeowActionPreference(
+            action(
+                id = "updates",
                 title = "Get updates",
                 summary = "Releases and project home",
                 onClick = { showUpdateSheet = true },
@@ -1162,10 +1243,11 @@ private fun AboutPage() {
     MeowAlertDialog(
         show = showLicenses,
         title = "Open source licenses",
-        message = "Jetpack Compose / Material 3 Expressive · Apache-2.0\n" +
-            "Miuix · Apache-2.0\n" +
-            "materialKolor · MIT\n" +
-            "libxposed API · Apache-2.0",
+        message =
+            "Jetpack Compose / Material 3 Expressive · Apache-2.0\n" +
+                "Miuix · Apache-2.0\n" +
+                "materialKolor · MIT\n" +
+                "libxposed API · Apache-2.0",
         onConfirm = { showLicenses = false },
         onDismissRequest = { showLicenses = false },
         cancelText = null,
@@ -1177,9 +1259,10 @@ private fun AboutPage() {
     ) {
         // 左右与底部边距由 MeowBottomSheet 自身提供,这里只留上下留白。
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 12.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             MeowButton(
@@ -1199,16 +1282,18 @@ private fun AboutPage() {
 @Composable
 private fun AboutHero() {
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 12.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
-            modifier = Modifier
-                .size(72.dp)
-                .clip(CircleShape)
-                .background(MeowTheme.colors.primary),
+            modifier =
+                Modifier
+                    .size(72.dp)
+                    .clip(CircleShape)
+                    .background(MeowTheme.colors.primary),
             contentAlignment = Alignment.Center,
         ) {
             Image(
@@ -1235,12 +1320,13 @@ private fun AboutHero() {
 @Composable
 private fun MaterialPreview() {
     val store = remember { InMemoryPreferenceStore() }
-    val appearance = MeowAppearance(
-        style = MeowUiStyle.MaterialExpressive,
-        themeMode = MeowThemeMode.Light,
-        dynamicColor = false,
-        blurEnabled = false,
-    )
+    val appearance =
+        MeowAppearance(
+            style = MeowUiStyle.MaterialExpressive,
+            themeMode = MeowThemeMode.Light,
+            dynamicColor = false,
+            blurEnabled = false,
+        )
     MeowPreferenceProvider(store) {
         MeowTheme(appearance = appearance) {
             SampleSettings(
@@ -1255,12 +1341,13 @@ private fun MaterialPreview() {
 @Composable
 private fun MiuixPreview() {
     val store = remember { InMemoryPreferenceStore() }
-    val appearance = MeowAppearance(
-        style = MeowUiStyle.Miuix,
-        themeMode = MeowThemeMode.Light,
-        dynamicColor = false,
-        blurEnabled = false,
-    )
+    val appearance =
+        MeowAppearance(
+            style = MeowUiStyle.Miuix,
+            themeMode = MeowThemeMode.Light,
+            dynamicColor = false,
+            blurEnabled = false,
+        )
     MeowPreferenceProvider(store) {
         MeowTheme(appearance = appearance) {
             SampleSettings(
