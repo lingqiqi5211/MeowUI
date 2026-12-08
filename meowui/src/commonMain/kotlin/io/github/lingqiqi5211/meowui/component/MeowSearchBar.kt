@@ -2,7 +2,10 @@ package io.github.lingqiqi5211.meowui.component
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -18,6 +21,8 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -26,6 +31,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -56,17 +62,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
@@ -74,29 +86,48 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
-import androidx.compose.ui.unit.sp
+import io.github.lingqiqi5211.meowui.core.MeowUiStyle
 import io.github.lingqiqi5211.meowui.platform.MeowPlatformBackHandler
+import io.github.lingqiqi5211.meowui.theme.LocalMeowMiuixGlassEnabled
 import io.github.lingqiqi5211.meowui.theme.MeowStyleContent
+import io.github.lingqiqi5211.meowui.theme.MeowTheme
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.material.GlassDefaults
+import top.yukonga.miuix.kmp.material.GlassShadows
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.cos
+import kotlin.math.exp
+import kotlin.math.sin
+import kotlin.math.sqrt
 import androidx.compose.material3.Icon as MaterialIcon
 import androidx.compose.material3.IconButton as MaterialIconButton
 import androidx.compose.material3.IconButtonDefaults as MaterialIconButtonDefaults
 import androidx.compose.material3.Surface as MaterialSurface
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
+import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
+import top.yukonga.miuix.kmp.basic.InputField
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
-import top.yukonga.miuix.kmp.icon.basic.Search as MiuixSearchIcon
-import top.yukonga.miuix.kmp.icon.basic.SearchCleanup as MiuixSearchCleanupIcon
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Search
+import top.yukonga.miuix.kmp.icon.symbol.SearchBoxClear
+import top.yukonga.miuix.kmp.symbol.toImageVector
 
 /**
  * 搜索框：折叠时是页面里的一条药丸形输入条，展开后整屏被搜索面接管。
  *
- * 动画照 KernelSU 的两套实现做同一个动作：输入条从它在页面里的位置飞到状态栏下方，
- * 底面淡入盖住页面，[content]（搜索结果）随后铺满整屏。KernelSU 的 Material 端用 M3
+ * 动画照 常见设置页 的两套实现做同一个动作：输入条从它在页面里的位置飞到状态栏下方，
+ * 底面淡入盖住页面，[content]（搜索结果）随后铺满整屏。常见设置页 的 Material 端用 M3
  * 的 contained search bar、Miuix 端手写 SearchPager，动作是同一个；这里两端合用一份
- * 骨架，外观各自原生——Material 前导图标换成返回按钮，Miuix 右侧滑入 [cancelText]。
+ * 骨架，外观各自原生——Material 前导图标换成返回按钮，Miuix 用上游 `InputField` 并在右侧滑入 [cancelText]。
+ * Miuix Glass 例外：照上游 `GlassSearchOverlay`，页面淡出、顶栏缩小模糊，输入条从顶部落下，
+ * 右侧缩放滑入圆形关闭按钮（[cancelText] 作为它的 contentDescription）。
  *
  * 展开态交给外层 [MeowScaffold] 的浮层插槽（因此本组件必须用在 MeowScaffold 内）：
  * 就地铺满整屏会被父级约束挡住、或把滚动容器按最大约束撑爆；开一个 Popup 则多一个窗口，
@@ -140,6 +171,9 @@ fun MeowSearchBar(
     val isExpanded by rememberUpdatedState(expanded)
     val overlayHost = LocalMeowOverlayHost.current
     val hostTop = with(density) { (overlayHost?.positionInWindow?.y ?: 0f).toDp() }
+    // Miuix Glass 照上游 GlassSearchOverlay：页面淡出、输入条从顶部落下，不再从页面位置飞上去。
+    val glassSearch = MeowTheme.style == MeowUiStyle.Miuix && LocalMeowMiuixGlassEnabled.current
+    val isGlassSearch by rememberUpdatedState(glassSearch)
 
     // 折叠输入条在窗口中的位置：浮层里的输入条以它为动画起点，两者重合才不会有跳变。
     var collapsedTop by remember { mutableStateOf(0.dp) }
@@ -148,23 +182,55 @@ fun MeowSearchBar(
     LaunchedEffect(expanded) { if (expanded) overlayMounted = true }
 
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val overlayTopInset = (statusBarTop - hostTop).coerceAtLeast(0.dp)
     val barTop =
         animateDpAsState(
             targetValue =
                 if (expanded) {
-                    (statusBarTop - hostTop).coerceAtLeast(0.dp) + OverlayBarTopGap
+                    overlayTopInset + OverlayBarTopGap
                 } else {
                     (collapsedTop - hostTop).coerceAtLeast(0.dp)
                 },
             animationSpec = tween(LiftMillis, easing = LinearOutSlowInEasing),
             label = "MeowSearchBarLift",
-            finishedListener = { if (!isExpanded) overlayMounted = false },
+            finishedListener = { if (!isExpanded && !isGlassSearch) overlayMounted = false },
         )
     val surfaceAlpha =
         animateFloatAsState(
             targetValue = if (expanded) 1f else 0f,
             animationSpec = tween(SurfaceFadeMillis, easing = FastOutSlowInEasing),
             label = "MeowSearchBarSurface",
+        )
+    // 以下三条只给 Glass：几何进度、取消按钮材质、页面淡出，时长与曲线取自上游。
+    val glassProgress =
+        animateFloatAsState(
+            targetValue = if (expanded) 1f else 0f,
+            animationSpec = tween(GlassSearchMillis, easing = MeowGlassSearchEasing),
+            label = "MeowGlassSearchGeometry",
+            finishedListener = { if (!isExpanded && isGlassSearch) overlayMounted = false },
+        )
+    val glassCancelAlpha =
+        animateFloatAsState(
+            targetValue = if (expanded) 1f else 0f,
+            animationSpec =
+                tween(
+                    durationMillis = GlassCancelFadeMillis,
+                    delayMillis = if (expanded) GlassCancelDelayMillis else 0,
+                    easing = LinearEasing,
+                ),
+            label = "MeowGlassSearchCancel",
+        )
+    // 上游把整页 alpha 降到 0；这里在页面上方盖一层同色底面，叠加结果与页面淡出一致，
+    // 而且不必把搜索框的状态反向写进页面的绘制层。
+    val glassCover =
+        animateFloatAsState(
+            targetValue = if (expanded) 1f else 0f,
+            animationSpec =
+                tween(
+                    durationMillis = GlassPageFadeMillis,
+                    easing = if (expanded) GlassPageFadeOutEasing else GlassPageFadeInEasing,
+                ),
+            label = "MeowGlassSearchPage",
         )
 
     val collapse: () -> Unit = {
@@ -187,14 +253,15 @@ fun MeowSearchBar(
 
     // 折叠态的占位输入条：只负责显示和接点击，输入交给浮层里的那一条。
     // 浮层挂载期间隐藏（保留占位）：收起动画里浮层那条在飞回来，
-    // 占位条同时画着的话屏幕上就是两条搜索框叠在一起。
+    // 占位条同时画着的话屏幕上就是两条搜索框叠在一起。Glass 的输入条不飞，占位条随页面一起淡出。
+    val hideCollapsed = overlayMounted && !glassSearch
     Box(
         modifier =
             modifier
                 .fillMaxWidth()
                 .onGloballyPositioned { coordinates ->
                     collapsedTop = with(density) { coordinates.positionInWindow().y.toDp() }
-                }.graphicsLayer { alpha = if (overlayMounted) 0f else 1f },
+                }.graphicsLayer { alpha = if (hideCollapsed) 0f else 1f },
     ) {
         MeowStyleContent(
             materialExpressive = { MaterialCollapsedBar(placeholder = placeholder) },
@@ -215,8 +282,10 @@ fun MeowSearchBar(
         MeowPlatformBackHandler(enabled = expanded, onBack = collapse)
         // 焦点在浮层自己的组合里要：输入框属于宿主的子树，搜索框那边发起的
         // requestFocus 会快一拍，报 FocusRequester is not initialized 并静默失败（键盘不弹）。
+        // 经典 Miuix 的上游 InputField 自己抢焦点，不挂这个 requester。
+        val ownsFocus = MeowTheme.style != MeowUiStyle.Miuix || glassSearch
         LaunchedEffect(expanded) {
-            if (expanded && autoFocus) focusRequester.requestFocus()
+            if (expanded && autoFocus && ownsFocus) focusRequester.requestFocus()
         }
         MeowStyleContent(
             materialExpressive = {
@@ -314,92 +383,91 @@ fun MeowSearchBar(
             },
             miuix = {
                 val colorScheme = MiuixTheme.colorScheme
-                SearchOverlay(
-                    surfaceColor = colorScheme.surface,
-                    surfaceAlpha = { surfaceAlpha.value },
-                    barTop = { barTop.value },
-                    expanded = expanded,
-                    content = content,
-                ) {
-                    Row(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = OverlayBarHorizontalPadding),
-                        verticalAlignment = Alignment.CenterVertically,
+                if (glassSearch) {
+                    MiuixGlassSearchOverlay(
+                        query = query,
+                        onQueryChange = onQueryChange,
+                        placeholder = placeholder,
+                        cancelText = cancelText,
+                        clearContentDescription = clearContentDescription,
+                        focusRequester = focusRequester,
+                        onSubmit = submit,
+                        onCancel = collapse,
+                        expanded = expanded,
+                        topInset = overlayTopInset,
+                        progress = { glassProgress.value },
+                        cancelAlpha = { glassCancelAlpha.value },
+                        coverAlpha = { glassCover.value },
+                        content = content,
+                    )
+                } else {
+                    SearchOverlay(
+                        surfaceColor = colorScheme.surface,
+                        surfaceAlpha = { surfaceAlpha.value },
+                        barTop = { barTop.value },
+                        expanded = expanded,
+                        content = content,
                     ) {
+                        // 上游 InputField 在 expanded 为 true 时自己抢焦点（含 API 26-27 的焦点绕行）。
+                        // autoFocus 只在展开那一瞬读取：之后点输入框获得焦点时 InputField 回调 true，再跟上。
+                        var fieldExpanded by remember { mutableStateOf(false) }
+                        LaunchedEffect(expanded) { fieldExpanded = expanded && autoFocus }
                         Row(
-                            modifier =
-                                Modifier
-                                    .weight(1f)
-                                    .heightIn(min = MiuixBarHeight)
-                                    .background(colorScheme.surfaceContainerHigh, CircleShape),
+                            modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            MiuixIcon(
-                                imageVector = MiuixIcons.Basic.MiuixSearchIcon,
-                                contentDescription = null,
-                                tint = colorScheme.onSurfaceContainerHigh,
-                                modifier =
-                                    Modifier
-                                        .size(MiuixSlotSize)
-                                        .padding(start = 16.dp, end = 8.dp),
-                            )
-                            MeowSearchTextField(
+                            InputField(
                                 query = query,
                                 onQueryChange = onQueryChange,
-                                placeholder = placeholder,
-                                textStyle =
-                                    TextStyle(
-                                        fontSize = 17.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = colorScheme.onSurface,
-                                    ),
-                                placeholderColor = colorScheme.onSurfaceVariantSummary,
-                                cursorColor = colorScheme.primary,
-                                focusRequester = focusRequester,
-                                onSubmit = submit,
+                                onSearch = { submit() },
+                                expanded = fieldExpanded,
+                                onExpandedChange = { if (it) fieldExpanded = true },
+                                label = placeholder,
+                                leadingIcon = { MiuixSearchLeadingIcon() },
+                                trailingIcon = {
+                                    ClearAction(visible = query.isNotEmpty()) {
+                                        MiuixIcon(
+                                            imageVector = MiuixSearchCleanupVector,
+                                            contentDescription = clearContentDescription,
+                                            tint = colorScheme.onSurface,
+                                            modifier =
+                                                Modifier
+                                                    .size(MiuixSlotSize)
+                                                    .padding(start = 8.dp, end = 16.dp)
+                                                    .clickable(
+                                                        interactionSource = null,
+                                                        indication = null,
+                                                    ) { onQueryChange("") },
+                                        )
+                                    }
+                                },
                                 modifier =
                                     Modifier
                                         .weight(1f)
-                                        .padding(end = 8.dp),
+                                        .padding(horizontal = OverlayBarHorizontalPadding),
                             )
-                            ClearAction(visible = query.isNotEmpty()) {
-                                MiuixIcon(
-                                    imageVector = MiuixIcons.Basic.MiuixSearchCleanupIcon,
-                                    contentDescription = clearContentDescription,
-                                    tint = colorScheme.onSurface,
+                            // 取消文字从右侧滑出来并把输入条挤窄，与上游示例 SearchPager 相同；
+                            // Material 那端不做这个，它的返回箭头已经在输入条内部承担了同一职责。
+                            AnimatedVisibility(
+                                visible = expanded,
+                                enter = expandHorizontally() + slideInHorizontally { it },
+                                exit = shrinkHorizontally() + slideOutHorizontally { it },
+                            ) {
+                                MiuixText(
+                                    text = cancelText,
+                                    color = colorScheme.primary,
+                                    fontWeight = FontWeight.Bold,
                                     modifier =
                                         Modifier
-                                            .size(MiuixSlotSize)
-                                            .padding(start = 8.dp, end = 16.dp)
+                                            .padding(start = 4.dp, end = 16.dp)
                                             .clickable(
                                                 interactionSource = null,
+                                                enabled = expanded,
                                                 indication = null,
-                                            ) { onQueryChange("") },
+                                                onClick = collapse,
+                                            ),
                                 )
                             }
-                        }
-                        // 取消按钮从右侧滑出来并把输入条挤窄,这是 miuix/HyperOS 搜索的招牌动作;
-                        // Material 那端不做这个,它的返回箭头已经在输入条内部承担了同一职责。
-                        AnimatedVisibility(
-                            visible = expanded,
-                            enter = expandHorizontally() + slideInHorizontally { it },
-                            exit = shrinkHorizontally() + slideOutHorizontally { it },
-                        ) {
-                            MiuixText(
-                                text = cancelText,
-                                color = colorScheme.primary,
-                                fontWeight = FontWeight.Bold,
-                                modifier =
-                                    Modifier
-                                        .padding(start = 12.dp)
-                                        .clickable(
-                                            interactionSource = null,
-                                            indication = null,
-                                            onClick = collapse,
-                                        ),
-                            )
                         }
                     }
                 }
@@ -411,7 +479,7 @@ fun MeowSearchBar(
     }
 
     // 插槽是整个 scaffold 一份，而搜索框可能同时组合着好几个（页面常驻的 pager 里
-    // 每个页面一个）。KernelSU 每个屏幕自带浮层不存在争抢；这里把同一语义搬进插槽：
+    // 每个页面一个）。常见设置页 每个屏幕自带浮层不存在争抢；这里把同一语义搬进插槽：
     // 发布物身份稳定（内容经 rememberUpdatedState 透传，不靠反复重写来刷新），
     // 只有挂载中的实例写插槽，清空只能清自己的——否则任何一个折叠着的搜索框
     // 重组一次，就会把别人正展开的搜索面打掉（表现为搜索面反复消失又出现）。
@@ -421,17 +489,23 @@ fun MeowSearchBar(
     val latestOverlay by rememberUpdatedState(overlay)
     val slot: @Composable () -> Unit = remember { { latestOverlay() } }
     val mounted = overlayMounted
+    val glassTopBarExpanded = glassSearch && expanded
     SideEffect {
         val host = overlayHost ?: return@SideEffect
         if (mounted) {
             host.content = slot
+            host.glassSearchExpanded = glassTopBarExpanded
         } else if (host.content === slot) {
             host.content = null
+            host.glassSearchExpanded = false
         }
     }
     DisposableEffect(overlayHost) {
         onDispose {
-            if (overlayHost?.content === slot) overlayHost.content = null
+            if (overlayHost?.content === slot) {
+                overlayHost.content = null
+                overlayHost.glassSearchExpanded = false
+            }
         }
     }
 }
@@ -440,7 +514,7 @@ fun MeowSearchBar(
  * 展开浮层的骨架：底面淡入、输入条从 [barTop] 处起飞、结果在落位后铺满剩余整屏。
  *
  * 结果晚于输入条出现（[expanded] 决定），飞行途中屏幕上只有一条正在上移的输入条，
- * 和 KernelSU 一样；结果一开始就画出来的话，飞行过程会变成一堆内容跟着抖。
+ * 和 常见设置页 一样；结果一开始就画出来的话，飞行过程会变成一堆内容跟着抖。
  */
 @Composable
 private fun SearchOverlay(
@@ -489,6 +563,228 @@ private fun SearchOverlay(
         }
     }
 }
+
+/**
+ * Miuix Glass 搜索面，动作取自上游示例 `GlassSearchOverlay`：
+ * - 下方页面在 150ms 内淡出（这里用同色底面盖住，见 [coverAlpha]），顶栏由 [MeowScaffold] 缩小并模糊；
+ * - 整个搜索面随 [progress] 淡入，输入条从状态栏位置落到其下方，不从页面里的折叠条飞上去；
+ * - 输入条右端让出 54dp，44dp 圆形关闭按钮从右侧滑入、由 0 缩放到 1，材质在 100ms 后淡入并去模糊；
+ * - 结果与输入条同在一层，随同一个进度淡入淡出，没有单独的延迟。
+ */
+@Composable
+private fun MiuixGlassSearchOverlay(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    placeholder: String,
+    cancelText: String,
+    clearContentDescription: String,
+    focusRequester: FocusRequester,
+    onSubmit: () -> Unit,
+    onCancel: () -> Unit,
+    expanded: Boolean,
+    topInset: Dp,
+    progress: () -> Float,
+    cancelAlpha: () -> Float,
+    coverAlpha: () -> Float,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val colorScheme = MiuixTheme.colorScheme
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val direction = LocalLayoutDirection.current
+    Box(
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .drawBehind { drawRect(colorScheme.surface.copy(alpha = coverAlpha().coerceIn(0f, 1f))) }
+                // 整层吞掉触摸：收起动画期间不会穿透到下面的顶栏；点空白处只收键盘。
+                .pointerInput(Unit) { detectTapGestures { keyboardController?.hide() } },
+    ) {
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { alpha = progress().coerceIn(0f, 1f) }
+                    .padding(top = topInset)
+                    .imePadding(),
+        ) {
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = OverlayBarHorizontalPadding, vertical = GlassBarVerticalPadding)
+                        .graphicsLayer { translationY = -topInset.toPx() * (1f - progress()) },
+            ) {
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            // 输入条随进度让出关闭按钮的位置，而不是被按钮的出场挤窄。
+                            .layout { measurable, constraints ->
+                                val endSpace = (GlassCancelSpace.toPx() * progress()).toInt()
+                                val width = (constraints.maxWidth - endSpace).coerceAtLeast(0)
+                                val placeable =
+                                    measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+                                layout(constraints.maxWidth, placeable.height) { placeable.placeRelative(0, 0) }
+                            }.height(MiuixGlassBarHeight)
+                            .background(colorScheme.surfaceContainerHigh, CircleShape)
+                            .padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    MiuixIcon(
+                        imageVector = MiuixSearchVector,
+                        contentDescription = null,
+                        tint = colorScheme.onSurfaceContainerHigh,
+                        modifier = Modifier.size(MiuixGlassIconSize),
+                    )
+                    MeowSearchTextField(
+                        query = query,
+                        onQueryChange = onQueryChange,
+                        placeholder = placeholder,
+                        textStyle = MiuixTheme.textStyles.body1.copy(color = colorScheme.onSurface),
+                        placeholderColor = colorScheme.onSurfaceContainerHigh,
+                        cursorColor = colorScheme.primary,
+                        focusRequester = focusRequester,
+                        onSubmit = onSubmit,
+                        modifier = Modifier.weight(1f),
+                    )
+                    // 上游的清空按钮随查询词直接出现，不做缩放动画。
+                    if (query.isNotEmpty()) {
+                        MiuixIconButton(
+                            onClick = {
+                                onQueryChange("")
+                                focusRequester.requestFocus()
+                            },
+                            modifier = Modifier.size(24.dp),
+                            minWidth = 24.dp,
+                            minHeight = 24.dp,
+                        ) {
+                            MiuixIcon(
+                                imageVector = MiuixSearchCleanupVector,
+                                contentDescription = clearContentDescription,
+                                tint = colorScheme.onSurfaceContainerHigh,
+                                modifier = Modifier.size(GlassClearIconSize),
+                            )
+                        }
+                    }
+                }
+                Box(
+                    modifier =
+                        Modifier
+                            .align(Alignment.CenterEnd)
+                            .graphicsLayer {
+                                val fraction = progress()
+                                val sign = if (direction == LayoutDirection.Ltr) 1f else -1f
+                                translationX = GlassCancelSlide.toPx() * (1f - fraction) * sign
+                                scaleX = fraction
+                                scaleY = fraction
+                                val materialAlpha = cancelAlpha().coerceIn(0f, 1f)
+                                alpha = materialAlpha
+                                val blur = GlassSearchBlurRadius * (1f - materialAlpha)
+                                renderEffect = if (blur > 0.5f) BlurEffect(blur, blur, TileMode.Decal) else null
+                            },
+                ) {
+                    MiuixIconButton(
+                        onClick = onCancel,
+                        enabled = expanded,
+                        modifier = Modifier.size(MiuixGlassBarHeight),
+                        minWidth = MiuixGlassBarHeight,
+                        minHeight = MiuixGlassBarHeight,
+                        cornerRadius = MiuixGlassBarHeight / 2,
+                        backgroundColor = colorScheme.surfaceContainerHigh,
+                    ) {
+                        MiuixIcon(
+                            imageVector = MiuixGlassCloseVector,
+                            contentDescription = cancelText,
+                            tint = colorScheme.onSurface,
+                            modifier = Modifier.size(MiuixGlassIconSize),
+                        )
+                    }
+                }
+            }
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .navigationBarsPadding()
+                        .padding(horizontal = OverlayBarHorizontalPadding, vertical = 8.dp),
+                content = content,
+            )
+        }
+    }
+}
+
+/**
+ * Miuix Glass 搜索展开时顶栏的过渡，取自上游示例 `glassSearchBarTransition`：
+ * 400ms 缩到 0.9，进入 150ms / 退出 120ms 线性模糊到 50px。
+ *
+ * 录制层四周留出阴影与最大模糊半径的余量，否则缩放和模糊时边缘的阴影会被裁掉。
+ */
+@Composable
+internal fun Modifier.meowGlassSearchTopBarTransition(expanded: Boolean): Modifier {
+    val density = LocalDensity.current
+    val layerOutset =
+        remember(density) {
+            val shadow = GlassShadows.Regular
+            val shadowOutset =
+                ((shadow.radius + maxOf(abs(shadow.offsetX), abs(shadow.offsetY))) / GlassDefaults.SourceDensity).dp
+            with(density) { shadowOutset.toPx() } + GlassSearchBlurRadius * 3f
+        }
+    val scale =
+        animateFloatAsState(
+            targetValue = if (expanded) 0.9f else 1f,
+            animationSpec = tween(GlassSearchMillis, easing = MeowGlassSearchEasing),
+            label = "MeowGlassSearchTopBarScale",
+        )
+    val blur =
+        animateFloatAsState(
+            targetValue = if (expanded) GlassSearchBlurRadius else 0f,
+            animationSpec = tween(if (expanded) 150 else 120, easing = LinearEasing),
+            label = "MeowGlassSearchTopBarBlur",
+        )
+    return drawWithCache {
+        val layer = obtainGraphicsLayer()
+        val halo = ceil(layerOutset).toInt()
+        val layerSize = IntSize(size.width.toInt() + halo * 2, size.height.toInt() + halo * 2)
+        onDrawWithContent {
+            val currentScale = scale.value
+            val currentBlur = blur.value
+            if (currentScale == 1f && currentBlur == 0f) {
+                drawContent()
+            } else {
+                layer.record(density = this@drawWithCache, size = layerSize) {
+                    translate(halo.toFloat(), halo.toFloat()) { this@record.drawContent() }
+                }
+                layer.scaleX = currentScale
+                layer.scaleY = currentScale
+                layer.renderEffect =
+                    if (currentBlur > 0.5f) BlurEffect(currentBlur, currentBlur, TileMode.Decal) else null
+                translate(-halo.toFloat(), -halo.toFloat()) { drawLayer(layer) }
+            }
+        }
+    }
+}
+
+/** 上游把一秒的弹簧运动（阻尼比 0.98、周期 0.75s）映射到 400ms 的搜索过渡上。 */
+private val MeowGlassSearchEasing: Easing =
+    run {
+        val omega = 2.0 * PI / 0.75f
+        val stiffness = (omega * omega).toFloat()
+        val damping = (0.98f * 2.0 * omega).toFloat()
+        val decay = -damping / 2f
+        val frequency = sqrt(-(damping.toDouble() * damping - stiffness.toDouble() * 4)).toFloat() / 2f
+        val sineCoefficient = decay / frequency
+        Easing { fraction ->
+            (
+                1.0 +
+                    exp((decay * fraction).toDouble()) *
+                    (
+                        -cos((frequency * fraction).toDouble()) +
+                            sineCoefficient * sin((frequency * fraction).toDouble())
+                    )
+            ).toFloat()
+        }
+    }
 
 /** 清空按钮的出场：缩放淡入,只清词不收起。 */
 @Composable
@@ -542,39 +838,53 @@ private fun MaterialCollapsedBar(placeholder: String) {
     }
 }
 
-/** 折叠态的 Miuix 输入条。 */
+/**
+ * 折叠态的 Miuix 输入条：与上游示例 `SearchBarFake` 一样用禁用的 [InputField] 只做显示，
+ * 点击由外层接管。Glass 换上 Glass 放大镜、44dp 高与 body1 字号，对齐展开后的输入条。
+ */
 @Composable
 private fun MiuixCollapsedBar(placeholder: String) {
-    val colorScheme = MiuixTheme.colorScheme
-    Row(
+    val glass = LocalMeowMiuixGlassEnabled.current
+    InputField(
+        query = "",
+        onQueryChange = {},
+        onSearch = {},
+        expanded = false,
+        onExpandedChange = {},
+        label = placeholder,
+        enabled = false,
+        textStyle = if (glass) MiuixTheme.textStyles.body1 else null,
+        leadingIcon = {
+            if (glass) {
+                MiuixIcon(
+                    imageVector = MiuixSearchVector,
+                    contentDescription = null,
+                    tint = MiuixTheme.colorScheme.onSurfaceContainerHigh,
+                    modifier =
+                        Modifier
+                            .padding(start = 16.dp, end = 8.dp)
+                            .size(MiuixGlassIconSize),
+                )
+            } else {
+                MiuixSearchLeadingIcon()
+            }
+        },
+        modifier = if (glass) Modifier.fillMaxWidth().height(MiuixGlassBarHeight) else Modifier.fillMaxWidth(),
+    )
+}
+
+/** 经典 Miuix 输入条的前导放大镜，尺寸与上游示例 `SuperSearchBar` 一致。 */
+@Composable
+private fun MiuixSearchLeadingIcon() {
+    MiuixIcon(
+        imageVector = MiuixSearchVector,
+        contentDescription = null,
+        tint = MiuixTheme.colorScheme.onSurfaceContainerHigh,
         modifier =
             Modifier
-                .fillMaxWidth()
-                .heightIn(min = MiuixBarHeight)
-                .background(colorScheme.surfaceContainerHigh, CircleShape),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        MiuixIcon(
-            imageVector = MiuixIcons.Basic.MiuixSearchIcon,
-            contentDescription = null,
-            tint = colorScheme.onSurfaceContainerHigh,
-            modifier =
-                Modifier
-                    .size(MiuixSlotSize)
-                    .padding(start = 16.dp, end = 8.dp),
-        )
-        BasicText(
-            text = placeholder,
-            style =
-                TextStyle(
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = colorScheme.onSurfaceVariantSummary,
-                ),
-            maxLines = 1,
-            modifier = Modifier.padding(end = 8.dp),
-        )
-    }
+                .size(MiuixSlotSize)
+                .padding(start = 16.dp, end = 8.dp),
+    )
 }
 
 /**
@@ -640,5 +950,24 @@ private val OverlayBarTopGap = 5.dp
 private val OverlayBarHorizontalPadding = 12.dp
 private val MaterialBarHeight = 56.dp
 private val MaterialSlotSize = 48.dp
-private val MiuixBarHeight = 45.dp
 private val MiuixSlotSize = 44.dp
+private val MiuixGlassBarHeight = 44.dp
+// 上游 GlassSearchOverlay 的图标尺寸：放大镜与关闭 28dp，清空 16dp × 7/6。
+private val MiuixGlassIconSize = 28.dp
+private val GlassClearIconSize = 16.dp * (7f / 6f)
+
+// Miuix Glass 搜索过渡，数值与上游 GlassSearchOverlay 一致。
+private const val GlassSearchMillis = 400
+private const val GlassCancelFadeMillis = 150
+private const val GlassCancelDelayMillis = 100
+private const val GlassPageFadeMillis = 150
+private const val GlassSearchBlurRadius = 50f
+private val GlassPageFadeOutEasing = CubicBezierEasing(0f, 0f, 0.67f, 1f)
+private val GlassPageFadeInEasing = CubicBezierEasing(0.26f, 0f, 0.6f, 0.2f)
+private val GlassBarVerticalPadding = 4.dp
+private val GlassCancelSpace = 54.dp
+private val GlassCancelSlide = 66.dp
+
+private val MiuixSearchVector by lazy { MiuixIcons.Symbol.Search.toImageVector(defaultSize = 20.dp) }
+private val MiuixSearchCleanupVector by lazy { MiuixIcons.Symbol.SearchBoxClear.toImageVector() }
+private val MiuixGlassCloseVector by lazy { MiuixIcons.Symbol.Close1.toImageVector() }

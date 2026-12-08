@@ -39,7 +39,7 @@ import top.yukonga.miuix.kmp.nav.transition.navGraphicsTransition as miuixNavGra
  * 返回栈由调用侧持有——一个普通的 `List`，入栈/出栈就是换一个列表传进来。宿主负责的
  * 是下游最难自己做对的三件事：
  *
- * - **转场**：经典 activity 式推入/弹出（KernelSU / InstallerX 的观感）——新页面全宽
+ * - **转场**：经典 activity 式推入/弹出（常见设置页 / InstallerX 的观感）——新页面全宽
  *   滑入，旧页面向左视差约 1/4 宽并轻微压暗；弹出反向。每页自带当前风格的页面底色，
  *   层叠期间不会互相透出。
  * - **预测式返回**：手势直接拖拽弹出转场的进度，松手提交则顺势播完，取消则弹回。

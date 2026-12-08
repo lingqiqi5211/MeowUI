@@ -51,19 +51,20 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.lingqiqi5211.meowui.core.MeowUiStyle
 import io.github.lingqiqi5211.meowui.platform.MeowBoundedCache
 import io.github.lingqiqi5211.meowui.platform.meowHasSystemSeedColor
 import io.github.lingqiqi5211.meowui.platform.meowSystemSeedColor
 import io.github.lingqiqi5211.meowui.theme.LocalMeowDarkTheme
 import io.github.lingqiqi5211.meowui.theme.MeowColorSpec
 import io.github.lingqiqi5211.meowui.theme.MeowPaletteStyle
+import io.github.lingqiqi5211.meowui.theme.MeowSeedPreviewColors
 import io.github.lingqiqi5211.meowui.theme.MeowStyleContent
 import io.github.lingqiqi5211.meowui.theme.MeowTheme
 import io.github.lingqiqi5211.meowui.theme.effectiveColorSettings
-import io.github.lingqiqi5211.meowui.theme.meowMaterialColorScheme
+import io.github.lingqiqi5211.meowui.theme.meowSeedPreviewColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import top.yukonga.miuix.kmp.window.WindowDialog
 import androidx.compose.material3.Text as MaterialText
 import androidx.compose.material3.TextButton as MaterialTextButton
 
@@ -88,10 +89,10 @@ object MeowColorPickerDefaults {
 }
 
 /**
- * 统一取色窗口，参考 KernelSU 的取色页面：第一个色块表示跟随壁纸（系统动态取色，
+ * 统一取色窗口，参考 常见设置页 的取色页面：第一个色块表示跟随壁纸（系统动态取色，
  * Android 12+ 显示），其余为自定义种子色；每个色块用该种子展开后的配色画双色圆弧预览。
  *
- * 选择立即通过回调生效（与 KernelSU 一致的即时预览语义），窗口用确认按钮关闭。
+ * 选择立即通过回调生效（与 常见设置页 一致的即时预览语义），窗口用确认按钮关闭。
  *
  * @param show 是否显示窗口。
  * @param dynamicColor 当前是否跟随壁纸取色。
@@ -141,7 +142,7 @@ fun MeowColorPickerDialog(
             }
         },
         miuix = {
-            WindowDialog(
+            MeowMiuixDialog(
                 show = show,
                 title = title,
                 onDismissRequest = onDismissRequest,
@@ -278,6 +279,7 @@ private fun ColorPickerContent(
                             selected = customSelected,
                             currentColor = seedColor,
                             size = swatchSize,
+                            contentDescription = customColorTitle,
                             onClick = { showCustomDialog = true },
                         )
                     }
@@ -337,7 +339,7 @@ private sealed interface ColorPickerCell {
     data object Custom : ColorPickerCell
 }
 
-/** KernelSU 式配色色块，外层卡片与选中反馈均参与动画；内部图形随 [size] 等比缩放。 */
+/** 常见设置页 式配色色块，外层卡片与选中反馈均参与动画；内部图形随 [size] 等比缩放。 */
 @Composable
 private fun SchemeSwatch(
     seed: Color,
@@ -461,6 +463,7 @@ private fun CustomColorSwatch(
     selected: Boolean,
     currentColor: Color,
     size: Dp,
+    contentDescription: String,
     onClick: () -> Unit,
 ) {
     val selectionScale by animateFloatAsState(
@@ -488,7 +491,7 @@ private fun CustomColorSwatch(
                 .size(size)
                 .clip(RoundedCornerShape(size * 0.28f))
                 .background(MeowTheme.colors.surfaceVariant)
-                .semantics { this.contentDescription = "Custom color" }
+                .semantics { this.contentDescription = contentDescription }
                 .selectable(
                     selected = selected,
                     role = Role.RadioButton,
@@ -547,17 +550,8 @@ private fun CustomColorSwatch(
     }
 }
 
-/** 色块预览需要的 5 个色 role，避免为每个色块保留完整 ColorScheme。 */
-@Immutable
-private data class SwatchScheme(
-    val surfaceContainer: Color,
-    val primaryContainer: Color,
-    val tertiaryContainer: Color,
-    val primary: Color,
-    val onPrimary: Color,
-)
-
 private data class SwatchSchemeKey(
+    val style: MeowUiStyle,
     val seed: Color,
     val isDark: Boolean,
     val paletteStyle: MeowPaletteStyle,
@@ -565,7 +559,7 @@ private data class SwatchSchemeKey(
 )
 
 /** 缓存最近使用的配色，避免任意自定义种子色在进程内无限积累。 */
-private val swatchSchemeCache = MeowBoundedCache<SwatchScheme>(128)
+private val swatchSchemeCache = MeowBoundedCache<MeowSeedPreviewColors>(128)
 
 /**
  * 色块配色的生成放到后台线程：tonal palette 全量展开较贵，13 个色块在首帧
@@ -577,10 +571,11 @@ private fun rememberSwatchScheme(
     isDark: Boolean,
     paletteStyle: MeowPaletteStyle,
     colorSpec: MeowColorSpec?,
-): SwatchScheme {
-    // 使用与主题相同的有效组合，区分 2025/2026 并合并等价回退。
+): MeowSeedPreviewColors {
+    // 使用与当前风格主题相同的有效组合，区分 Material 与 Miuix Monet 色阶以及 2025/2026。
+    val style = MeowTheme.style
     val settings = effectiveColorSettings(paletteStyle, colorSpec)
-    val key = SwatchSchemeKey(seed, isDark, settings.palette, settings.spec)
+    val key = SwatchSchemeKey(style, seed, isDark, settings.palette, settings.spec)
     swatchSchemeCache.get(key)?.let { return it }
 
     // 以 key 为 remember 键：key 变化且缓存未命中时立即回到占位色，而不是闪现旧配色。
@@ -588,22 +583,13 @@ private fun rememberSwatchScheme(
     LaunchedEffect(key) {
         generated =
             withContext(Dispatchers.Default) {
-                swatchSchemeCache.get(key) ?: run {
-                    val scheme =
-                        meowMaterialColorScheme(
-                            seedColor = key.seed,
-                            isDark = key.isDark,
-                            paletteStyle = key.paletteStyle,
-                            colorSpec = key.colorSpec,
-                        )
-                    SwatchScheme(
-                        surfaceContainer = scheme.surfaceContainer,
-                        primaryContainer = scheme.primaryContainer,
-                        tertiaryContainer = scheme.tertiaryContainer,
-                        primary = scheme.primary,
-                        onPrimary = scheme.onPrimary,
-                    ).also { swatchSchemeCache.put(key, it) }
-                }
+                swatchSchemeCache.get(key) ?: meowSeedPreviewColors(
+                    style = key.style,
+                    seedColor = key.seed,
+                    isDark = key.isDark,
+                    paletteStyle = key.paletteStyle,
+                    colorSpec = key.colorSpec,
+                ).also { swatchSchemeCache.put(key, it) }
             }
     }
     return generated ?: placeholderSwatchScheme(seed, isDark)
@@ -612,10 +598,10 @@ private fun rememberSwatchScheme(
 private fun placeholderSwatchScheme(
     seed: Color,
     isDark: Boolean,
-): SwatchScheme {
+): MeowSeedPreviewColors {
     val base = if (isDark) Color.Black else Color.White
     val container = lerp(seed, base, 0.6f)
-    return SwatchScheme(
+    return MeowSeedPreviewColors(
         surfaceContainer = lerp(seed, base, 0.85f),
         primaryContainer = container,
         tertiaryContainer = container,

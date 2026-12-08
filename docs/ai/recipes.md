@@ -54,7 +54,7 @@ MeowPreferenceProvider(
 失败与连接状态都是可见的：
 
 - `writeFailure` 非空时渲染 `MeowTip(style = MeowTipStyle.Error, actionText = "关闭", onAction = …)`，把 `NotConnected` 与 `Failure(cause)` 分开描述。
-- `connectionState` 为 `Disconnected` 时用 `MeowTip` 说明写入型设置项已禁用；`Connecting` 时说明当前读到的是默认值。
+- Provider 在 `Connecting` 时不组合页面，可使用 `loadingContent` 显示加载提示，不会把 key 默认值当成已保存状态。页面组合后，`connectionState` 为 `Disconnected` 时用 `MeowTip` 说明写入型设置项已禁用。
 
 受控写法也在同一个页面里：`sessionPreview` 是普通 `mutableFloatStateOf`，不绑定 key，所以拖动只改内存，不产生写入。两种写法二选一，不混用同一个值。
 
@@ -130,10 +130,10 @@ setMeowXposedContent(preferenceName = "recipe_settings", onWriteResult = onWrite
 `meowui-xposed` 的 `io.github.lingqiqi5211.meowui.libxposed` 包不涉及 Compose：
 
 ```kotlin
-val store = module.createPreferenceStore(PreferenceName) // XposedModulePreferenceStore
-val enabled = store.read(SettingsKeys.Enabled)           // 无连接时回退默认值
-store.observe(SettingsKeys.Enabled).collect { updateRuntimeState(it) }
-// 持有者销毁时 store.close()
+val reader = module.createPreferenceReader(PreferenceName) // XposedModulePreferenceReader
+val enabled = reader.read(SettingsKeys.Enabled)            // 无连接时回退默认值
+reader.observe(SettingsKeys.Enabled).collect { updateRuntimeState(it) }
+// 持有者销毁时 reader.close()
 ```
 
 - 只在确实需要运行时跟随时才长期 `observe`；一次性判断用 `read`。

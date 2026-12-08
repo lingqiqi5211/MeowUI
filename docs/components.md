@@ -2,16 +2,18 @@
 
 组件调用侧分为两种入口，页面和 key 契约相同：
 
-| 接入方式 | 依赖 | `PreferenceStore` 来源 | 适用场景 |
+| 接入方式 | 依赖 | 存储来源 | 适用场景 |
 |---|---|---|---|
 | 普通 Android / Desktop 应用 | `meowui` | Android `rememberMeowPreferenceStore(name)`；Desktop `rememberMeowPreferenceStore(directory, name)`，或调用方自己的实现 | 普通应用、工具、Magisk 管理器 |
-| libxposed 设置页 / Hook | `meowui-xposed` | 设置页由 `setMeowXposedContent` 提供；Hook 进程使用 `createPreferenceStore` | libxposed 模块 |
+| libxposed 设置页 / Hook | `meowui-xposed` | 设置页由 `setMeowXposedContent` 提供；Hook 进程使用只读的 `createPreferenceReader` | libxposed 模块 |
 
 两种设置页入口使用相同的 `PreferenceKey`、组件、Section builder 和 `PreferenceWriteResult`；Hook 进程只读取或观察设置，不使用 Compose 页面组件。组件不暴露 DataStore、libxposed 或 Material/Miuix 私有类型；差异只在入口和存储后端。普通应用的内置 DataStore 只支持单进程，同一文件不能再由另一个 DataStore delegate 打开；存储加载失败会通过 `Disconnected` 与写入结果呈现，不会清空原文件。完整样例分别见[开始使用](getting-started.md)中的“普通应用：内置本地存储”章节与[libxposed 接入](xposed.md)。
 
 MeowUI 的公共组件只暴露一套业务 API。`MeowTheme` 根据 `MeowUiStyle.MaterialExpressive` 或 `MeowUiStyle.Miuix` 选择对应实现，调用侧不应编写两份页面。
 
-设置契约类型（`MeowUiStyle`、`PreferenceKey`、`PreferenceStore`、`InMemoryPreferenceStore`、`PreferenceWriteResult`）位于 KMP 模块 `meowui-core`，包名仍是 `io.github.lingqiqi5211.meowui.core[.preference]`；`meowui` 以 `api` 传递，组件页不需要额外依赖。Compose 组件同样只维护一份源码，位于 `meowui` 的 `commonMain`。
+设置契约类型（`MeowUiStyle`、`PreferenceKey`、`PreferenceReader`、`PreferenceStore`、`InMemoryPreferenceStore`、`PreferenceWriteResult`）位于 KMP 模块 `meowui-core`，包名仍是 `io.github.lingqiqi5211.meowui.core[.preference]`；`meowui` 以 `api` 传递，组件页不需要额外依赖。Compose 组件同样只维护一份源码，位于 `meowui` 的 `commonMain`。
+
+`rememberMeowPreferenceValue(key, store)` 与 `rememberMeowPreferenceConnectionState(store)` 接受只读 `PreferenceReader`；`MeowPreferenceProvider`、可写状态与写入绑定要求 `PreferenceStore`。Provider 在 `Connecting` 时只组合可选的 `loadingContent`，快照就绪后才显示 `content`，避免把默认值当成已保存的选中态。应用可复用已有 DataStore，也可提供自己的后端，见[自行选择存储实现](getting-started.md#自行选择存储实现)。
 
 给接入方 AI 的阅读顺序、契约索引和可编译示例见 [AI 接入参考](ai/README.md)。
 
@@ -19,15 +21,16 @@ MeowUI 的公共组件只暴露一套业务 API。`MeowTheme` 根据 `MeowUiStyl
 
 | 类别 | API |
 | --- | --- |
-| 页面 | `MeowPreferencePage`、`MeowAppearancePage`、`MeowPreferenceScreen`、`MeowPreferenceSection`、`MeowScaffold` |
-| 设置项 | `MeowSwitchPreference`、`MeowCheckboxPreference`、`MeowSliderPreference`、`MeowPopupPreference`、`MeowTextInputPreference`、`MeowActionPreference`、`MeowButton` |
+| 页面 | `MeowPreferencePage`、`MeowAppearancePage`、`MeowPreferenceScreen`、`MeowPreferenceSection`、`MeowPreferenceSectionHeader`、`MeowPreferenceItemContainer`、`MeowScaffold`、`MeowNavigationScaffold` |
+| 设置项 | `MeowSwitchPreference`、`MeowCheckboxPreference`、`MeowSliderPreference`、`MeowPopupPreference`、`MeowMultiChoicePreference`、`MeowTextInputPreference`、`MeowInfoPreference`、`MeowActionPreference`、`MeowButton` |
 | Dialog | `MeowAlertDialog`、`MeowSingleChoiceDialog`、`MeowMultiChoiceDialog`、`MeowTextInputDialog`、`MeowLoadingDialog` |
 | 顶栏 | `MeowTopBar`、`MeowTopBarAction`、`MeowMenuItem` |
 | 导航 | `MeowTabRow`、`MeowNavigationBar`、`MeowNavigationRail`、`MeowNavigationItem`、`MeowNavigationPager`、`MeowBreadcrumbBar` |
+| 图标 | `MeowIcons`、`MeowNavigateIcon`、`MeowFolderIcon`、`MeowFileIcon`、`MeowSortIcon` |
 | 搜索 | `MeowSearchBar` |
 | 页面栈 | `MeowNavHost`（调用侧持有返回栈 `List`；宿主负责推入/弹出转场、预测式返回拖拽与页面层级） |
-| 容器 | `MeowBottomSheet`、`MeowAdaptiveLayout`、`MeowCard`（KernelSU 首页式状态卡/信息卡；`containerColor` 给状态色调，`index`/`count` 让相邻卡片在 Material 下拼成分组卡片） |
-| 提示与刷新 | `MeowTip`、`MeowPullToRefresh`、`MeowLoadingIndicator`、`rememberMeowSnackbarState` |
+| 容器 | `MeowBottomSheet`、`MeowAdaptiveLayout`、`MeowCard`（首页式状态卡/信息卡；`containerColor` 给状态色调，`index`/`count` 让相邻卡片在 Material 下拼成分组卡片）、`MeowFab` |
+| 提示与刷新 | `MeowTip`、`MeowEmptyState`、`MeowPullToRefresh`、`MeowLoadingIndicator`、`rememberMeowSnackbarState` |
 | 取色 | `MeowColorPicker`、`MeowColorPickerDialog`、`MeowColorPickerDefaults`、`MeowColorPalette`、`MeowColorPaletteDialog` |
 | 效果 | `MeowScaffoldEffect` |
 
@@ -40,7 +43,7 @@ MeowUI 的公共组件只暴露一套业务 API。`MeowTheme` 根据 `MeowUiStyl
 
 因为 `content` 不是 Composable，`if`、`for` 与空列表都按普通 Kotlin 语义生效：列表选出来是空的，分组自然变空；恢复后分组重新出现，不需要额外的“这一趟重跑了”声明。`stringResource`、`remember`、CompositionLocal 这类调用要么放在 `MeowPreferenceSection` 之前算好，要么放进行内的叶子 Composable。
 
-每个可见行必须有唯一 id，id 决定重排时的状态归属。标题相同但内容不同的行用不同 id 即可共存；同一趟里出现重复 id 会抛 `IllegalArgumentException`。
+- 每个可见行必须有唯一 `id`，id 决定重排时的状态归属。标题相同但内容不同的行用不同 id 即可共存；绑定 `PreferenceKey` 的行助手默认以 `key.name` 作为 `id`，同一分组内复用同一个 key 时显式传入不同 `id`。同一趟里出现重复 id 会抛 `IllegalArgumentException`。
 
 ```kotlin
 // 组合调用放在分组之前：这里算好，content 里就只剩普通 Kotlin。
@@ -62,7 +65,7 @@ MeowPreferenceSection(title = sectionTitle) {
 }
 ```
 
-常用行有对应的短助手（见下一节 [行助手](#行助手)）；参数表覆盖不到的高级参数用 `item` 直接放顶层组件：
+常用行有对应的短助手（见下一节 [行助手](#行助手)）；需要组合调用或高级参数时用 `preference` 放一个完整设置行，`item` 留给自定义内容：
 
 ```kotlin
 MeowPreferenceSection(title = "说明") {
@@ -71,7 +74,7 @@ MeowPreferenceSection(title = "说明") {
     }
 
     // 需要 groups、optionLeading 等高级参数时，仍用顶层组件，行为和单用时一致。
-    item(id = "spinner", container = false) {
+    preference(id = "spinner") {
         MeowPopupPreference(
             title = "分组选项",
             value = mode,
@@ -83,14 +86,38 @@ MeowPreferenceSection(title = "说明") {
 }
 ```
 
-`item` 的 `container` 为 true（默认）时由分区补上 Material 的条目容器；库内的 `MeowXxxPreference` 自己就是带容器的 ListItem，`item` 里放它们时传 `container = false`。自绘容器的内容（例如自带选中态色块的选项卡）同样传 false。
+`preference(id) { … }` 内可直接调用 `stringResource`、`remember` 或 CompositionLocal，再使用顶层 `MeowXxxPreference`；不必为避开作用域而另包一层函数，也不用指定 `container = false`。一次声明对应一个始终存在的行；是否显示、循环和排序必须在外层 builder 中决定，不要在叶子内部隐藏整行。叶子中追加条目会明确报错。
+
+`item` 的 `container` 为 true（默认）时由分区补上 Material 的条目容器；自绘容器的内容仍可传 `container = false`。原有调用保持可用。
+
+### 封装自己的设置行
+
+应用自己的 `SettingsSection` / `SettingsCard` 包装使用 `content: MeowPreferenceSectionScope.() -> Unit`。资源读取与行内状态放在叶子 Composable，简单信息与导航直接用短助手：
+
+```kotlin
+MeowPreferenceSection(title = stringResource(R.string.settings_module)) {
+    preference(id = SettingsKeys.Enabled.name) {
+        MeowSwitchPreference(
+            key = SettingsKeys.Enabled,
+            title = stringResource(R.string.module_enabled),
+        )
+    }
+    info(id = "version", title = "版本", value = versionName)
+    action(id = "scope", title = "作用域", navigation = true, onClick = openScope)
+}
+```
+
+这里的 `stringResource` 由宿主平台提供；库的 commonMain 不接收 Android 资源 id。业务专属的文案、testTag 和 key 包装可以保留。旧版本接入请按 [0.1.5 → 0.2.0 迁移指南](migration-0.1-to-0.2.md)调整。
+
+只影响某一行的状态，在 `preference` 叶子内读取，让更新局限在该行；影响整行可见性或排序的状态仍在 builder 中读取，以保证首次圆角和数量正确。不要缓存整个 builder 的执行结果，也不要在叶子内隐藏整行。
 
 ### 行助手
 
-分组内可以直接用短助手，常用参数沿用下表对应组件的语义，第一个参数是必填的 `id`。助手未提供的高级参数通过 `item` 调用对应组件。带 `key` 的重载绑定 `PreferenceKey`，此时 `key` 只表示设置项写哪个 key，`id` 仍要单独给。
+分组内可以直接用短助手，常用参数沿用下表对应组件的语义，第一个参数是必填的 `id`。助手未提供的高级参数通过 `preference` 调用对应组件。带 `key` 的重载绑定 `PreferenceKey`，此时 `key` 只表示设置项写哪个 key，`id` 仍要单独给。
 
 | 助手 | 对应组件 |
 | --- | --- |
+| `info(id, title, …)` | `MeowInfoPreference` |
 | `action(id, title, …, onClick)` | `MeowActionPreference` |
 | `switch(id, title, checked, onCheckedChange)` / `switch(id, key, title)` | `MeowSwitchPreference` |
 | `checkbox(id, title, checked, onCheckedChange)` / `checkbox(id, key, title)` | `MeowCheckboxPreference` |
@@ -98,7 +125,7 @@ MeowPreferenceSection(title = "说明") {
 | `choice(id, title, value, options, onValueChange)` / `choice(id, key, title, options)` | `MeowPopupPreference` |
 | `textInput(id, title, value, onValueChange)` / `textInput(id, key, title)` | `MeowTextInputPreference` |
 
-分组外的位置仍然直接用这些组件，两处行为一致。分组的行只在这几个助手与 `item` 里声明：`content` 不是 Composable，直接在里面调用组件编译不过，写进 `item` 叶子的才属于分组。
+分组外的位置仍然直接用这些组件，两处行为一致。分组的行通过短助手、`preference` 或 `item` 声明；builder 不是 Composable，组合调用写在叶子内。
 
 ## 触觉反馈
 
@@ -214,6 +241,14 @@ MeowTextInputPreference(
 )
 ```
 
+### Info
+
+`MeowInfoPreference(title, modifier, summary, value, leading, trailing)` 显示版本、状态等只读信息。两种风格都不提供行点击、按压反馈或导航箭头，文字保持正常对比度。展示槽位不应放交互控件；不要用空 `onClick` 或禁用 Action 模拟只读信息。
+
+```kotlin
+MeowInfoPreference(title = "版本", value = versionName)
+```
+
 ### Action
 
 用于打开页面、Dialog、链接或执行一次性动作。`value` 可显示当前状态，也可以提供自定义 `trailing`。
@@ -227,7 +262,7 @@ MeowActionPreference(
 )
 ```
 
-动作是打开另一个页面时置 `navigation = true`：Material 分支在行尾（`value` 之后）追加 > 箭头；Miuix 分支的行本来就带原生右箭头，不受该参数影响。
+动作是打开另一个页面时置 `navigation = true`：两种风格均追加各自原生的导航箭头。`false` 表示普通操作，不显示导航箭头；Miuix 从始终带箭头调整为仅导航行带箭头，已有页面跳转调用应显式传 `true`。
 
 ### 带图标的列表项
 
@@ -242,7 +277,7 @@ MeowActionPreference(
     onClick = { openAppConfig() },
 )
 
-// 选项列表（KernelSU 设置式）：小图标 + 标题/摘要
+// 选项列表（带图标的设置式列表项）：小图标 + 标题/摘要
 MeowActionPreference(
     title = "Theme palette",
     summary = "Seed color and palette style",
@@ -276,7 +311,9 @@ MeowButton(
 
 ## Dialog
 
-所有 Dialog 都是受控组件：`show` 由调用侧持有，`onDismissRequest` 负责关闭。
+所有 Dialog 都是受控组件：`show` 由调用侧持有，`onDismissRequest` 负责关闭。保持调用在组合中，通过 `show = false` 关闭，让 Miuix 完成原生退出动画。
+
+Alert/Loading 关闭时保留最近显示的标题与正文，调用侧可以同时清空结果。单选、多选和输入弹窗保留退出前的草稿，输入错误提示与确认按钮状态也保持到退出；`show = false` 后不再提交确认、选择、输入或取消回调。重新打开时加载最新传入值，打开期间的外部值变化不会覆盖正在编辑的草稿。隐藏时不运行输入校验或单选有效性扫描；打开期间仍响应校验规则变化。
 
 ### Alert
 
@@ -440,7 +477,7 @@ MeowSearchBar(
 }
 ```
 
-动画照 KernelSU：折叠时是页面里的一条药丸输入条，点按后输入条从原位飞到状态栏下方，底面淡入盖住整页（含顶栏与底栏），结果随后铺满整屏；取消/系统返回时输入条飞回原位。**必须用在 `MeowScaffold` 内**——展开态画在 scaffold 的浮层插槽里，inset 与页面同一套；同一 scaffold 下多个搜索框（常驻 pager 的多页面）互不干扰，折叠中的实例不会打掉别人正展开的搜索面。
+动画照 常见设置页：折叠时是页面里的一条药丸输入条，点按后输入条从原位飞到状态栏下方，底面淡入盖住整页（含顶栏与底栏），结果随后铺满整屏；取消/系统返回时输入条飞回原位。Miuix Glass 例外：照上游 `GlassSearchOverlay`，页面淡出、顶栏缩小模糊，输入条从顶部落下，右侧缩放滑入圆形关闭按钮。Miuix 输入条直接用上游 `InputField`（折叠态与上游 `SearchBarFake` 一样以禁用状态显示），Miuix 图标统一来自 `miuix-icons-symbol`。**必须用在 `MeowScaffold` 内**——展开态画在 scaffold 的浮层插槽里，inset 与页面同一套；同一 scaffold 下多个搜索框（常驻 pager 的多页面）互不干扰，折叠中的实例不会打掉别人正展开的搜索面。
 
 交互约定（两端相同）：
 
@@ -544,6 +581,40 @@ MeowNavigationBar(
 - `badge` 为空时不显示；`enabled = false` 时该项不可操作。
 - 重复点击当前项不会再次触发切页；悬浮指示器拖动时会接管并取消旧动画，松手后只提交一次最终目标。
 
+## 底部导航页面外壳
+
+少量固定 Tab 使用 `MeowNavigationScaffold`，由库同步顶栏标题、副标题、顶栏动作、底栏（或宽屏侧栏）选中态与分页，无需额外维护 `selectedPage`。
+
+```kotlin
+val navigationItems =
+    listOf(
+        MeowNavigationItem(label = "首页", icon = MeowIcons.Home, pageTitle = "应用首页"),
+        MeowNavigationItem(label = "设置", icon = MeowIcons.Settings, pageTitle = "模块设置"),
+    )
+
+MeowNavigationScaffold(
+    items = navigationItems,
+    subtitle = { page -> if (page == 0) "运行正常" else "" },
+    actionItems = { page -> if (page == 0) homeActions else emptyList() },
+    navigationBarStyle = MeowNavigationBarStyle.Floating,
+) { page, padding ->
+    // 自建滚动容器使用 padding；MeowPreferenceScreen 已自动读取外壳间距。
+    MeowPreferenceScreen {
+        MeowPreferenceSection(title = if (page == 0) "概览" else "设置") {
+            info(id = "page", title = "当前页", value = page.toString())
+        }
+    }
+}
+```
+
+- `items` 非空；顶栏标题优先取 `MeowNavigationItem.pageTitle`，为 null 时回退到 `label`。
+- `subtitle` 与 `actionItems` 接收当前 `page` 索引，允许不同 Tab 提供不同的副标题与顶栏按钮。
+- 传入 `navigationRail` 时自动替换底栏，适合宽屏与窄屏共用同一套分页状态；`effect` 透传给内层 `MeowScaffold`。
+- 页面按索引保存状态，只用于数量与顺序稳定的 Tab；动态业务路由仍使用 `MeowNavHost`。需要外部直接控制页码时，组合下方的底层 API。
+- `keepPagesAlive` 默认保留全部页面组合，减少来回切页时重建；重页面可关闭。后台任务仍由业务管理，保活不等于暂停。
+- `onPageSettled` 在页面实际停稳且发生变化时通知；`enabled` 只限制导航项操作，不阻止滑动到该页。
+- `overlayContent` 在 Scaffold 内、Pager 外只组合一份，适合 Bottom Sheet；`snackbarState` 复用统一消息宿主。
+
 ## 导航分页
 
 `rememberMeowNavigationSelection(pagerState, onSettled)` 提供导航选中态与 `select(index)`；配合 `MeowNavigationPager(selection)` 使用。相邻页滑动，跨页淡出后跳转再淡入；连续选择以最后一次为准。
@@ -581,7 +652,7 @@ items.forEachIndexed { index, item ->
 }
 ```
 
-KernelSU 首页式状态卡/信息卡。默认是当前风格的普通卡面；`containerColor`/`contentColor` 给状态色调（内容色会作为 `LocalContentColor` 提供）；`onClick` 让整卡可点。`index`/`count` 适合条目数由数据决定、放进 `LazyColumn` 的列表卡——这样拿不到同一个分组里的连续位置，用这两个参数自己给；组内间距由组件自动补齐。
+常见设置页 首页式状态卡/信息卡。默认是当前风格的普通卡面；`containerColor`/`contentColor` 给状态色调（内容色会作为 `LocalContentColor` 提供）；`onClick` 让整卡可点。`index`/`count` 适合条目数由数据决定、放进 `LazyColumn` 的列表卡——这样拿不到同一个分组里的连续位置，用这两个参数自己给；组内间距由组件自动补齐。
 
 ## Snackbar
 
@@ -618,7 +689,35 @@ MeowTip(
 )
 ```
 
-支持 `Info`、`Success`、`Warning`、`Error`。只有提供 `onAction` 时才应设置 `actionText`。
+支持 `Info`、`Success`、`Warning`、`Error`，原有 `message` 调用继续适用。Material 使用侧边图标、文本列和底部操作；Miuix 使用原生 Card 的标题行、全宽正文和原生按钮。颜色均来自当前风格主题，Miuix 不再使用固定的告警色板。级别由图标和文案共同表达，不保证跨主题固定为绿色或黄色。
+
+- `icon = null` 使用该级别的默认图标；`showIcon = false` 移除图标及其占位。
+- `actionText` 非 null 时必须提供 `onAction`；操作按钮位于正文下方，`actionModifier` 只作用于该按钮。
+- `onDismissRequest` 非 null 时显示关闭按钮，并要求非空、本地化的 `dismissContentDescription`。
+- 关闭只发出请求，不自动隐藏、不弹确认框、不读写设置。调用侧决定是否需要确认、是否只关闭本次提示或持久化“不再提示”，可以接任意存储实现。
+
+多段说明、列表与强调文字使用正文槽；组件不解析 Markdown。槽内的 Compose Material `Text` 会继承当前风格的正文排版和颜色，业务无需按风格分支；`BasicText` 需要显式设置样式。
+
+```kotlin
+// import androidx.compose.material3.Text
+var showNotice by rememberSaveable { mutableStateOf(true) }
+
+if (showNotice) {
+    MeowTip(
+        title = "导出前请确认",
+        style = MeowTipStyle.Warning,
+        actionText = "查看说明",
+        onAction = onOpenHelp,
+        onDismissRequest = { showNotice = false },
+        dismissContentDescription = "关闭导出提示",
+    ) {
+        Text("导出文件包含规则和目标目录。")
+        Text("分享给其他设备前，请检查目录权限。")
+    }
+}
+```
+
+上述示例只保存页面显隐状态，不代表持久化“不再提示”。接入异步存储时，由调用侧区分“尚未加载”和“需要显示”，避免已关闭的提示在首次加载时闪现。
 
 ## 取色窗口
 
@@ -664,26 +763,29 @@ MeowColorPaletteDialog(
 
 普通应用、Xposed recipe 与 Desktop 示例都应优先复用 `MeowAppearancePage`；已有页面外壳时使用 `MeowAppearanceContent`。通过 `labels`、`options` 和条目扩展槽定制，不通过 `extraContent` 重复绘制内置设置。完整接入示例见 [AI 配方](ai/recipes.md#外观页统一复用)。
 
-`MeowAppearance` 集中保存 UI 风格、深浅模式、动态取色、种子色、色彩风格、色彩标准、预测性返回偏好与界面缩放。把同一份状态交给主题和外观页即可：
+`MeowAppearance` 集中保存 UI 风格、深浅模式、动态取色、种子色、色彩风格、色彩标准、模糊、Miuix Glass、预测性返回偏好与界面缩放。通过 `MeowAppearanceKeys` 与 `rememberMeowAppearanceState` 可一行完成全字段观察与按字段差量写回（写入失败同样经 `MeowPreferenceProvider.onWriteResult` 上报）：
 
 ```kotlin
+val (appearance, setAppearance) = rememberMeowAppearanceState()
+
 MeowTheme(appearance = appearance) {
     MeowAppearancePage(
         appearance = appearance,
-        onAppearanceChange = onAppearanceChange,
+        onAppearanceChange = setAppearance,
         onBackClick = onBack,
     )
 }
 ```
 
-- **头图**：默认显示内置的 `MeowAppearancePreview` —— 一块随主题实时着色的迷你界面，按设备形态自动切换（手机为竖屏单栏、展开态折叠屏为铰链双栏、平板为横屏侧栏布局）。`showPreview = false` 可去掉头图；`previewContent` 不为 null 时用自定义内容替换，同样不需要区分 Material 与 Miuix。
-- **按功能块裁剪**：`options: MeowAppearanceOptions` 决定显示哪些功能块——头图、主题色（色票、Monet 开关、色彩风格、色彩标准）、深浅模式、AMOLED、界面风格、悬浮底栏、模糊、预测式返回、界面缩放，默认 `All`；`None` 关掉全部，只剩调用侧自己的内容。一个分组里的功能块全关、也没有自定义条目时，整组连标题一起不显示。
-- **自定义条目**：`colorItems`、`interfaceItems` 是普通的 `MeowPreferenceSectionScope.() -> Unit`，追加到「颜色」「界面」分组末尾，可用分组内任何行助手；给了它们，对应分组就会显示。这个 lambda 不是 Composable，需要 `stringResource`、`remember` 或其它组合调用的内容，放进行内 `item(id) { ... }` 的叶子。`extraContent` 追加在全部内置分组之后，可放整组。
+- **头图**：默认显示内置的 `MeowAppearancePreview` —— 一块随主题实时着色的迷你界面，按设备形态自动切换（手机为竖屏单栏、展开态折叠屏为铰链双栏、平板为横屏侧栏布局）。通过 `options = MeowAppearanceOptions(preview = false)` 可去掉头图；`previewContent` 不为 null 时用自定义内容替换，同样不需要区分 Material 与 Miuix。
+- **按功能块裁剪**：`options: MeowAppearanceOptions` 决定显示哪些功能块——头图、主题色（色票、Monet 开关、色彩风格、色彩标准）、深浅模式、AMOLED、界面风格、悬浮底栏、模糊、Miuix Glass、预测式返回、界面缩放，默认 `All`；`None` 关掉全部，只剩调用侧自己的内容。一个分组里的功能块全关、也没有自定义条目时，整组连标题一起不显示。当 `options.blur = false` 且 `appearance.blurEnabled = false` 时，`Miuix Glass` 也会隐藏，避免出现无法开启的灰态开关。
+- **自定义条目**：`colorItems`、`interfaceItems` 是普通的 `MeowPreferenceSectionScope.() -> Unit`，追加到「颜色」「界面」分组末尾，可用分组内任何行助手；给了它们，对应分组就会显示。这个 lambda 不是 Composable，需要 `stringResource`、`remember` 或其它组合调用的内容，放进行内 `preference(id) { ... }` 或 `item(id) { ... }` 的叶子。`extraContent` 追加在全部内置分组之后，可放整组。
 - 界面缩放范围为 80%–110%，松开 Slider 后提交；系统字体缩放比例保持不变。
 - 当前源码基线的 `MeowPaletteStyle.Cmf` 固定使用 `MeowColorSpec.Spec2026`，两套 UI 都支持。utilities 6 对 TonalSpot、Neutral、Vibrant、Expressive 的 2026 请求会降为 2025，因此这四种风格只显示 2021 / 2025；直接传入 2026 时也归为 2025。其余风格继续使用 2021。色彩标准只有一个有效选项时不可切换，有多个选项时可打开菜单选择。色彩标准独立于 Material 3 Expressive 的组件、形状与动效。
 - 直接构建与宿主 `includeBuild` 均使用固定 Miuix 源码及 utilities 6，不再使用 Maven 0.9.4 的旧配色适配路径。普通应用与 Xposed 的有效配色选项一致，默认值不变，取色预览与实际主题采用相同规则。RC 阶段仅支持源码级接入，并使用最新 Miuix 快照，见[开始使用](getting-started.md)。
 - `amoledDarkEnabled` 为 AMOLED 纯黑深色开关（背景与 surface 容器压成纯黑，保留 surfaceBright 卡片层次），叠加在深色模式上——深色生效时（含跟随系统进入深色）即应用；仅 Material 3 Expressive 分支生效并显示该开关，Miuix 分支忽略。
 - `blurEnabled`（默认开）控制顶栏与悬浮底栏的内置背景磨砂：在 `MeowScaffold` 内且设备支持 RuntimeShader 时，栏体对身后内容做模糊并叠半透明底色；关闭或设备不支持时自动回退不透明底色。该开关经 `MeowTheme(appearance = …)` 统一入口生效。模糊经 RuntimeShader 实现，Android 13 起可用（`MeowBlur.isSupported`）；更低版本外观页不显示模糊开关，主题也忽略 `blurEnabled`。
+- `miuixGlassEnabled` 默认关闭。选择 Miuix 且设备支持背景模糊时，外观页显示 `Miuix Glass`。开启模糊后可以切换顶栏、悬浮底栏、FAB（放入 `floatingActionButton` 槽位）、`MeowTabRow(Standard)`、单组与分组下拉选项、锚定菜单、Dialog 和 Bottom Sheet 的材质。关闭模糊会暂停效果并保留 Glass 偏好。没有 `MeowScaffold` 提供的背景时，组件使用常规 Miuix 表面。可通过 `options.miuixGlass` 隐藏这个选项。
 - `floatingNavigationBarEnabled`（默认开）只保存偏好：应用的底栏按它选择 `MeowNavigationBarStyle.Floating` 或 `Standard`（sample 即如此）。外观页的界面分组有对应开关。
 - 界面缩放改变时密度沿一条动画过渡，两种风格下页面尺寸都连续变化而不是一步跳到位。
 - 色票行末尾附带调色盘（miuix ColorPicker），可自选任意种子色；选中态显示当前自选颜色。调色盘弹窗的标题/确认/取消文案经 `MeowAppearanceLabels.customColor/dialogConfirm/dialogCancel`（或 `MeowColorPicker` 的同名参数）本地化。

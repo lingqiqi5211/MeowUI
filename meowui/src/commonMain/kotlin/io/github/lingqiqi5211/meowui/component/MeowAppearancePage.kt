@@ -69,6 +69,8 @@ data class MeowAppearanceLabels(
     val customColor: String = "Custom color",
     val dialogConfirm: String = "Done",
     val dialogCancel: String = "Cancel",
+    val miuixGlass: String = "Miuix Glass",
+    val miuixGlassSummary: String = "Use glass surfaces for bars and overlays with background blur",
 )
 
 /**
@@ -76,7 +78,7 @@ data class MeowAppearanceLabels(
  *
  * 一个分组里的功能块全关、也没有调用侧的条目时，整组连标题一起不显示。功能块自身的适用
  * 条件仍然生效：Monet 开关只在 Miuix 下、AMOLED 只在 Material 下、预测式返回只在 Android 14
- * 起、模糊只在设备能渲染时（见 [MeowBlur.isSupported]）出现。
+ * 起、模糊只在设备能渲染时（见 [MeowBlur.isSupported]）出现。Miuix Glass 同时要求 Miuix 与模糊支持。
  */
 @Immutable
 data class MeowAppearanceOptions(
@@ -101,6 +103,7 @@ data class MeowAppearanceOptions(
     val blur: Boolean = true,
     val predictiveBack: Boolean = true,
     val interfaceScale: Boolean = true,
+    val miuixGlass: Boolean = true,
 ) {
     companion object {
         /** 全部功能块。 */
@@ -119,6 +122,7 @@ data class MeowAppearanceOptions(
                 blur = false,
                 predictiveBack = false,
                 interfaceScale = false,
+                miuixGlass = false,
             )
     }
 }
@@ -128,11 +132,11 @@ data class MeowAppearanceOptions(
  *
  * 页面本身不保存正式设置；每次变更都通过 [onAppearanceChange] 回传。
  *
- * - [options] 决定显示哪些功能块；[showPreview] 为 false 等同于 `options.preview = false`。
+ * - [options] 决定显示哪些功能块（包括是否显示头图 `options.preview`）。
  * - 头图默认是 [MeowAppearancePreview]，[previewContent] 不为 null 时替换。
  * - [colorItems]、[interfaceItems] 是普通构建器 lambda，追加到「颜色」「界面」分组末尾，可用分组
  *   内任何行；给了它们，对应分组就算内置行全关也会连标题一起显示。lambda 本身不是 Composable，
- *   需要组合调用的内容放进行内 `item { }` 的叶子。[extraContent] 追加在全部内置分组之后，可放整组。
+ *   需要组合调用的内容放进行内 `preference` 或 `item` 的叶子。[extraContent] 追加在全部内置分组之后，可放整组。
  */
 @Composable
 fun MeowAppearancePage(
@@ -142,7 +146,6 @@ fun MeowAppearancePage(
     onBackClick: (() -> Unit)? = null,
     navigationModifier: Modifier = Modifier,
     labels: MeowAppearanceLabels = MeowAppearanceLabels(),
-    showPreview: Boolean = true,
     previewContent: (@Composable (MeowAppearance) -> Unit)? = null,
     extraContent: @Composable ColumnScope.() -> Unit = {},
     options: MeowAppearanceOptions = MeowAppearanceOptions.All,
@@ -159,7 +162,6 @@ fun MeowAppearancePage(
             appearance = appearance,
             onAppearanceChange = onAppearanceChange,
             labels = labels,
-            showPreview = showPreview,
             previewContent = previewContent,
             extraContent = extraContent,
             options = options,
@@ -182,7 +184,6 @@ fun ColumnScope.MeowAppearanceContent(
     appearance: MeowAppearance,
     onAppearanceChange: (MeowAppearance) -> Unit,
     labels: MeowAppearanceLabels = MeowAppearanceLabels(),
-    showPreview: Boolean = true,
     previewContent: (@Composable (MeowAppearance) -> Unit)? = null,
     extraContent: @Composable ColumnScope.() -> Unit = {},
     options: MeowAppearanceOptions = MeowAppearanceOptions.All,
@@ -196,13 +197,18 @@ fun ColumnScope.MeowAppearanceContent(
     // AMOLED 纯黑深色仅 Material 分支生效，作为深色模式的叠加开关。
     val showAmoledDark = options.amoledDark && appearance.style == MeowUiStyle.MaterialExpressive
     val showBlur = options.blur && MeowBlur.isSupported
+    val showGlass =
+        options.miuixGlass &&
+            appearance.style == MeowUiStyle.Miuix &&
+            MeowBlur.isSupported &&
+            (options.blur || appearance.blurEnabled)
     val showPredictiveBack = options.predictiveBack && meowPredictiveBackSupported
     val showColorSection = showMiuixMonet || showAmoledDark || showPalette || colorItems != null
     val showInterfaceSection =
         options.interfaceStyle || options.floatingNavigationBar ||
-            showBlur || showPredictiveBack || options.interfaceScale || interfaceItems != null
+            showBlur || showGlass || showPredictiveBack || options.interfaceScale || interfaceItems != null
 
-    if (showPreview && options.preview) {
+    if (options.preview) {
         previewContent?.invoke(appearance) ?: MeowAppearancePreview(
             appearance = appearance,
             sideNavigationRail = options.sideNavigationRail,
@@ -361,6 +367,18 @@ fun ColumnScope.MeowAppearanceContent(
                     },
                 )
             }
+            if (showGlass) {
+                switch(
+                    id = "miuixGlass",
+                    title = labels.miuixGlass,
+                    summary = labels.miuixGlassSummary,
+                    checked = appearance.miuixGlassEnabled,
+                    enabled = appearance.blurEnabled,
+                    onCheckedChange = { enabled ->
+                        onAppearanceChange(appearance.copy(miuixGlassEnabled = enabled))
+                    },
+                )
+            }
             if (showPredictiveBack) {
                 switch(
                     id = "predictiveBack",
@@ -373,7 +391,7 @@ fun ColumnScope.MeowAppearanceContent(
                 )
             }
             if (options.interfaceScale) {
-                item(id = "interfaceScale", container = false) {
+                preference(id = "interfaceScale") {
                     InterfaceScaleItem(
                         appearance = appearance,
                         onAppearanceChange = onAppearanceChange,

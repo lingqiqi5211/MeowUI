@@ -10,7 +10,7 @@ MeowUI 是双风格 Compose UI 样式库（Material 3 Expressive 与 Miuix），
 | [组件手册](components.md) | 设置项、Dialog、Popup、页面、外观设置页、导航、Bottom Sheet、Tip、下拉刷新与 Blur |
 | [libxposed 接入](xposed.md) | libxposed API 的设置进程、Hook 进程、连接状态与错误处理 |
 | [双 UI 设计规范](design-guidelines.md) | Material 3 Expressive 与 Miuix 的视觉边界、列表圆角、动效和模糊规则 |
-| [0.1 → 0.2 迁移](migration-0.1-to-0.2.md) | 已确定的破坏性变更与改法（0.2.0-rc01） |
+| [0.1.5 → 0.2.0 迁移](migration-0.1-to-0.2.md) | 正式版本之间的破坏性变更与改法 |
 | [接入参考（给 AI）](ai/README.md) | 两个入口、单份业务双风格、禁止杜撰 API；索引到 [组件契约](ai/component-contracts.md) 与[可编译配方](ai/recipes.md) |
 
 ## 快速选择

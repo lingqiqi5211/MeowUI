@@ -26,7 +26,7 @@ internal fun meowMaterialColorScheme(
 }
 
 /**
- * AMOLED 纯黑深色（参考 KernelSU）。
+ * AMOLED 纯黑深色（参考 常见设置页）。
  *
  * 只把"页面底"这一层的 role 压成纯黑：背景、surface,以及 surfaceContainer 及以下
  * ——MeowScaffold 用 surfaceContainer 作页面色,所以这一层必须黑。

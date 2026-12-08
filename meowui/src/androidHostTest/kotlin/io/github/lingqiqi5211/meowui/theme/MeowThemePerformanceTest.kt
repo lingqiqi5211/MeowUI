@@ -1,21 +1,33 @@
 package io.github.lingqiqi5211.meowui.theme
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Text
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.lingqiqi5211.meowui.component.MeowAppearanceContent
 import io.github.lingqiqi5211.meowui.component.MeowAppearanceOptions
 import io.github.lingqiqi5211.meowui.component.MeowAppearancePage
 import io.github.lingqiqi5211.meowui.component.MeowNavHost
+import io.github.lingqiqi5211.meowui.component.MeowScaffold
+import io.github.lingqiqi5211.meowui.component.meowGlassBackdrop
+import io.github.lingqiqi5211.meowui.component.meowGlassOverlayBackdrop
 import io.github.lingqiqi5211.meowui.core.MeowUiStyle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
@@ -39,7 +51,7 @@ class MeowThemePerformanceTest {
         var mounts = 0
         compose.setContent {
             MeowTheme(appearance = appearance) {
-                androidx.compose.runtime.DisposableEffect(Unit) {
+                DisposableEffect(Unit) {
                     mounts++
                     onDispose { mounts-- }
                 }
@@ -57,7 +69,8 @@ class MeowThemePerformanceTest {
                     compose.waitForIdle()
                     compose.runOnIdle {
                         val expected =
-                            meowMaterialColorScheme(
+                            meowSeedPreviewColors(
+                                style = style,
                                 seedColor = appearance.seedColor,
                                 isDark = mode == MeowThemeMode.Dark,
                                 paletteStyle = palette,
@@ -106,6 +119,94 @@ class MeowThemePerformanceTest {
                 )
             }
         }
+    }
+
+    @Test
+    @Config(sdk = [33], qualifiers = "w411dp-h891dp")
+    fun glassSwitchUpdatesMiuixSurfacesAndKeepsPageAndBackButtonInPlace() {
+        var appearance by mutableStateOf(MeowAppearance(style = MeowUiStyle.Miuix, dynamicColor = false))
+        var page: Any? = null
+        var overlaySamplesPage = false
+        var barSamplesBody = false
+        var backClicks = 0
+        compose.setContent {
+            MeowTheme(appearance = appearance) {
+                check(meowGlassBackdrop == null && meowGlassOverlayBackdrop == null)
+                MeowScaffold(
+                    title = "Appearance",
+                    onBackClick = { backClicks++ },
+                    bottomBar = {
+                        val hasBackdrop = meowGlassBackdrop != null
+                        SideEffect { barSamplesBody = hasBackdrop }
+                    },
+                ) { padding ->
+                    val identity = remember { Any() }
+                    val hasOverlayBackdrop = meowGlassOverlayBackdrop != null
+                    check(meowGlassBackdrop == null)
+                    SideEffect {
+                        page = identity
+                        overlaySamplesPage = hasOverlayBackdrop
+                    }
+                    Column(Modifier.padding(padding)) {
+                        MeowAppearanceContent(
+                            appearance = appearance,
+                            onAppearanceChange = { appearance = it },
+                            options = MeowAppearanceOptions.None.copy(blur = true, miuixGlass = true),
+                        )
+                    }
+                }
+            }
+        }
+        val original = compose.runOnIdle { page }
+        val back = compose.onNodeWithContentDescription("Back")
+        val originalBounds = back.fetchSemanticsNode().boundsInRoot
+        val toggle = compose.onNodeWithText("Miuix Glass")
+        toggle.assertIsEnabled().performClick()
+        back.performClick()
+        compose.runOnIdle {
+            assertEquals(1, backClicks)
+            assertTrue(appearance.miuixGlassEnabled && overlaySamplesPage && barSamplesBody)
+            assertSame(original, page)
+        }
+        assertEquals(originalBounds, back.fetchSemanticsNode().boundsInRoot)
+        compose.runOnIdle { appearance = appearance.copy(blurEnabled = false) }
+        toggle.assertIsNotEnabled()
+        compose.runOnIdle {
+            assertTrue(appearance.miuixGlassEnabled && !overlaySamplesPage && !barSamplesBody)
+            assertSame(original, page)
+            appearance = appearance.copy(blurEnabled = true)
+        }
+        toggle.assertIsEnabled().performClick()
+        compose.runOnIdle {
+            assertTrue(!appearance.miuixGlassEnabled && !overlaySamplesPage && !barSamplesBody)
+            appearance = appearance.copy(style = MeowUiStyle.MaterialExpressive, miuixGlassEnabled = true)
+        }
+        toggle.assertDoesNotExist()
+        compose.runOnIdle { assertTrue(!overlaySamplesPage && !barSamplesBody) }
+    }
+
+    @Config(sdk = [26])
+    @Test
+    fun glassPreferenceFallsBackOnAndroidEight() {
+        val appearance = MeowAppearance(style = MeowUiStyle.Miuix, miuixGlassEnabled = true)
+        var clicks = 0
+        compose.setContent {
+            MeowTheme(appearance = appearance) {
+                MeowScaffold(title = "Appearance", onBackClick = { clicks++ }) { padding ->
+                    check(meowGlassOverlayBackdrop == null)
+                    Column(Modifier.padding(padding)) {
+                        MeowAppearanceContent(
+                            appearance = appearance,
+                            onAppearanceChange = {},
+                            options = MeowAppearanceOptions.None.copy(miuixGlass = true),
+                        )
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Miuix Glass").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.runOnIdle { assertEquals(1, clicks) }
     }
 
     @OptIn(ExperimentalMaterial3ExpressiveApi::class)

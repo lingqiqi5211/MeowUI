@@ -9,7 +9,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import io.github.lingqiqi5211.meowui.component.MeowAppearanceLabels
 import io.github.lingqiqi5211.meowui.component.MeowAppearanceOptions
 import io.github.lingqiqi5211.meowui.component.MeowAppearancePage
@@ -17,49 +16,39 @@ import io.github.lingqiqi5211.meowui.component.MeowPreferencePage
 import io.github.lingqiqi5211.meowui.component.MeowPreferenceSection
 import io.github.lingqiqi5211.meowui.component.MeowTip
 import io.github.lingqiqi5211.meowui.component.MeowTipStyle
-import io.github.lingqiqi5211.meowui.core.MeowUiStyle
 import io.github.lingqiqi5211.meowui.core.preference.PreferenceConnectionState
 import io.github.lingqiqi5211.meowui.core.preference.PreferenceKey
 import io.github.lingqiqi5211.meowui.core.preference.PreferenceWriteResult
+import io.github.lingqiqi5211.meowui.preference.MeowAppearanceKeys
 import io.github.lingqiqi5211.meowui.preference.MeowPreferenceProvider
+import io.github.lingqiqi5211.meowui.preference.rememberMeowAppearanceState
 import io.github.lingqiqi5211.meowui.preference.rememberMeowPreferenceConnectionState
 import io.github.lingqiqi5211.meowui.preference.rememberMeowPreferenceStore
 import io.github.lingqiqi5211.meowui.preference.rememberMeowPreferenceValue
-import io.github.lingqiqi5211.meowui.preference.rememberMeowPreferenceWriter
 import io.github.lingqiqi5211.meowui.theme.MeowAppearance
-import io.github.lingqiqi5211.meowui.theme.MeowColorSpec
-import io.github.lingqiqi5211.meowui.theme.MeowPaletteStyle
 import io.github.lingqiqi5211.meowui.theme.MeowTheme
-import io.github.lingqiqi5211.meowui.theme.MeowThemeMode
 
 /**
  * 普通应用的最小设置页：一个 `PreferenceStore`、一份 `MeowAppearance`、一批 `PreferenceKey`。
  *
- * 外观设置不手写：页面直接复用库内置的 [MeowAppearancePage]（主题色、深浅模式、界面风格、
- * 模糊、界面缩放都在里面），主题与页面共用同一份 `MeowAppearance`。外观项也存放在同一个
- * store 里，所以每次改动都会写回 key，重启后仍是用户选的那一套。
+ * 外观设置不手写：页面直接复用库内置的 [MeowAppearancePage]，外观持久化直接用
+ * [MeowAppearanceKeys] + [rememberMeowAppearanceState]，主题与页面共用同一份 `MeowAppearance`。
  *
  * 存储名只允许一段文件名，库按文件路径在进程内复用实例，调用侧不要自行关闭它。
  */
 private const val RecipeStoreName = "app_settings_recipe"
 
-private const val RecipeStyleMaterial = "material"
-private const val RecipeStyleMiuix = "miuix"
-
-private val RecipeDefaultSeed = 0xFF7B4DFF.toInt()
-
 /** 业务 key：普通应用与（若同时提供远程设置）Hook 进程引用同一份定义。 */
 private object RecipeKeys {
-    val Style = PreferenceKey("recipe_style", RecipeStyleMaterial)
-    val ThemeMode = PreferenceKey("recipe_theme_mode", MeowThemeMode.System.name)
-    val DynamicColor = PreferenceKey("recipe_dynamic_color", false)
-    val SeedColor = PreferenceKey("recipe_seed_color", RecipeDefaultSeed)
-    val PaletteStyle = PreferenceKey("recipe_palette_style", MeowPaletteStyle.TonalSpot.name)
-    val ColorSpec = PreferenceKey("recipe_color_spec", MeowColorSpec.Spec2025.name)
-    val MiuixMonet = PreferenceKey("recipe_miuix_monet", true)
-    val AmoledDark = PreferenceKey("recipe_amoled_dark", false)
-    val Blur = PreferenceKey("recipe_blur", true)
-    val InterfaceScale = PreferenceKey("recipe_interface_scale", 1f)
+    val Appearance =
+        MeowAppearanceKeys.prefixed(
+            prefix = "recipe_",
+            defaults =
+                MeowAppearance(
+                    dynamicColor = false,
+                    seedColor = Color(0xFF7B4DFF),
+                ),
+        )
     val Enabled = PreferenceKey("recipe_enabled", false)
     val Intensity = PreferenceKey("recipe_intensity", 0.5f)
     val Mode = PreferenceKey("recipe_mode", "balanced")
@@ -88,6 +77,8 @@ private val RecipeAppearanceLabels =
         colorSpec = "色彩标准",
         miuixMonet = "Monet 取色",
         miuixMonetSummary = "由壁纸或种子色生成整套配色",
+        miuixGlass = "Miuix 玻璃材质",
+        miuixGlassSummary = "为顶栏与浮层启用玻璃效果",
         interfaceSettings = "界面",
         interfaceStyle = "界面风格",
         blur = "背景模糊",
@@ -137,95 +128,16 @@ fun AppSettingsRecipeHost() {
             if (result !is PreferenceWriteResult.Success) writeFailure = result
         },
     ) {
-        val appearance = rememberRecipeAppearance()
-        val onAppearanceChange = rememberRecipeAppearanceWriter(appearance)
+        val (appearance, setAppearance) = rememberMeowAppearanceState(RecipeKeys.Appearance)
         // 换成 MeowUiStyle.Miuix 就是另一套原生实现；页面与 key 契约不变。
         MeowTheme(appearance = appearance) {
             AppSettingsRecipePage(
                 appearance = appearance,
-                onAppearanceChange = onAppearanceChange,
+                onAppearanceChange = setAppearance,
                 connectionState = connectionState,
                 writeFailure = writeFailure,
                 onDismissWriteFailure = { writeFailure = null },
             )
-        }
-    }
-}
-
-/** 从 key 读出 `MeowAppearance`：主题与外观页拿到的是同一份状态。 */
-@Composable
-private fun rememberRecipeAppearance(): MeowAppearance {
-    val styleName by rememberMeowPreferenceValue(RecipeKeys.Style)
-    val themeModeName by rememberMeowPreferenceValue(RecipeKeys.ThemeMode)
-    val dynamicColor by rememberMeowPreferenceValue(RecipeKeys.DynamicColor)
-    val seedColor by rememberMeowPreferenceValue(RecipeKeys.SeedColor)
-    val paletteStyleName by rememberMeowPreferenceValue(RecipeKeys.PaletteStyle)
-    val colorSpecName by rememberMeowPreferenceValue(RecipeKeys.ColorSpec)
-    val miuixMonet by rememberMeowPreferenceValue(RecipeKeys.MiuixMonet)
-    val amoledDark by rememberMeowPreferenceValue(RecipeKeys.AmoledDark)
-    val blur by rememberMeowPreferenceValue(RecipeKeys.Blur)
-    val interfaceScale by rememberMeowPreferenceValue(RecipeKeys.InterfaceScale)
-
-    return MeowAppearance(
-        style =
-            if (styleName == RecipeStyleMiuix) {
-                MeowUiStyle.Miuix
-            } else {
-                MeowUiStyle.MaterialExpressive
-            },
-        themeMode = MeowThemeMode.entries.firstOrNull { it.name == themeModeName } ?: MeowThemeMode.System,
-        dynamicColor = dynamicColor,
-        seedColor = Color(seedColor),
-        paletteStyle =
-            MeowPaletteStyle.entries.firstOrNull { it.name == paletteStyleName }
-                ?: MeowPaletteStyle.TonalSpot,
-        colorSpec = MeowColorSpec.entries.firstOrNull { it.name == colorSpecName } ?: MeowColorSpec.Spec2025,
-        miuixMonetEnabled = miuixMonet,
-        amoledDarkEnabled = amoledDark,
-        blurEnabled = blur,
-        interfaceScale = interfaceScale,
-    )
-}
-
-/**
- * 把外观页回传的 `MeowAppearance` 按字段差量写回 key。
- *
- * 页面本身不保存设置，[onAppearanceChange] 每次都给出一份完整的新状态；这里只写真正变化的
- * 字段，避免一次点击产生十次存储写入。
- */
-@Composable
-private fun rememberRecipeAppearanceWriter(appearance: MeowAppearance): (MeowAppearance) -> Unit {
-    val writeStyle = rememberMeowPreferenceWriter(RecipeKeys.Style)
-    val writeThemeMode = rememberMeowPreferenceWriter(RecipeKeys.ThemeMode)
-    val writeDynamicColor = rememberMeowPreferenceWriter(RecipeKeys.DynamicColor)
-    val writeSeedColor = rememberMeowPreferenceWriter(RecipeKeys.SeedColor)
-    val writePaletteStyle = rememberMeowPreferenceWriter(RecipeKeys.PaletteStyle)
-    val writeColorSpec = rememberMeowPreferenceWriter(RecipeKeys.ColorSpec)
-    val writeMiuixMonet = rememberMeowPreferenceWriter(RecipeKeys.MiuixMonet)
-    val writeAmoledDark = rememberMeowPreferenceWriter(RecipeKeys.AmoledDark)
-    val writeBlur = rememberMeowPreferenceWriter(RecipeKeys.Blur)
-    val writeInterfaceScale = rememberMeowPreferenceWriter(RecipeKeys.InterfaceScale)
-
-    return { updated ->
-        if (updated.style != appearance.style) {
-            writeStyle(
-                if (updated.style == MeowUiStyle.Miuix) RecipeStyleMiuix else RecipeStyleMaterial,
-            )
-        }
-        if (updated.themeMode != appearance.themeMode) writeThemeMode(updated.themeMode.name)
-        if (updated.dynamicColor != appearance.dynamicColor) writeDynamicColor(updated.dynamicColor)
-        if (updated.seedColor != appearance.seedColor) writeSeedColor(updated.seedColor.toArgb())
-        if (updated.paletteStyle != appearance.paletteStyle) writePaletteStyle(updated.paletteStyle.name)
-        if (updated.colorSpec != appearance.colorSpec) writeColorSpec(updated.colorSpec.name)
-        if (updated.miuixMonetEnabled != appearance.miuixMonetEnabled) {
-            writeMiuixMonet(updated.miuixMonetEnabled)
-        }
-        if (updated.amoledDarkEnabled != appearance.amoledDarkEnabled) {
-            writeAmoledDark(updated.amoledDarkEnabled)
-        }
-        if (updated.blurEnabled != appearance.blurEnabled) writeBlur(updated.blurEnabled)
-        if (updated.interfaceScale != appearance.interfaceScale) {
-            writeInterfaceScale(updated.interfaceScale)
         }
     }
 }
@@ -241,7 +153,12 @@ private fun RecipeWriteFailure(
             is PreferenceWriteResult.NotConnected -> "设置未连接，本次改动没有保存。"
             is PreferenceWriteResult.Failure -> "保存失败：${result.cause.message ?: result.cause::class.simpleName}"
         }
-    MeowTip(message = message, style = MeowTipStyle.Error, actionText = "关闭", onAction = onDismiss)
+    MeowTip(
+        message = message,
+        style = MeowTipStyle.Error,
+        onDismissRequest = onDismiss,
+        dismissContentDescription = "关闭错误提示",
+    )
 }
 
 @Composable
@@ -275,26 +192,13 @@ private fun AppSettingsRecipePage(
     val showAdvanced by rememberMeowPreferenceValue(RecipeKeys.ShowAdvanced)
 
     MeowPreferencePage(title = "应用设置") {
-        when (val state = connectionState) {
-            PreferenceConnectionState.Connecting -> {
-                MeowTip(
-                    message = "正在读取已保存的设置，这段时间内读到的是默认值。",
-                    style = MeowTipStyle.Info,
-                )
-            }
-
-            is PreferenceConnectionState.Disconnected -> {
-                MeowTip(
-                    message =
-                        state.cause?.message
-                            ?: "设置存储不可用，写入型设置项已禁用，改动不会保存。",
-                    style = MeowTipStyle.Error,
-                )
-            }
-
-            PreferenceConnectionState.Connected -> {
-                Unit
-            }
+        if (connectionState is PreferenceConnectionState.Disconnected) {
+            MeowTip(
+                message =
+                    connectionState.cause?.message
+                        ?: "设置存储不可用，写入型设置项已禁用，改动不会保存。",
+                style = MeowTipStyle.Error,
+            )
         }
 
         RecipeWriteFailure(writeFailure, onDismissWriteFailure)
@@ -312,9 +216,8 @@ private fun AppSettingsRecipePage(
         }
 
         MeowPreferenceSection(title = "功能") {
-            // 绑定 key 的行自己读取、观察并写回；这里的回调只通知业务，不再写同一个 key。
+            // 绑定 key 的行自己读取、观察并写回；默认以 key.name 作为行 id。
             switch(
-                id = "enabled",
                 key = RecipeKeys.Enabled,
                 title = "启用功能",
                 summary = "存储不可用时保持关闭",
@@ -322,7 +225,6 @@ private fun AppSettingsRecipePage(
             )
 
             slider(
-                id = "intensity",
                 key = RecipeKeys.Intensity,
                 title = "强度",
                 valueRange = 0f..1f,
@@ -331,7 +233,6 @@ private fun AppSettingsRecipePage(
             )
 
             choice(
-                id = "mode",
                 key = RecipeKeys.Mode,
                 title = "运行模式",
                 options = RecipeModes,
@@ -339,7 +240,6 @@ private fun AppSettingsRecipePage(
             )
 
             switch(
-                id = "show_advanced",
                 key = RecipeKeys.ShowAdvanced,
                 title = "显示高级选项",
             )
@@ -356,7 +256,6 @@ private fun AppSettingsRecipePage(
         if (showAdvanced) {
             MeowPreferenceSection(title = "高级") {
                 checkbox(
-                    id = "show_details",
                     key = RecipeKeys.ShowDetails,
                     title = "显示详细日志",
                 )

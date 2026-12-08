@@ -10,7 +10,13 @@ import io.github.lingqiqi5211.meowui.libxposed.XposedServicePreferenceStore
 import io.github.lingqiqi5211.meowui.preference.MeowPreferenceProvider
 import io.github.lingqiqi5211.meowui.setMeowContent
 
-/** Provides an Xposed-backed preference store for the current composition. */
+/**
+ * Provides an Xposed-backed preference store for the current composition.
+ *
+ * When no Xposed service is bound yet (including unactivated modules), [XposedServicePreferenceStore]
+ * reports `Disconnected` synchronously rather than staying in `Connecting`, so [content] renders
+ * immediately with safe defaults and updates reactively once the service binds.
+ */
 @Composable
 fun MeowXposedPreferenceHost(
     preferenceName: String,

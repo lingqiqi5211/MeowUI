@@ -32,6 +32,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.lingqiqi5211.meowui.core.MeowUiStyle
 import io.github.lingqiqi5211.meowui.core.preference.InMemoryPreferenceStore
 import io.github.lingqiqi5211.meowui.core.preference.PreferenceKey
+import io.github.lingqiqi5211.meowui.core.preference.PreferenceReader
 import io.github.lingqiqi5211.meowui.core.preference.PreferenceStore
 import io.github.lingqiqi5211.meowui.core.preference.PreferenceWriteResult
 import io.github.lingqiqi5211.meowui.preference.MeowPreferenceProvider
@@ -131,6 +132,20 @@ class MeowUiStateRegressionTest {
             assertTrue(observed.any { it.first === second })
             assertTrue(observed.filter { it.first === second }.all { it.second == 2 })
         }
+    }
+
+    @Test
+    fun readOnlyStoreCanDriveAValueWithoutAProvider() {
+        val backing = InMemoryPreferenceStore()
+        val reader = object : PreferenceReader by backing {}
+        val key = PreferenceKey("value", 0)
+        compose.setContent {
+            val value by rememberMeowPreferenceValue(key, reader)
+            Text("read-only=$value")
+        }
+        compose.onNodeWithText("read-only=0").assertExists()
+        compose.runOnIdle { runBlocking { backing.write(key, 4) } }
+        compose.onNodeWithText("read-only=4").assertExists()
     }
 
     @Test

@@ -12,10 +12,12 @@ kotlin {
     // 两端共用 commonMain 组件，系统能力由各目标的平台实现提供。
     android {
         namespace = "io.github.lingqiqi5211.meowui"
-        compileSdk =
-            libs.versions.compileSdk
-                .get()
-                .toInt()
+        compileSdk {
+            version =
+                release(libs.versions.compileSdk.get().toInt()) {
+                    minorApiLevel = libs.versions.compileSdkMinor.get().toInt()
+                }
+        }
         minSdk =
             libs.versions.minSdk
                 .get()
@@ -44,6 +46,7 @@ kotlin {
 
     sourceSets {
         // 共享组件及其原生 Material / Miuix 实现使用同一依赖基线。
+        // 仅把公开 API 签名实际暴露的类型声明为 api，Material / Miuix 等底层库保留为 implementation。
         commonMain.dependencies {
             api(project(":meowui-core"))
 
@@ -51,21 +54,23 @@ kotlin {
             api(libs.compose.runtime.cmp)
             api(libs.compose.ui.cmp)
             api(libs.compose.foundation.cmp)
-            api(libs.compose.material3.cmp)
-            // Material 图标是两端都有的 CMP 产物；Icons 独立停留在最后发布的 1.7.3。
-            api(libs.compose.material.icons.extended.cmp)
-            // 源码 Miuix 与 utilities 6 是唯一开发功能基线。
-            api(libs.material.color.utilities)
-            api(libs.miuix.ui)
-            api(libs.miuix.preference)
-            api(libs.miuix.icons)
-            api(libs.miuix.blur)
-            api(libs.miuix.nav)
-            // MeowNavHost 直接使用返回事件 dispatcher 与它的 composition local。
-            api(libs.androidx.navigationevent.compose)
             // 普通应用本地持久化：DataStore Preferences KMP（Android 与 desktop 共用同一份源码），
-            // 只在本模块内部使用，不作为 api 传递给消费者。
-            implementation(libs.datastore.preferences.core)
+            // 可选适配器允许应用传入已有 DataStore，构造参数中的类型需要传递给消费者。
+            api(libs.datastore.preferences.core)
+
+            implementation(libs.compose.material3.cmp)
+            // Material 图标是两端都有的 CMP 产物；Icons 独立停留在最后发布的 1.7.3。
+            implementation(libs.compose.material.icons.extended.cmp)
+            // 源码 Miuix 与 utilities 6 是唯一开发功能基线。
+            implementation(libs.material.color.utilities)
+            implementation(libs.miuix.ui)
+            implementation(libs.miuix.preference)
+            implementation(libs.miuix.icons.symbol)
+            implementation(libs.miuix.blur)
+            implementation(libs.miuix.glass)
+            implementation(libs.miuix.nav)
+            // MeowNavHost 直接使用返回事件 dispatcher 与它的 composition local。
+            implementation(libs.androidx.navigationevent.compose)
         }
 
         getByName("androidMain") {

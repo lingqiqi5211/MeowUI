@@ -39,19 +39,22 @@ internal val meowPreferenceStoreScope: CoroutineScope =
 /**
  * 由 AndroidX DataStore Preferences 支撑的普通应用本地 [PreferenceStore]。
  *
- * 平台入口：Android 用 `meowPersistentPreferenceStore(context, name)` /
- * `rememberMeowPreferenceStore(name)`，Desktop 用 `meowPersistentPreferenceStore(directory, name)` /
- * `rememberMeowPreferenceStore(directory, name)`。三者都只返回 [PreferenceStore]，DataStore 类型
- * 不出现在公开签名里。
+ * 平台工厂 `meowPersistentPreferenceStore` / `rememberMeowPreferenceStore` 返回 [PreferenceStore]，
+ * 按文件在进程内复用，生命周期由库管理。
  *
- * 生命周期与准备状态：
- * - 实例由 MeowUI 按磁盘文件进程内复用，重复请求返回同一个 store；库不暴露 `close`，
- *   调用方不要自行关闭或重建，避免 close/reopen 竞态。
+ * 应用已有 DataStore 时可直接创建 `DataStorePreferenceStore(dataStore, scope)`：
+ * - 同一 DataStore 只创建一个适配器，所有写入经该适配器执行，避免并行写入跳过提交快照。
+ * - [scope] 必须覆盖使用期；取消后停止观察并拒绝后续写入，不关闭传入的 DataStore。
+ *   写入协程未取消且 updateData 已成功返回时，仍补齐内存快照并返回 Success。
+ *   写入协程自身的取消照常传播，不代表已持久化的数据被撤销。
+ * - 不复制持久化数据，不迁移 SharedPreferences，也不提供跨应用共享。
+ *
+ * 准备状态：
  * - [connectionState] 以 [PreferenceConnectionState.Connecting] 开始；首次读盘成功后变为
  *   [PreferenceConnectionState.Connected]，失败变为 [PreferenceConnectionState.Disconnected]
  *   并保留原因。启动失败不会清空、重建或迁移已有文件。
- * - [read] 只读内存快照，不在调用线程做磁盘 I/O。[Connecting] 期间读到的是默认值；
- *   需要持久值先就位的界面应观察 [connectionState] 或 [observe]。
+ * - [read] 只读内存快照，不在调用线程做磁盘 I/O。加载期间读到的是默认值；
+ *   需要持久值先就位的界面应等待 [connectionState] 为 Connected。
  * - 写入在首次读盘完成前挂起等待，不会先写入默认值。
  * - 仅支持单进程：DataStore 不做跨进程同步，两个进程写同一文件会互相覆盖。
  *
@@ -59,9 +62,9 @@ internal val meowPreferenceStoreScope: CoroutineScope =
  * 既不迁移也不删除：[read] 抛出 [IllegalStateException]，[write]/[delete] 返回
  * [PreferenceWriteResult.Failure]，[clear] 只清理本库能表示的类型。
  */
-internal class DataStorePreferenceStore(
+class DataStorePreferenceStore(
     private val dataStore: DataStore<Preferences>,
-    scope: CoroutineScope = meowPreferenceStoreScope,
+    scope: CoroutineScope,
 ) : PreferenceStore {
     private sealed interface StoredPreference {
         class Supported(
@@ -82,40 +85,44 @@ internal class DataStorePreferenceStore(
     private val mutationMutex = Mutex()
 
     /**
-     * 单一生产者：只有 [fileUpdates] 写这里，因此快照顺序与 DataStore 发射顺序一致，
-     * 不会出现旧快照覆盖新提交值。
+     * collector 活跃时是唯一生产者，快照顺序与 DataStore 发射顺序一致。
+     * collector 终止后，在途写入可用已提交结果补齐最终快照。
      */
     private val applied = MutableStateFlow<Snapshot?>(null)
 
     private val mutableConnectionState =
         MutableStateFlow<PreferenceConnectionState>(PreferenceConnectionState.Connecting)
 
-    /** 首次读盘结果；写入等待它，读路径不等待。 */
-    private val initialLoad = CompletableDeferred<PreferenceConnectionState>()
+    /** 首次读盘完成（成功或失败）；写入等待它，读路径不等待。 */
+    private val initialLoad = CompletableDeferred<Unit>()
 
     override val connectionState: StateFlow<PreferenceConnectionState> =
         mutableConnectionState.asStateFlow()
 
     init {
-        scope.launch {
-            try {
-                dataStore.data.collect { preferences ->
-                    applied.value = Snapshot(preferences, describe(preferences))
-                    if (!initialLoad.isCompleted) {
-                        initialLoad.complete(PreferenceConnectionState.Connected)
-                        mutableConnectionState.value = PreferenceConnectionState.Connected
+        scope
+            .launch {
+                try {
+                    dataStore.data.collect { preferences ->
+                        applied.value = Snapshot(preferences, describe(preferences))
+                        if (!initialLoad.isCompleted) {
+                            mutableConnectionState.value = PreferenceConnectionState.Connected
+                            initialLoad.complete(Unit)
+                        }
                     }
+                } catch (cause: CancellationException) {
+                    throw cause
+                } catch (cause: Throwable) {
+                    mutableConnectionState.value = PreferenceConnectionState.Disconnected(cause)
+                    initialLoad.complete(Unit)
                 }
-            } catch (cause: CancellationException) {
-                throw cause
-            } catch (cause: Throwable) {
-                val disconnected = PreferenceConnectionState.Disconnected(cause)
-                if (!initialLoad.isCompleted) {
-                    initialLoad.complete(disconnected)
-                }
+            }.invokeOnCompletion { cause ->
+                val disconnected =
+                    mutableConnectionState.value as? PreferenceConnectionState.Disconnected
+                        ?: PreferenceConnectionState.Disconnected(cause)
                 mutableConnectionState.value = disconnected
+                initialLoad.complete(Unit)
             }
-        }
     }
 
     override fun <T : Any> read(key: PreferenceKey<T>): T = readFrom(applied.value?.entries, key)
@@ -252,10 +259,10 @@ internal class DataStorePreferenceStore(
         }
 
     /**
-     * 等待 [fileUpdates] 应用这次提交。
+     * 等待 collector 应用这次提交。
      *
-     * 写入由 [mutationMutex] 串行，[fileUpdates] 是快照唯一生产者且按发射顺序同步应用，
-     * 所以一旦快照等于 [committed] 就不会再回退到更旧的值。
+     * 写入由 [mutationMutex] 串行。collector 活跃时按发射顺序应用快照；
+     * 若已终止，则用 updateData 返回的已提交值补齐快照，不把观察停止当作提交失败。
      */
     private suspend fun awaitApplied(committed: Preferences) {
         if (matches(applied.value, committed)) return
@@ -267,10 +274,9 @@ internal class DataStorePreferenceStore(
         if (result.second is PreferenceConnectionState.Disconnected &&
             !matches(result.first, committed)
         ) {
-            throw IllegalStateException(
-                "Preference store disconnected while waiting for a write.",
-                (result.second as PreferenceConnectionState.Disconnected).cause,
-            )
+            // Disconnected 只在 collector 不会再更新快照时发布。
+            // updateData 已成功返回，且 mutationMutex 仍阻止下一次修改。
+            applied.value = Snapshot(committed, describe(committed))
         }
     }
 
@@ -283,10 +289,11 @@ internal class DataStorePreferenceStore(
      * 读取首次读盘结果。加载未完成时挂起等待，避免调用方在 [PreferenceConnectionState.Connecting]
      * 期间写入却拿到默认值语义。
      *
-     * [fileUpdates] 不持有 [mutationMutex]，因此这里不会与写入互锁。
+     * collector 不持有 [mutationMutex]，因此这里不会与写入互锁。
      */
     private suspend fun awaitingLoadResult(): PreferenceWriteResult.NotConnected? {
-        val state = initialLoad.await()
+        initialLoad.await()
+        val state = connectionState.value
         return if (state == PreferenceConnectionState.Connected) {
             null
         } else {

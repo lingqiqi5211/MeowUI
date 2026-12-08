@@ -10,10 +10,12 @@ kotlin {
     // Android 目标只用于发布与消费；模块本身不含 Android UI。
     android {
         namespace = "io.github.lingqiqi5211.meowui.core"
-        compileSdk =
-            libs.versions.compileSdk
-                .get()
-                .toInt()
+        compileSdk {
+            version =
+                release(libs.versions.compileSdk.get().toInt()) {
+                    minorApiLevel = libs.versions.compileSdkMinor.get().toInt()
+                }
+        }
         minSdk =
             libs.versions.minSdk
                 .get()

@@ -3,6 +3,7 @@ package io.github.lingqiqi5211.meowui.component
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -30,6 +31,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.lingqiqi5211.meowui.theme.MeowStyleContent
 import io.github.lingqiqi5211.meowui.theme.MeowTheme
+import top.yukonga.miuix.kmp.glass.GlassBottomSheet
 import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet as MiuixOverlayBottomSheet
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
@@ -107,46 +109,71 @@ fun MeowBottomSheet(
             }
         },
         miuix = {
-            // 与 miuix 官方 example 对齐：使用应用内 OverlayBottomSheet（而不是开新窗口的
-            // WindowBottomSheet），空标题/空动作传 null；安全区由组件自身处理，
-            // 内容可滚动并带 overscroll 与滚动到底触感。
-            MiuixOverlayBottomSheet(
-                show = show,
-                modifier = modifier,
-                title = title.takeIf(String::isNotBlank),
-                startAction = startAction?.let { action -> { action() } },
-                endAction = endAction?.let { action -> { action() } },
+            // 与 miuix 官方 example 对齐：经典风格使用应用内 OverlayBottomSheet，
+            // Glass 风格使用 GlassBottomSheet（自带 SheetMotion.Glass 与渐进模糊顶栏）；
+            // 空标题/空动作传 null；安全区由组件自身处理，内容可滚动并带 overscroll 与滚动到底触感。
+            val glass = meowGlassOverlayBackdrop
+            val resolvedTitle = title.takeIf(String::isNotBlank)
+            val resolvedStartAction: (@Composable () -> Unit)? = startAction?.let { action -> { action() } }
+            val resolvedEndAction: (@Composable () -> Unit)? = endAction?.let { action -> { action() } }
+            val scrollState = rememberScrollState()
+            val sheetBody: @Composable (PaddingValues) -> Unit = { headerPadding ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        // 顶满时内容自己管滚动，抽屉不再代为滚动——否则里面的列表
+                        // 拿到的是无界高度，占不满也滚不动。
+                        .then(
+                            if (fullHeight) {
+                                Modifier.fillMaxHeight().padding(headerPadding)
+                            } else {
+                                Modifier
+                                    .scrollEndHaptic()
+                                    .overScrollVertical()
+                                    .verticalScroll(scrollState)
+                                    .padding(headerPadding)
+                            },
+                        )
+                        // 抽屉内容与底部边缘之间的垫高,与 Material 分支一致。
+                        .padding(bottom = 16.dp),
+                ) {
+                    CompositionLocalProvider(LocalMeowOnSheet provides true) {
+                        content()
+                    }
+                }
+            }
+            if (glass != null) {
+                val hasHeader =
+                    resolvedTitle != null || resolvedStartAction != null || resolvedEndAction != null
+                GlassBottomSheet(
+                    onDismissRequest = onDismissRequest,
+                    show = show,
+                    backdrop = glass,
+                    modifier = modifier,
+                    renderInRootScaffold = true,
+                    progressiveBlur = !fullHeight && hasHeader,
+                    title = resolvedTitle,
+                    startAction = resolvedStartAction,
+                    endAction = resolvedEndAction,
+                    scrollOffset = if (!fullHeight) ({ scrollState.value.toFloat() }) else null,
+                    content = sheetBody,
+                )
+            } else {
                 // 在根 Scaffold 中渲染,抽屉才会覆盖全屏而不是被限制在当前 Scaffold 的
                 // 范围内。注意 OverlayBottomSheet 无论如何都需要一个 miuix Scaffold 祖先
                 // 提供 MiuixPopupHost —— 没有的话抽屉不会出现,renderInRootScaffold 改成
                 // false 也救不了。
-                renderInRootScaffold = true,
-                onDismissRequest = onDismissRequest,
-                content = {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            // 顶满时内容自己管滚动，抽屉不再代为滚动——否则里面的列表
-                            // 拿到的是无界高度，占不满也滚不动。
-                            .then(
-                                if (fullHeight) {
-                                    Modifier.fillMaxHeight()
-                                } else {
-                                    Modifier
-                                        .scrollEndHaptic()
-                                        .overScrollVertical()
-                                        .verticalScroll(rememberScrollState())
-                                },
-                            )
-                            // 抽屉内容与底部边缘之间的垫高,与 Material 分支一致。
-                            .padding(bottom = 16.dp),
-                    ) {
-                        CompositionLocalProvider(LocalMeowOnSheet provides true) {
-                            content()
-                        }
-                    }
-                },
-            )
+                MiuixOverlayBottomSheet(
+                    show = show,
+                    modifier = modifier,
+                    title = resolvedTitle,
+                    startAction = resolvedStartAction,
+                    endAction = resolvedEndAction,
+                    renderInRootScaffold = true,
+                    onDismissRequest = onDismissRequest,
+                    content = { sheetBody(PaddingValues(0.dp)) },
+                )
+            }
         },
     )
 }

@@ -33,7 +33,7 @@ rootProject.name = "meowui-project"
 /**
  * Miuix 依赖来源由 gradle.properties 的 meowui.miuix.mode 显式选择，不再按 gradle.parent
  * 或 buildType 隐式切换：
- * - source：third_party/miuix 固定快照提交 8972f941 以复合构建参与编译，配色使用
+ * - source：third_party/miuix 的固定源码快照以复合构建参与编译，配色使用
  *   material-color-utilities 6。RC 阶段仅支持此源码接入路径。
  */
 val miuixMode = providers.gradleProperty("meowui.miuix.mode").getOrElse("source")

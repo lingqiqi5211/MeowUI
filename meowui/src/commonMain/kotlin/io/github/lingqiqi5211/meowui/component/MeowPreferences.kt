@@ -3,13 +3,16 @@ package io.github.lingqiqi5211.meowui.component
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
@@ -37,6 +40,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -46,8 +50,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -56,6 +62,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
@@ -69,12 +76,18 @@ import androidx.compose.ui.unit.dp
 import io.github.lingqiqi5211.meowui.core.MeowUiStyle
 import io.github.lingqiqi5211.meowui.platform.MeowMaterialSlider
 import io.github.lingqiqi5211.meowui.platform.rememberMeowSliderState
+import io.github.lingqiqi5211.meowui.theme.LocalMeowDarkTheme
+import io.github.lingqiqi5211.meowui.theme.LocalMeowMiuixGlassEnabled
 import io.github.lingqiqi5211.meowui.theme.MeowStyleContent
 import io.github.lingqiqi5211.meowui.theme.MeowTheme
 import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.DropdownArrowEndAction
 import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.basic.DropdownItem
-import top.yukonga.miuix.kmp.preference.CheckboxLocation
+import top.yukonga.miuix.kmp.glass.GlassCardDefaults
+import top.yukonga.miuix.kmp.glass.GlassPopupDefaults
+import top.yukonga.miuix.kmp.glass.glassSurface
+import top.yukonga.miuix.kmp.overlay.OverlayCascadingListPopup
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
@@ -86,7 +99,6 @@ import androidx.compose.material3.DropdownMenuGroup as MaterialDropdownMenuGroup
 import androidx.compose.material3.Icon as MaterialIcon
 import androidx.compose.material3.SegmentedListItem as MaterialSegmentedListItem
 import androidx.compose.material3.SelectableDropdownMenuItem as MaterialDropdownMenuItem
-
 import androidx.compose.material3.SliderDefaults as MaterialSliderDefaults
 import androidx.compose.material3.Surface as MaterialSurface
 import androidx.compose.material3.Switch as MaterialSwitch
@@ -94,13 +106,14 @@ import androidx.compose.material3.Text as MaterialText
 import top.yukonga.miuix.kmp.basic.Button as MiuixButton
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.basic.CardDefaults as MiuixCardDefaults
+import top.yukonga.miuix.kmp.basic.Checkbox as MiuixCheckbox
 import top.yukonga.miuix.kmp.basic.Slider as MiuixSlider
 import top.yukonga.miuix.kmp.basic.SliderDefaults as MiuixSliderDefaults
 import top.yukonga.miuix.kmp.basic.SmallTitle as MiuixSmallTitle
+import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.glass.GlassDropdownPreference as MiuixGlassDropdownPreference
 import top.yukonga.miuix.kmp.preference.ArrowPreference as MiuixArrowPreference
-import top.yukonga.miuix.kmp.preference.CheckboxPreference as MiuixCheckboxPreference
-import top.yukonga.miuix.kmp.preference.SwitchPreference as MiuixSwitchPreference
 import top.yukonga.miuix.kmp.preference.WindowSpinnerPreference as MiuixWindowSpinnerPreference
 
 private val LocalMaterialPreferenceItemShapes = staticCompositionLocalOf<ListItemShapes?> { null }
@@ -109,7 +122,7 @@ private val LocalMaterialPreferenceItemShapes = staticCompositionLocalOf<ListIte
 internal const val MeowDefaultBlankErrorText = "Value cannot be empty"
 
 object MeowPreferenceScreenDefaults {
-    /** 正文内边距，按风格取值。Material 顶部为 0：大标题顶栏已把标题和正文隔开（KernelSU 同此）。 */
+    /** 正文内边距，按风格取值。Material 顶部为 0：大标题顶栏已把标题和正文隔开（常见设置页 同此）。 */
     @Composable
     fun contentPadding(): PaddingValues {
         val dimensions = MeowTheme.dimensions
@@ -211,8 +224,8 @@ private fun PreferenceColumn(
  * 空列表按普通 Kotlin 语义生效，Material 分支首次绘制就能按最终数量算分段圆角，Miuix 分支仍是
  * 原生卡片容器。
  *
- * 行通过 [MeowPreferenceSectionScope] 的 `action`、`switch`、`checkbox`、`slider`、`choice`、
- * `textInput` 或 [MeowPreferenceSectionScope.item] 声明，每个可见行都要有唯一 id。叶子内容仍是
+ * 行通过 [MeowPreferenceSectionScope] 的 `info`、`action`、`switch`、`checkbox`、`slider`、`choice`、
+ * `textInput`、`preference` 或 [MeowPreferenceSectionScope.item] 声明，每个可见行都要有唯一 id。叶子内容仍是
  * Composable，`stringResource`、`remember`、CompositionLocal 这类组合调用放在 [content] 之前，
  * 或放进行内自己写的叶子 Composable。
  */
@@ -315,13 +328,9 @@ private fun MiuixPreferenceSection(
                     ),
             )
         }
-        // 抽屉底色与卡片默认底色同档,贴在一起看不出边界,所以抽屉里的分组抬高一档。
-        val cardColors =
-            if (LocalMeowOnSheet.current) {
-                MiuixCardDefaults.defaultColors(color = MiuixTheme.colorScheme.surfaceContainerHigh)
-            } else {
-                MiuixCardDefaults.defaultColors()
-            }
+        // 抽屉内分组卡按上游层级分流：Glass 用 GlassCard 色，经典深色抽屉抬高为 surfaceContainerHigh，
+        // 经典浅色抽屉底色为 surface，分组卡保持白色 surfaceContainer。
+        val cardColors = MiuixCardDefaults.defaultColors(color = meowMiuixCardContainerColor())
         MiuixCard(
             modifier =
                 Modifier
@@ -337,6 +346,164 @@ private fun MiuixPreferenceSection(
     }
 }
 
+/**
+ * 供 `LazyColumn` 等长列表使用的风格原生分组标题。
+ *
+ * 与 [MeowPreferenceSection] 的分组标题保持完全一致的排版、配色与留白。
+ */
+@Composable
+fun MeowPreferenceSectionHeader(
+    title: String,
+    modifier: Modifier = Modifier,
+) {
+    if (title.isBlank()) return
+    MeowStyleContent(
+        materialExpressive = {
+            MaterialText(
+                text = title,
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.titleSmall,
+                modifier = modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+            )
+        },
+        miuix = {
+            MiuixSmallTitle(
+                text = title,
+                modifier = modifier,
+                insideMargin =
+                    PaddingValues(
+                        start = 12.dp,
+                        top = 8.dp,
+                        end = 12.dp,
+                        bottom = 12.dp,
+                    ),
+            )
+        },
+    )
+}
+
+/**
+ * 供 `LazyColumn` 使用的分段设置行容器，保持每一行独立的 lazy item 粒度，同时拼出与
+ * [MeowPreferenceSection] 一致的连续分组外观。
+ *
+ * - Material 3 Expressive：按 [index] / [count] 计算分段圆角与连接间距，并通过内部
+ *   CompositionLocal 传递给 `MeowActionPreference`、`MeowSwitchPreference`、`MeowInfoPreference` 等行。
+ * - Miuix：按首/中/末/单位置拼接连续的圆角卡片表面，避免把百行列表塞进单个 `MiuixCard`。
+ *
+ * @param index 当前行在分组内的位置（`0 until count`）。
+ * @param count 当前分组的总行数（必须大于 0）。
+ * @param container `true`（默认）时由容器绘制自定义内容的表面；放入自带容器的 `MeowXxxPreference`
+ *   时传 `false`（与 `MeowPreferenceSectionScope.preference` 语义一致）。
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun MeowPreferenceItemContainer(
+    index: Int,
+    count: Int,
+    modifier: Modifier = Modifier,
+    container: Boolean = true,
+    content: @Composable () -> Unit,
+) {
+    require(count > 0) { "count must be positive" }
+    require(index in 0 until count) { "index ($index) must be in 0 until $count" }
+
+    when (MeowTheme.style) {
+        MeowUiStyle.MaterialExpressive -> {
+            val shapes = meowSegmentedItemShapes(index, count)
+            val gapModifier = if (index > 0) Modifier.padding(top = ListItemDefaults.SegmentedGap) else Modifier
+            Box(modifier = modifier.fillMaxWidth().then(gapModifier)) {
+                CompositionLocalProvider(LocalMaterialPreferenceItemShapes provides shapes) {
+                    if (container) {
+                        MaterialSurface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = shapes.shape,
+                            color = MaterialTheme.colorScheme.surfaceBright,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                            content = content,
+                        )
+                    } else {
+                        content()
+                    }
+                }
+            }
+        }
+
+        MeowUiStyle.Miuix -> {
+            val topCorner = if (index == 0) MiuixCardDefaults.CornerRadius else 0.dp
+            val bottomCorner = if (index == count - 1) MiuixCardDefaults.CornerRadius else 0.dp
+            val shape =
+                RoundedCornerShape(
+                    topStart = topCorner,
+                    topEnd = topCorner,
+                    bottomStart = bottomCorner,
+                    bottomEnd = bottomCorner,
+                )
+            val backgroundColor = meowMiuixCardContainerColor()
+            Box(
+                modifier =
+                    modifier
+                        .fillMaxWidth()
+                        .clip(shape)
+                        .background(backgroundColor),
+            ) {
+                content()
+            }
+        }
+    }
+}
+
+@Composable
+@ReadOnlyComposable
+internal fun meowMiuixCardContainerColor(): Color =
+    when {
+        !LocalMeowOnSheet.current -> MiuixTheme.colorScheme.surfaceContainer
+        LocalMeowMiuixGlassEnabled.current -> GlassCardDefaults.color()
+        LocalMeowDarkTheme.current -> MiuixTheme.colorScheme.surfaceContainerHigh
+        else -> MiuixTheme.colorScheme.surfaceContainer
+    }
+
+/**
+ * 只读信息行。保留正常文字对比度，不提供点击、按压反馈或导航箭头。
+ * [leading] 与 [trailing] 用于展示内容；需要操作时使用 [MeowActionPreference]。
+ */
+@Composable
+fun MeowInfoPreference(
+    title: String,
+    modifier: Modifier = Modifier,
+    summary: String? = null,
+    value: String? = null,
+    leading: (@Composable () -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    MeowStyleContent(
+        materialExpressive = {
+            MaterialPreferenceRow(
+                title = title,
+                modifier = modifier,
+                summary = summary,
+                value = value,
+                enabled = true,
+                leading = leading,
+                trailing = trailing,
+                onClick = null,
+            )
+        },
+        miuix = {
+            MiuixPreferenceRow(
+                title = title,
+                modifier = modifier,
+                summary = summary,
+                value = value,
+                enabled = true,
+                navigation = false,
+                leading = leading,
+                trailing = trailing,
+                onClick = null,
+            )
+        },
+    )
+}
+
 @Composable
 fun MeowActionPreference(
     title: String,
@@ -345,8 +512,8 @@ fun MeowActionPreference(
     value: String? = null,
     enabled: Boolean = true,
     /**
-     * 行的动作是打开另一个页面时置 true：Material 分支行尾追加 > 箭头。
-     * Miuix 分支的 ArrowPreference 本来就带箭头，不受此参数影响。
+     * 行的动作是打开另一个页面时置 true：两种风格均追加各自原生的导航箭头。
+     * false 表示就地操作，不显示导航箭头。
      */
     navigation: Boolean = false,
     leading: (@Composable () -> Unit)? = null,
@@ -368,24 +535,16 @@ fun MeowActionPreference(
             )
         },
         miuix = {
-            MiuixArrowPreference(
+            MiuixPreferenceRow(
                 title = title,
                 modifier = modifier,
                 summary = summary,
-                startAction = miuixStartAction(leading),
-                endActions = {
-                    value?.takeIf(String::isNotBlank)?.let {
-                        MiuixText(
-                            text = it,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantActions,
-                            style = MeowTheme.typography.value,
-                            maxLines = 1,
-                        )
-                    }
-                    trailing?.invoke()
-                },
-                onClick = onClick,
+                value = value,
                 enabled = enabled,
+                navigation = navigation,
+                leading = leading,
+                trailing = trailing,
+                onClick = onClick,
             )
         },
     )
@@ -414,15 +573,9 @@ fun MeowSwitchPreference(
             )
         },
         miuix = {
-            MiuixSwitchPreference(
-                checked = checked,
-                onCheckedChange = onCheckedChange,
-                title = title,
-                modifier = modifier,
-                summary = summary,
-                startAction = miuixStartAction(leading),
-                enabled = enabled,
-            )
+            MiuixTogglePreferenceRow(title, checked, onCheckedChange, modifier, summary, enabled, leading, Role.Switch) {
+                MiuixSwitch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
+            }
         },
     )
 }
@@ -450,16 +603,9 @@ fun MeowCheckboxPreference(
             )
         },
         miuix = {
-            MiuixCheckboxPreference(
-                title = title,
-                checked = checked,
-                onCheckedChange = onCheckedChange,
-                modifier = modifier,
-                summary = summary,
-                startAction = miuixStartAction(leading),
-                checkboxLocation = CheckboxLocation.End,
-                enabled = enabled,
-            )
+            MiuixTogglePreferenceRow(title, checked, onCheckedChange, modifier, summary, enabled, leading, Role.Checkbox) {
+                MiuixCheckbox(state = ToggleableState(checked), onClick = null, enabled = enabled)
+            }
         },
     )
 }
@@ -690,6 +836,54 @@ fun <T> MeowPopupPreference(
     )
 }
 
+/**
+ * 多选设置行：点击打开 [MeowMultiChoiceDialog]，确认后一次性提交完整集合。
+ *
+ * 取消或点外部关闭不修改原值；[valueText] 控制行尾摘要展示，默认按 [options] 顺序拼接已选项标签。
+ */
+@Composable
+fun <T> MeowMultiChoicePreference(
+    title: String,
+    selected: Set<T>,
+    options: List<T>,
+    onSelectedChange: (Set<T>) -> Unit,
+    modifier: Modifier = Modifier,
+    summary: String? = null,
+    enabled: Boolean = true,
+    optionLabel: (T) -> String = { it.toString() },
+    valueText: (Set<T>) -> String = { values ->
+        options.filter { it in values }.joinToString(", ", transform = optionLabel)
+    },
+    confirmText: String = "OK",
+    cancelText: String = "Cancel",
+) {
+    require(options.isNotEmpty()) { "options must not be empty" }
+    var showDialog by remember { mutableStateOf(false) }
+
+    MeowActionPreference(
+        title = title,
+        modifier = modifier,
+        summary = summary,
+        value = valueText(selected),
+        enabled = enabled,
+        onClick = { showDialog = true },
+    )
+    MeowMultiChoiceDialog(
+        show = showDialog,
+        title = title,
+        selected = selected,
+        options = options,
+        onConfirmed = {
+            onSelectedChange(it)
+            showDialog = false
+        },
+        onDismissRequest = { showDialog = false },
+        optionLabel = optionLabel,
+        confirmText = confirmText,
+        cancelText = cancelText,
+    )
+}
+
 @Composable
 fun MeowTextInputPreference(
     title: String,
@@ -882,35 +1076,118 @@ private fun <T> MiuixChoicePreference(
         DropdownItem(
             text = optionLabel(option),
             summary = optionSummary?.invoke(option),
-            enabled = optionEnabled?.invoke(option) ?: true,
+            enabled = enabled && (optionEnabled?.invoke(option) ?: true),
             selected = option == value,
-            onClick = { onValueChange(option) },
+            onClick = { if (enabled) onValueChange(option) },
             icon =
                 optionLeading?.let { leading ->
                     { iconModifier -> Box(modifier = iconModifier) { leading(option) } }
                 },
         )
 
-    if (groups.size == 1 && collapseOnSelection) {
-        // 单组且选完即收：经典 spinner 形态，行尾显示当前值。
-        val options = groups.first()
-        val selectedIndex = options.indexOf(value)
-        MiuixWindowSpinnerPreference(
-            items = options.map(::item),
-            selectedIndex = selectedIndex,
-            title = title,
+    val glass = meowGlassOverlayBackdrop
+    val singleGroup = groups.singleOrNull()
+    if (glass != null) {
+        if (
+            singleGroup != null &&
+            optionSummary == null &&
+            optionEnabled == null &&
+            optionLeading == null &&
+            collapseOnSelection
+        ) {
+            val selectedIndex = singleGroup.indexOf(value)
+            MiuixGlassDropdownPreference(
+                onSelectedIndexChange = { index ->
+                    if (enabled) singleGroup.getOrNull(index)?.let(onValueChange)
+                },
+                items = singleGroup.map(optionLabel),
+                selectedIndex = selectedIndex,
+                title = title,
+                backdrop = glass,
+                modifier = modifier,
+                enabled = enabled,
+                showValue = selectedIndex >= 0,
+                renderInRootScaffold = false,
+                summary = summary,
+            )
+            return
+        }
+
+        // 分组、带副文本/图标或选完不收的下拉项：复用 OverlayCascadingListPopup 的 Glass surface。
+        val haptics = rememberMeowHaptics()
+        var expanded by remember { mutableStateOf(false) }
+        val entries =
+            groups.map { group ->
+                DropdownEntry(
+                    items =
+                        group.map { option ->
+                            DropdownItem(
+                                text = optionLabel(option),
+                                summary = optionSummary?.invoke(option),
+                                enabled = enabled && (optionEnabled?.invoke(option) ?: true),
+                                selected = option == value,
+                                onClick = {
+                                    if (enabled) {
+                                        haptics.picked()
+                                        onValueChange(option)
+                                    }
+                                },
+                                icon =
+                                    optionLeading?.let { leading ->
+                                        { iconModifier -> Box(modifier = iconModifier) { leading(option) } }
+                                    },
+                            )
+                        },
+                )
+            }
+        val selectedLabel =
+            groups
+                .asSequence()
+                .flatten()
+                .firstOrNull { it == value }
+                ?.let(optionLabel)
+        val actionColor =
+            if (enabled) {
+                MiuixTheme.colorScheme.onSurfaceVariantActions
+            } else {
+                MiuixTheme.colorScheme.disabledOnSecondaryVariant
+            }
+        BasicComponent(
             modifier = modifier,
+            title = title,
             summary = summary,
             enabled = enabled,
-            showValue = selectedIndex >= 0,
-            onSelectedIndexChange = { index ->
-                options.getOrNull(index)?.let(onValueChange)
+            onClick = {
+                haptics.menuOpened()
+                expanded = true
+            },
+            endActions = {
+                if (!selectedLabel.isNullOrBlank()) {
+                    MiuixText(
+                        text = selectedLabel,
+                        modifier = Modifier.padding(end = 8.dp).weight(1f, fill = false),
+                        color = actionColor,
+                        style = MeowTheme.typography.value,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.End,
+                    )
+                }
+                DropdownArrowEndAction(actionColor = actionColor)
+                OverlayCascadingListPopup(
+                    show = expanded,
+                    surface = glassSurface(glass, GlassPopupDefaults.visuals()),
+                    entries = entries,
+                    onDismissRequest = { expanded = false },
+                    renderInRootScaffold = false,
+                    collapseOnSelection = collapseOnSelection,
+                )
             },
         )
         return
     }
 
-    // 分组 / 选完不收的形态：选中态由每项的 selected + onClick 自行表达。
+    // 单组和分组共用原生 entries 入口：只由选项回调提交，避免索引回调重复写入。
     MiuixWindowSpinnerPreference(
         entries = groups.map { group -> DropdownEntry(items = group.map(::item)) },
         title = title,
@@ -932,27 +1209,145 @@ private fun MaterialPreferenceRow(
     navigation: Boolean = false,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
 ) {
-    MaterialSegmentedListItem(
-        onClick = onClick,
-        shapes = materialPreferenceItemShapes(),
-        modifier = modifier.fillMaxWidth(),
-        enabled = enabled,
-        leadingContent = leading,
-        trailingContent = materialTrailingContent(value, trailing, navigation),
-        supportingContent =
-            summary?.takeIf(String::isNotBlank)?.let { text ->
-                { MaterialPreferenceSupportingText(text) }
-            },
-        verticalAlignment = Alignment.CenterVertically,
-        colors = materialPreferenceItemColors(),
-    ) {
+    val supportingContent: (@Composable () -> Unit)? =
+        summary?.takeIf(String::isNotBlank)?.let { text ->
+            { MaterialPreferenceSupportingText(text) }
+        }
+    val headline: @Composable () -> Unit = {
         MaterialPreferenceHeadline(
             text = title,
             hasSupportingContent = !summary.isNullOrBlank(),
         )
     }
+    val trailingContent = materialTrailingContent(value, trailing, navigation)
+    if (onClick == null) {
+        MaterialSegmentedListItem(
+            shapes = materialPreferenceItemShapes(),
+            modifier = modifier.fillMaxWidth(),
+            enabled = enabled,
+            leadingContent = leading,
+            trailingContent = trailingContent,
+            supportingContent = supportingContent,
+            verticalAlignment = Alignment.CenterVertically,
+            colors = materialPreferenceItemColors(),
+            content = headline,
+        )
+    } else {
+        MaterialSegmentedListItem(
+            onClick = onClick,
+            shapes = materialPreferenceItemShapes(),
+            modifier = modifier.fillMaxWidth(),
+            enabled = enabled,
+            leadingContent = leading,
+            trailingContent = trailingContent,
+            supportingContent = supportingContent,
+            verticalAlignment = Alignment.CenterVertically,
+            colors = materialPreferenceItemColors(),
+            content = headline,
+        )
+    }
+}
+
+@Composable
+private fun MiuixPreferenceRow(
+    title: String,
+    modifier: Modifier,
+    summary: String?,
+    value: String?,
+    enabled: Boolean,
+    navigation: Boolean,
+    leading: (@Composable () -> Unit)?,
+    trailing: (@Composable () -> Unit)?,
+    onClick: (() -> Unit)?,
+) {
+    val rowModifier =
+        if (onClick == null) {
+            modifier
+        } else {
+            modifier.semantics(mergeDescendants = true) {
+                role = Role.Button
+                if (!enabled) disabled()
+            }
+        }
+    val endActions: (@Composable RowScope.() -> Unit)? =
+        if (value.isNullOrBlank() && trailing == null) {
+            null
+        } else {
+            {
+                value?.takeIf(String::isNotBlank)?.let {
+                    MiuixText(
+                        text = it,
+                        color =
+                            if (enabled) {
+                                MiuixTheme.colorScheme.onSurfaceVariantActions
+                            } else {
+                                MiuixTheme.colorScheme.disabledOnSecondaryVariant
+                            },
+                        style = MeowTheme.typography.value,
+                        maxLines = 1,
+                        textAlign = TextAlign.End,
+                    )
+                }
+                trailing?.invoke()
+            }
+        }
+    if (navigation) {
+        MiuixArrowPreference(
+            title = title,
+            modifier = rowModifier,
+            summary = summary,
+            startAction = miuixStartAction(leading),
+            endActions = { endActions?.invoke(this) },
+            onClick = onClick,
+            enabled = enabled,
+        )
+    } else {
+        BasicComponent(
+            title = title,
+            modifier = rowModifier,
+            summary = summary,
+            startAction = miuixStartAction(leading),
+            endActions = endActions,
+            onClick = onClick,
+            enabled = enabled,
+        )
+    }
+}
+
+@Composable
+private fun MiuixTogglePreferenceRow(
+    title: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier,
+    summary: String?,
+    enabled: Boolean,
+    leading: (@Composable () -> Unit)?,
+    controlRole: Role,
+    control: @Composable () -> Unit,
+) {
+    val haptics = rememberMeowHaptics()
+    BasicComponent(
+        title = title,
+        summary = summary,
+        modifier = modifier.semantics(mergeDescendants = true) {
+            role = controlRole
+            toggleableState = ToggleableState(checked)
+            if (!enabled) disabled()
+        },
+        enabled = enabled,
+        startAction = miuixStartAction(leading),
+        endActions = {
+            // The row owns focus and accessibility. The native switch still accepts drags.
+            Box(Modifier.focusProperties { canFocus = false }.clearAndSetSemantics {}) { control() }
+        },
+        onClick = {
+            haptics.toggled(!checked)
+            onCheckedChange(!checked)
+        },
+    )
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -1274,7 +1669,7 @@ private fun materialPreferenceInternalPadding() = (4 * LocalDensity.current.font
 
 /**
  * Miuix 分支的 leading 图标与标题间距。
- * Miuix 原生 startAction 与文字几乎贴着，参考 KernelSU 的做法补 6dp 尾距；
+ * Miuix 原生 startAction 与文字几乎贴着，参考 常见设置页 的做法补 6dp 尾距；
  * Material 分支的间距由 SegmentedListItem 自身提供，不需要处理。
  */
 private fun miuixStartAction(leading: (@Composable () -> Unit)?): (@Composable () -> Unit)? =

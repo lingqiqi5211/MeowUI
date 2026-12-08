@@ -16,7 +16,7 @@ android {
         libs.versions.compileSdk
             .get()
             .toInt()
-    compileSdkMinor = 0
+    compileSdkMinor = libs.versions.compileSdkMinor.get().toInt()
 
     defaultConfig {
         applicationId = "io.github.lingqiqi5211.meowui.sample"
@@ -48,6 +48,7 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.compose.runtime)
     implementation(libs.compose.ui)
+    implementation(libs.compose.material3)
     implementation(libs.compose.material.icons.extended)
     implementation(libs.compose.ui.tooling.preview)
     implementation(libs.androidx.navigationevent.compose)

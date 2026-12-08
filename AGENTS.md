@@ -80,7 +80,7 @@ sample ---------> meowui
 - key 默认值必须是远程设置不可用时的安全行为。已发布 key 不轻易改名；迁移时使用新 key 并提供迁移说明。
 - key 绑定组件自动读取、观察和写入。`onCheckedChange`、`onValueChange` 等附加回调只通知业务，不重复写入同一个 key。
 - 写入失败必须通过 `PreferenceWriteResult` 暴露，不得吞掉或伪装成功。
-- 设置页使用 `XposedServicePreferenceStore`、`setMeowXposedContent` 或 `MeowXposedActivity`；Hook 进程使用 `XposedModulePreferenceStore` 或 `XposedModule.createPreferenceStore`。
+- 设置页使用 `XposedServicePreferenceStore`、`setMeowXposedContent` 或 `MeowXposedActivity`；Hook 进程使用 `XposedModulePreferenceReader` 或 `XposedModule.createPreferenceReader`。
 - `preferenceName` 必须非空，设置进程与 Hook 进程使用同一个名称。
 - Hook callback 不依赖 Compose、Activity 或设置页生命周期，不重复创建长期 Flow collector。
 - service 不可用、读取失败或写入失败时不得让目标应用崩溃；持有者销毁时关闭 `XposedServicePreferenceStore`。

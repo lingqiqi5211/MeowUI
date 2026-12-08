@@ -80,10 +80,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
@@ -92,6 +95,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -99,6 +103,7 @@ import androidx.compose.ui.unit.sp
 import io.github.lingqiqi5211.meowui.core.MeowUiStyle
 import io.github.lingqiqi5211.meowui.theme.LocalMeowBlurEnabled
 import io.github.lingqiqi5211.meowui.theme.LocalMeowDarkTheme
+import io.github.lingqiqi5211.meowui.theme.LocalMeowMiuixGlassEnabled
 import io.github.lingqiqi5211.meowui.theme.MeowBlur
 import io.github.lingqiqi5211.meowui.theme.MeowStyleContent
 import io.github.lingqiqi5211.meowui.theme.MeowTheme
@@ -116,13 +121,36 @@ import top.yukonga.miuix.kmp.basic.rememberNavigationRailState as rememberMiuixN
 import top.yukonga.miuix.kmp.basic.TabRow as MiuixTabRow
 import top.yukonga.miuix.kmp.basic.TabRowWithContour as MiuixTabRowWithContour
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.blur
 import top.yukonga.miuix.kmp.blur.drawBackdrop
+import top.yukonga.miuix.kmp.glass.GlassNavigationBarDefaults
+import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
+import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRowDefaults
+import top.yukonga.miuix.kmp.glass.GlassTabRow
+import top.yukonga.miuix.kmp.glass.GlassTabRowDefaults
+import top.yukonga.miuix.kmp.glass.glassPanel
+import top.yukonga.miuix.kmp.material.GlassShape
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 enum class MeowTabRowStyle {
     Standard,
     Contour,
+}
+
+private class SolidColorBackdrop(
+    private val color: Color,
+) : Backdrop {
+    override val isCoordinatesDependent: Boolean = false
+
+    override fun DrawScope.drawBackdrop(
+        density: Density,
+        coordinates: LayoutCoordinates?,
+        layerBlock: (GraphicsLayerScope.() -> Unit)?,
+        downscaleFactor: Float,
+    ) {
+        drawRect(color)
+    }
 }
 
 enum class MeowNavigationBarStyle {
@@ -179,31 +207,58 @@ fun MeowTabRow(
             }
         },
         miuix = {
+            val contentBackdrop = LocalMeowContentBackgroundBackdrop.current
             when (style) {
                 MeowTabRowStyle.Standard -> {
-                    MiuixTabRow(
-                        tabs = tabs,
-                        selectedTabIndex = selectedIndex,
-                        onTabSelected = onTabSelected,
-                        modifier = modifier,
-                        minWidth = 84.dp,
-                        maxWidth = 132.dp,
-                        height = 48.dp,
-                        cornerRadius = 14.dp,
-                    )
+                    if (LocalMeowMiuixGlassEnabled.current) {
+                        GlassTabRow(
+                            tabs = tabs,
+                            selectedIndex = selectedIndex,
+                            onSelect = onTabSelected,
+                            backdrop = contentBackdrop,
+                            modifier = modifier,
+                            height = GlassTabRowDefaults.Height,
+                            tabGap = if (tabs.size >= 4) 8.dp else GlassTabRowDefaults.TabGap,
+                        )
+                    } else {
+                        MiuixTabRow(
+                            tabs = tabs,
+                            selectedTabIndex = selectedIndex,
+                            onTabSelected = onTabSelected,
+                            modifier = modifier,
+                            minWidth = 84.dp,
+                            maxWidth = 132.dp,
+                            height = 48.dp,
+                            cornerRadius = 14.dp,
+                        )
+                    }
                 }
 
                 MeowTabRowStyle.Contour -> {
-                    MiuixTabRowWithContour(
-                        tabs = tabs,
-                        selectedTabIndex = selectedIndex,
-                        onTabSelected = onTabSelected,
-                        modifier = modifier,
-                        minWidth = 72.dp,
-                        maxWidth = 120.dp,
-                        height = 50.dp,
-                        cornerRadius = 10.dp,
-                    )
+                    if (LocalMeowMiuixGlassEnabled.current) {
+                        val surfaceColor = MiuixTheme.colorScheme.surface
+                        val resolvedBackdrop =
+                            contentBackdrop ?: remember(surfaceColor) { SolidColorBackdrop(surfaceColor) }
+                        GlassSegmentedTabRow(
+                            tabs = tabs,
+                            selectedIndex = selectedIndex,
+                            onSelect = onTabSelected,
+                            backdrop = resolvedBackdrop,
+                            modifier = modifier,
+                            height = GlassSegmentedTabRowDefaults.Height,
+                        )
+                    } else {
+                        MiuixTabRowWithContour(
+                            tabs = tabs,
+                            selectedTabIndex = selectedIndex,
+                            onTabSelected = onTabSelected,
+                            modifier = modifier,
+                            minWidth = 72.dp,
+                            maxWidth = 120.dp,
+                            height = 50.dp,
+                            cornerRadius = 10.dp,
+                        )
+                    }
                 }
             }
         },
@@ -227,6 +282,8 @@ data class MeowNavigationItem(
     val badge: String? = null,
     val enabled: Boolean = true,
     val modifier: Modifier = Modifier,
+    /** 顶栏显示的页面标题；为 null 时沿用 [label]。由 [MeowNavigationScaffold] 读取。 */
+    val pageTitle: String? = null,
 )
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -379,12 +436,12 @@ private fun NavigationBarStyleSwitch(
 }
 
 /**
- * 两种风格共用的悬浮底栏,布局参考 KernelSU 的 FloatingBottomBar：等宽图文项的
+ * 两种风格共用的悬浮底栏,布局参考 常见设置页 的 FloatingBottomBar：等宽图文项的
  * 胶囊栏 + 随选中项平滑滑动、支持拖动的指示器；指示器内部裁剪出高亮配色的同一行
  * 内容并反向平移,让内容颜色随胶囊滑动自然过渡。
  *
- * 主题开启模糊且设备支持 RuntimeShader 时,栏体对身后的 scaffold 内容做背景模糊
- * （纯模糊,无折射高光那套液态玻璃效果）;否则使用不透明底色。
+ * 主题开启模糊且设备支持 RuntimeShader 时，栏体取样 Scaffold 正文。Miuix Glass 使用
+ * 上游胶囊材质，没有可用背景时使用不透明底色。
  */
 @Composable
 private fun MeowFloatingNavigationBar(
@@ -398,6 +455,7 @@ private fun MeowFloatingNavigationBar(
     val isDark = LocalMeowDarkTheme.current
     val miuix = MeowTheme.style == MeowUiStyle.Miuix
     val backdrop = LocalMeowBackdrop.current
+    val glass = meowGlassBackdrop
     val useBlur = LocalMeowBlurEnabled.current &&
         backdrop != null &&
         MeowBlur.isSupported
@@ -466,7 +524,16 @@ private fun MeowFloatingNavigationBar(
                 .clip(CircleShape)
                 .then(effect.floatingBottomBarModifier)
                 .then(
-                    if (useBlur && backdrop != null) {
+                    if (glass != null) {
+                        Modifier.glassPanel(
+                            backdrop = glass,
+                            shape = FloatingGlassShape,
+                            material = GlassNavigationBarDefaults.material(),
+                            stroke = GlassNavigationBarDefaults.stroke(),
+                            shadow = null,
+                            shading = false,
+                        )
+                    } else if (useBlur) {
                         // 半透明底色叠在模糊后的内容上;模糊不可用时退回不透明。
                         Modifier.drawBackdrop(
                             backdrop = backdrop,
@@ -718,6 +785,7 @@ private val MiuixFloatingShadowHeadroom = 24.dp
 private val FloatingNavigationBarOuterPadding = 12.dp
 private val FloatingNavigationBarOuterHorizontalPadding = 20.dp
 private val FloatingNavigationBarHeight = 64.dp
+private val FloatingGlassShape = GlassShape(FloatingNavigationBarHeight / 2)
 private val FloatingNavigationBarPadding = 4.dp
 private val FloatingNavigationItemHeight = 56.dp
 private val FloatingNavigationItemWidth = 76.dp
@@ -762,7 +830,7 @@ fun MeowNavigationRail(
 
     MeowStyleContent(
         materialExpressive = {
-            // 照 KernelSU 那套 md3e 侧栏：用官方的 WideNavigationRail，展开按钮放进 header 槽。
+            // 照 常见设置页 那套 md3e 侧栏：用官方的 WideNavigationRail，展开按钮放进 header 槽。
             // 宽度、图标位置、文字显隐都归它一套动画管；外面再包一层弹簧只会跟它抢，展开那下就是跳的。
             //
             // 它自带的状态是内部的，这里双向跟 [state] 对齐：初值照 [state] 给，

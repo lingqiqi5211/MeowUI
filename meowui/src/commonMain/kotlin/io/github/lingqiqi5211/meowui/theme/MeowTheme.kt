@@ -171,6 +171,8 @@ internal val LocalMeowDarkTheme = compositionLocalOf { false }
 /** 悬浮控件是否启用背景模糊,由统一外观入口写入。 */
 internal val LocalMeowBlurEnabled = staticCompositionLocalOf { true }
 
+internal val LocalMeowMiuixGlassEnabled = compositionLocalOf { false }
+
 object MeowTheme {
     val style: MeowUiStyle
         @Composable
@@ -217,20 +219,29 @@ object MeowTheme {
         seedColor: Color = Color(0xFF6750A4),
         paletteStyle: MeowPaletteStyle = MeowPaletteStyle.TonalSpot,
         dimensions: MeowDimensions = MeowDimensions(),
+        amoledDark: Boolean = false,
+        colorSpec: MeowColorSpec? = null,
+        miuixMonetEnabled: Boolean = true,
+        blurEnabled: Boolean = true,
+        miuixGlassEnabled: Boolean = false,
         content: @Composable () -> Unit,
     ) {
-        MeowThemeContent(
-            style = style,
-            darkTheme = darkTheme,
-            amoledDark = false,
-            dynamicColor = dynamicColor,
-            seedColor = seedColor,
-            paletteStyle = paletteStyle,
-            colorSpec = null,
-            miuixMonetEnabled = true,
-            dimensions = dimensions,
-            content = content,
-        )
+        val resolvedBlurEnabled = blurEnabled && MeowBlur.isSupported
+        CompositionLocalProvider(LocalMeowBlurEnabled provides resolvedBlurEnabled) {
+            MeowThemeContent(
+                style = style,
+                darkTheme = darkTheme,
+                amoledDark = amoledDark && darkTheme,
+                dynamicColor = dynamicColor,
+                seedColor = seedColor,
+                paletteStyle = paletteStyle,
+                colorSpec = colorSpec,
+                miuixMonetEnabled = miuixMonetEnabled,
+                miuixGlassEnabled = miuixGlassEnabled && resolvedBlurEnabled,
+                dimensions = dimensions,
+                content = content,
+            )
+        }
     }
 
     /**
@@ -289,6 +300,7 @@ object MeowTheme {
                 paletteStyle = appearance.paletteStyle,
                 colorSpec = appearance.colorSpec,
                 miuixMonetEnabled = appearance.miuixMonetEnabled,
+                miuixGlassEnabled = appearance.miuixGlassEnabled && LocalMeowBlurEnabled.current,
                 dimensions = dimensions,
                 content = content,
             )
@@ -306,6 +318,7 @@ private fun MeowThemeContent(
     paletteStyle: MeowPaletteStyle,
     colorSpec: MeowColorSpec?,
     miuixMonetEnabled: Boolean,
+    miuixGlassEnabled: Boolean,
     dimensions: MeowDimensions,
     content: @Composable () -> Unit,
 ) {
@@ -317,7 +330,10 @@ private fun MeowThemeContent(
 
     MeowSystemBarAppearanceEffect(darkTheme = darkTheme)
 
-    CompositionLocalProvider(LocalMeowDarkTheme provides darkTheme) {
+    CompositionLocalProvider(
+        LocalMeowDarkTheme provides darkTheme,
+        LocalMeowMiuixGlassEnabled provides (style == MeowUiStyle.Miuix && miuixGlassEnabled),
+    ) {
         when (style) {
             MeowUiStyle.MaterialExpressive -> {
                 MaterialExpressiveContent(

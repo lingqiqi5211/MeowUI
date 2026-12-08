@@ -1,6 +1,6 @@
 package io.github.lingqiqi5211.meowui.theme
 
-import top.yukonga.miuix.kmp.blur.isRuntimeShaderSupported
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 
 /** 背景模糊的可用性，库内所有模糊分支与外观页的模糊开关共用这一个判断。 */
 object MeowBlur {

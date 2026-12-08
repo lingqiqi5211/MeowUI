@@ -43,7 +43,7 @@ fun meowPersistentPreferenceStore(
  * 组合内取得持久化 [PreferenceStore]，按 [name] 记忆并复用进程实例。
  *
  * 返回的 store 可能仍处于 [PreferenceConnectionState.Connecting]，此时 [PreferenceStore.read]
- * 给出的是默认值；需要已加载的值请观察 `connectionState` 或 `observe`。
+ * 给出的是默认值；需要已加载的值请等待 `connectionState` 为 `Connected`。
  */
 @Composable
 fun rememberMeowPreferenceStore(name: String): PreferenceStore {
@@ -68,6 +68,7 @@ private object AndroidPreferenceStores {
                         scope = meowPreferenceStoreScope,
                         produceFile = { file },
                     ),
+                scope = meowPreferenceStoreScope,
             )
         }
 }

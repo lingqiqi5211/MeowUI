@@ -26,8 +26,11 @@ fun MeowPreferencePage(
     navigationIcon: (@Composable () -> Unit)? = null,
     actionItems: List<MeowTopBarAction> = emptyList(),
     bottomBar: @Composable () -> Unit = {},
+    navigationRail: (@Composable () -> Unit)? = null,
+    floatingActionButton: @Composable () -> Unit = {},
     snackbarState: MeowSnackbarState? = null,
     effect: MeowScaffoldEffect = MeowScaffoldEffect(),
+    backContentDescription: String = "Back",
     content: @Composable ColumnScope.() -> Unit,
 ) {
     MeowScaffold(
@@ -39,8 +42,11 @@ fun MeowPreferencePage(
         navigationIcon = navigationIcon,
         actionItems = actionItems,
         bottomBar = bottomBar,
+        navigationRail = navigationRail,
+        floatingActionButton = floatingActionButton,
         snackbarState = snackbarState,
         effect = effect,
+        backContentDescription = backContentDescription,
     ) { _ ->
         MeowPreferenceScreen(content = content)
     }

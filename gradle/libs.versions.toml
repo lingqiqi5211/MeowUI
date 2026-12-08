@@ -1,7 +1,8 @@
 [versions]
-agp = "9.4.1"
-kotlin = "2.4.21"
+agp = "9.5.3"
+kotlin = "2.5.0"
 compileSdk = "37"
+compileSdkMinor = "2"
 minSdk = "26"
 targetSdk = "37"
 
@@ -9,16 +10,16 @@ androidx-core = "1.19.1"
 activity-compose = "1.13.0"
 lifecycle = "2.11.0"
 compose = "1.12.1"
-# Compose Multiplatform 插件与 Material3：meowui 已改为 KMP。CMP 1.12.2 的 Compose 访问器在
-# Android 上映射到 androidx 1.13.0-alpha02，CMP Material3 1.13.0-alpha01 映射到
-# androidx material3 1.5.0-alpha27，因此 androidMain 再普通声明 beta01 让 Gradle 冲突解析选取。
-compose-multiplatform = "1.12.2"
+# Compose Multiplatform 插件与 Material3：meowui 已改为 KMP。CMP 1.13.0 的 Compose 访问器在
+# Android 上映射到 androidx 1.13.0（需 compileSdk 37.1+），CMP Material3 1.13.0-alpha01
+# 映射到 androidx material3 1.5.0-alpha27，因此 androidMain 再普通声明 beta01 让 Gradle 冲突解析选取。
+compose-multiplatform = "1.13.0"
 compose-material3-cmp = "1.13.0-alpha01"
 material3 = "1.5.0-beta01"
-miuix = "0.9.4"
+miuix = "0.9.5"
 mavenPublish = "0.37.0"
 kotlinx-serialization = "1.11.0"
-materialColorUtilities = "6.0.0"
+materialColorUtilities = "6.1.0"
 coroutines = "1.11.0"
 # 普通应用本地持久化：官方 DataStore Preferences KMP（Android + desktop JVM 同坐标）。
 datastore = "1.2.1"
@@ -53,8 +54,9 @@ compose-foundation-cmp = { module = "org.jetbrains.compose.foundation:foundation
 
 miuix-ui = { module = "top.yukonga.miuix.kmp:miuix-ui", version.ref = "miuix" }
 miuix-preference = { module = "top.yukonga.miuix.kmp:miuix-preference", version.ref = "miuix" }
-miuix-icons = { module = "top.yukonga.miuix.kmp:miuix-icons", version.ref = "miuix" }
+miuix-icons-symbol = { module = "top.yukonga.miuix.kmp:miuix-icons-symbol", version.ref = "miuix" }
 miuix-blur = { module = "top.yukonga.miuix.kmp:miuix-blur", version.ref = "miuix" }
+miuix-glass = { module = "top.yukonga.miuix.kmp:miuix-glass", version.ref = "miuix" }
 miuix-nav = { module = "top.yukonga.miuix.kmp:miuix-nav", version.ref = "miuix" }
 
 androidx-navigationevent-compose = { module = "androidx.navigationevent:navigationevent-compose", version = "1.2.0" }

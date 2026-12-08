@@ -29,20 +29,26 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.lingqiqi5211.meowui.core.MeowUiStyle
 import io.github.lingqiqi5211.meowui.theme.MeowStyleContent
 import io.github.lingqiqi5211.meowui.theme.LocalMeowBlurEnabled
+import io.github.lingqiqi5211.meowui.theme.LocalMeowMiuixGlassEnabled
 import io.github.lingqiqi5211.meowui.theme.MeowBlur
 import io.github.lingqiqi5211.meowui.theme.MeowTheme
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior as MiuixTopAppBarScrollBehavior
+import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
@@ -76,6 +82,44 @@ internal val LocalMeowScaffoldEffect = staticCompositionLocalOf { MeowScaffoldEf
  */
 internal val LocalMeowBackdrop = staticCompositionLocalOf<LayerBackdrop?> { null }
 
+/** Miuix hosts overlays outside the page recording, including overlays declared inside content. */
+private val LocalMeowOverlayBackdrop = compositionLocalOf<Backdrop?> { null }
+
+/**
+ * 页面内容区后方的纯底色图层快照，供正文里的 Miuix Glass 组件（如 `GlassTabRow`、
+ * `GlassSegmentedTabRow`）安全采样，不与内容区自身的 `LocalMeowBackdrop` 形成采样环。
+ */
+internal val LocalMeowContentBackgroundBackdrop = compositionLocalOf<Backdrop?> { null }
+
+internal val meowGlassOverlayBackdrop: Backdrop?
+    @Composable get() = if (LocalMeowMiuixGlassEnabled.current) LocalMeowOverlayBackdrop.current else null
+
+/** Mirrors scaffold draw order while excluding the popup host and its scrim. */
+private class GlassPageBackdrop(
+    val body: LayerBackdrop,
+    val topBar: LayerBackdrop,
+    val bottomBar: LayerBackdrop,
+) : Backdrop {
+    override val isCoordinatesDependent = true
+    override val offsetResidualX: Float get() = body.offsetResidualX
+    override val offsetResidualY: Float get() = body.offsetResidualY
+
+    override fun DrawScope.drawBackdrop(
+        density: Density,
+        coordinates: LayoutCoordinates?,
+        layerBlock: (GraphicsLayerScope.() -> Unit)?,
+        downscaleFactor: Float,
+    ) {
+        with(body) { drawBackdrop(density, coordinates, layerBlock, downscaleFactor) }
+        with(topBar) { drawBackdrop(density, coordinates, layerBlock, downscaleFactor) }
+        with(bottomBar) { drawBackdrop(density, coordinates, layerBlock, downscaleFactor) }
+    }
+}
+
+/** Top and bottom bars are drawn outside the recorded content. */
+internal val meowGlassBackdrop: LayerBackdrop?
+    @Composable get() = if (LocalMeowMiuixGlassEnabled.current) LocalMeowBackdrop.current else null
+
 /**
  * 顶栏与悬浮底栏共用的磨砂参数。
  *
@@ -95,6 +139,12 @@ internal val MeowBlurRadius = 25.dp
 internal class MeowOverlayHostState {
     var content: (@Composable () -> Unit)? by mutableStateOf(null)
     var positionInWindow: Offset by mutableStateOf(Offset.Zero)
+
+    /**
+     * Miuix Glass 搜索面是否展开。顶栏据此按上游 GlassSearchOverlay 缩小、模糊；
+     * 只由当前占用插槽的搜索框写入。
+     */
+    var glassSearchExpanded: Boolean by mutableStateOf(false)
 }
 
 internal val LocalMeowOverlayHost = staticCompositionLocalOf<MeowOverlayHostState?> { null }
@@ -171,8 +221,10 @@ fun MeowScaffold(
      * 两者同时给不会报错，但同一层级出现两套导航入口，通常是调用侧忘了按宽度二选一。
      */
     navigationRail: (@Composable () -> Unit)? = null,
+    floatingActionButton: @Composable () -> Unit = {},
     snackbarState: MeowSnackbarState? = null,
     effect: MeowScaffoldEffect = MeowScaffoldEffect(),
+    backContentDescription: String = "Back",
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val backdrop = if (LocalMeowBlurEnabled.current && MeowBlur.isSupported) {
@@ -216,9 +268,11 @@ fun MeowScaffold(
                                         navigationModifier = navigationModifier,
                                         navigationIcon = navigationIcon,
                                         actionItems = actionItems,
+                                        backContentDescription = backContentDescription,
                                     )
                                 },
                                 bottomBar = bottomBar,
+                                floatingActionButton = floatingActionButton,
                                 snackbarHost = {
                                     snackbarState?.let { MeowSnackbarHost(it) }
                                 },
@@ -235,7 +289,17 @@ fun MeowScaffold(
                     },
                     miuix = {
                         val scrollBehavior = MiuixScrollBehavior()
+                        val glassPage = if (backdrop != null && LocalMeowMiuixGlassEnabled.current) {
+                            val topBarLayer = rememberLayerBackdrop()
+                            val bottomBarLayer = rememberLayerBackdrop()
+                            remember(backdrop, topBarLayer, bottomBarLayer) {
+                                GlassPageBackdrop(backdrop, topBarLayer, bottomBarLayer)
+                            }
+                        } else {
+                            null
+                        }
                         CompositionLocalProvider(
+                            LocalMeowOverlayBackdrop provides glassPage,
                             LocalMeowScrollContext provides MeowScrollContext(
                                 nestedScrollConnection = scrollBehavior.nestedScrollConnection,
                                 miuixTopBar = scrollBehavior,
@@ -243,16 +307,30 @@ fun MeowScaffold(
                         ) {
                             MiuixScaffold(
                                 topBar = {
+                                    // Glass 搜索展开时顶栏跟随上游缩小、模糊，经典 Miuix 不参与。
+                                    val searchTransition = if (LocalMeowMiuixGlassEnabled.current) {
+                                        Modifier.meowGlassSearchTopBarTransition(overlayHost.glassSearchExpanded)
+                                    } else {
+                                        Modifier
+                                    }
                                     MeowTopBar(
                                         title = title,
+                                        modifier = searchTransition
+                                            .then(if (glassPage != null) Modifier.layerBackdrop(glassPage.topBar) else Modifier),
                                         subtitle = subtitle,
                                         onBackClick = onBackClick,
                                         navigationModifier = navigationModifier,
                                         navigationIcon = navigationIcon,
                                         actionItems = actionItems,
+                                        backContentDescription = backContentDescription,
                                     )
                                 },
-                                bottomBar = bottomBar,
+                                bottomBar = {
+                                    Box(if (glassPage != null) Modifier.layerBackdrop(glassPage.bottomBar) else Modifier) {
+                                        bottomBar()
+                                    }
+                                },
+                                floatingActionButton = floatingActionButton,
                                 snackbarHost = {
                                     snackbarState?.let { MeowSnackbarHost(it) }
                                 },
@@ -285,6 +363,12 @@ private fun MeowScaffoldContent(
     // 页面底色必须画进被捕获的图层:scaffold 自己刷的背景不在快照里,只采内容
     // 会让模糊混入透明底,磨砂出来发灰发暗、和页面色不搭。
     val pageColor = MeowTheme.colors.page
+    val contentBackgroundBackdrop =
+        if (backdrop != null && LocalMeowMiuixGlassEnabled.current) {
+            rememberLayerBackdrop()
+        } else {
+            null
+        }
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -293,7 +377,19 @@ private fun MeowScaffoldContent(
             .background(pageColor)
             .then(effect.contentModifier),
     ) {
-        CompositionLocalProvider(LocalMeowScaffoldContentPadding provides paddingValues) {
+        if (contentBackgroundBackdrop != null) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .layerBackdrop(contentBackgroundBackdrop)
+                    .background(pageColor),
+            )
+        }
+        CompositionLocalProvider(
+            LocalMeowScaffoldContentPadding provides paddingValues,
+            LocalMeowBackdrop provides null,
+            LocalMeowContentBackgroundBackdrop provides contentBackgroundBackdrop,
+        ) {
             content(paddingValues)
         }
     }

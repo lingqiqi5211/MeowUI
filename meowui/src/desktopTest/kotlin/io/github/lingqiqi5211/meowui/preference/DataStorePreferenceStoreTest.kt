@@ -1,23 +1,38 @@
 package io.github.lingqiqi5211.meowui.preference
 
+import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.preferencesOf
 import io.github.lingqiqi5211.meowui.core.preference.PreferenceConnectionState
 import io.github.lingqiqi5211.meowui.core.preference.PreferenceKey
 import io.github.lingqiqi5211.meowui.core.preference.PreferenceTypeMismatchException
 import io.github.lingqiqi5211.meowui.core.preference.PreferenceWriteResult
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotSame
 import kotlin.test.assertSame
@@ -177,6 +192,193 @@ class DataStorePreferenceStoreTest {
             } finally {
                 scope.cancel()
                 directory.deleteRecursively()
+            }
+        }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun applicationOwnedDataStoreIsUsedDirectlyAndRejectsWritesAfterScopeEnds() =
+        runTest {
+            val storedKey = intPreferencesKey("count")
+            val values = MutableStateFlow<Preferences>(preferencesOf(storedKey to 7))
+            var updates = 0
+            val dataStore =
+                object : DataStore<Preferences> {
+                    override val data: Flow<Preferences> = values
+
+                    override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences {
+                        updates++
+                        return transform(values.value).also { values.value = it }
+                    }
+                }
+            val owner = SupervisorJob(coroutineContext[Job])
+            val store = DataStorePreferenceStore(dataStore, CoroutineScope(coroutineContext + owner))
+            try {
+                val key = PreferenceKey("count", 0)
+                runCurrent()
+                assertEquals(7, store.read(key))
+                assertIs<PreferenceWriteResult.Success>(store.write(key, 8))
+                assertEquals(8, values.value[storedKey])
+                assertEquals(8, store.read(key))
+                assertEquals(1, updates)
+
+                owner.cancel()
+                runCurrent()
+                assertIs<PreferenceConnectionState.Disconnected>(store.connectionState.value)
+                assertIs<PreferenceWriteResult.NotConnected>(store.write(key, 9))
+                assertEquals(1, updates)
+            } finally {
+                owner.cancel()
+            }
+        }
+
+    @Test
+    fun cancelledOwnerBeforeInitialLoadDoesNotLeaveWritesWaiting() =
+        runTest {
+            val dataStore =
+                object : DataStore<Preferences> {
+                    override val data: Flow<Preferences> = flow { awaitCancellation() }
+
+                    override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences =
+                        error("A cancelled store must not write")
+                }
+            val owner = SupervisorJob().apply { cancel() }
+            val store = DataStorePreferenceStore(dataStore, CoroutineScope(coroutineContext + owner))
+            withTimeout(2_000) {
+                assertIs<PreferenceWriteResult.NotConnected>(store.write(PreferenceKey("enabled", false), true))
+            }
+            Unit
+        }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun writeWaitsForInitialLoadBeforeUpdatingData() =
+        runTest {
+            val storedKey = intPreferencesKey("count")
+            val values = MutableStateFlow<Preferences>(preferencesOf(storedKey to 7))
+            val loaded = CompletableDeferred<Unit>()
+            var updates = 0
+            val dataStore =
+                object : DataStore<Preferences> {
+                    override val data: Flow<Preferences> =
+                        flow {
+                            loaded.await()
+                            values.collect { emit(it) }
+                        }
+
+                    override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences {
+                        updates++
+                        return transform(values.value).also { values.value = it }
+                    }
+                }
+            val owner = SupervisorJob(coroutineContext[Job])
+            val store = DataStorePreferenceStore(dataStore, CoroutineScope(coroutineContext + owner))
+            try {
+                val key = PreferenceKey("count", 0)
+                val write = async { store.write(key, 8) }
+                runCurrent()
+                assertEquals(PreferenceConnectionState.Connecting, store.connectionState.value)
+                assertFalse(write.isCompleted)
+                assertEquals(0, updates)
+                assertEquals(7, values.value[storedKey])
+
+                loaded.complete(Unit)
+                assertIs<PreferenceWriteResult.Success>(withTimeout(2_000) { write.await() })
+                assertEquals(PreferenceConnectionState.Connected, store.connectionState.value)
+                assertEquals(8, store.read(key))
+                assertEquals(8, values.value[storedKey])
+                assertEquals(1, updates)
+            } finally {
+                owner.cancel()
+            }
+        }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun committedMutationsSucceedWhenOwnerStopsBeforeSnapshotIsObserved() =
+        runTest {
+            for (operation in listOf("write", "delete", "clear")) {
+                val storedKey = intPreferencesKey("count")
+                var persisted = preferencesOf(storedKey to 7)
+                var updates = 0
+                val owner = SupervisorJob(coroutineContext[Job])
+                val dataStore =
+                    object : DataStore<Preferences> {
+                        override val data: Flow<Preferences> =
+                            flow {
+                                emit(persisted)
+                                awaitCancellation()
+                            }
+
+                        override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences {
+                            persisted = transform(persisted)
+                            updates++
+                            // Commit completes, but its value never reaches the collector.
+                            owner.cancel()
+                            owner.join()
+                            return persisted
+                        }
+                    }
+                val store = DataStorePreferenceStore(dataStore, CoroutineScope(coroutineContext + owner))
+                try {
+                    val key = PreferenceKey("count", 0)
+                    runCurrent()
+                    val result =
+                        withTimeout(2_000) {
+                            when (operation) {
+                                "write" -> store.write(key, 8)
+                                "delete" -> store.delete(key)
+                                else -> store.clear()
+                            }
+                        }
+                    assertIs<PreferenceWriteResult.Success>(result)
+                    val expected = if (operation == "write") 8 else 0
+                    assertEquals(expected, persisted[storedKey] ?: 0)
+                    assertEquals(expected, store.read(key))
+                    assertEquals(expected, store.observe(key).first())
+                    assertIs<PreferenceConnectionState.Disconnected>(store.connectionState.value)
+                    assertIs<PreferenceWriteResult.NotConnected>(store.write(key, 9))
+                    assertEquals(1, updates)
+                } finally {
+                    owner.cancel()
+                }
+            }
+        }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun failedMutationsDoNotPublishUncommittedValues() =
+        runTest {
+            val storedKey = intPreferencesKey("count")
+            val persisted = preferencesOf(storedKey to 7)
+            val failure = IllegalStateException("Commit failed")
+            val dataStore =
+                object : DataStore<Preferences> {
+                    override val data: Flow<Preferences> = MutableStateFlow(persisted)
+
+                    override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences {
+                        transform(persisted)
+                        throw failure
+                    }
+                }
+            val owner = SupervisorJob(coroutineContext[Job])
+            val store = DataStorePreferenceStore(dataStore, CoroutineScope(coroutineContext + owner))
+            try {
+                val key = PreferenceKey("count", 0)
+                runCurrent()
+                for (operation in listOf("write", "delete", "clear")) {
+                    val result =
+                        when (operation) {
+                            "write" -> store.write(key, 8)
+                            "delete" -> store.delete(key)
+                            else -> store.clear()
+                        }
+                    assertSame(failure, assertIs<PreferenceWriteResult.Failure>(result).cause)
+                    assertEquals(7, store.read(key))
+                    assertEquals(7, persisted[storedKey])
+                }
+            } finally {
+                owner.cancel()
             }
         }
 

@@ -4,38 +4,63 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.Sort
+import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.FilterList
 import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.Icon as MaterialIcon
-import androidx.compose.material3.LocalContentColor as MaterialLocalContentColor
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import io.github.lingqiqi5211.meowui.core.MeowUiStyle
 import io.github.lingqiqi5211.meowui.theme.MeowStyleContent
 import io.github.lingqiqi5211.meowui.theme.MeowTheme
-import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.ArrowRight
-import top.yukonga.miuix.kmp.icon.extended.Add
-import top.yukonga.miuix.kmp.icon.extended.AddFolder
-import top.yukonga.miuix.kmp.icon.extended.Back
-import top.yukonga.miuix.kmp.icon.extended.Close
-import top.yukonga.miuix.kmp.icon.extended.Delete
-import top.yukonga.miuix.kmp.icon.extended.File
-import top.yukonga.miuix.kmp.icon.extended.Folder
-import top.yukonga.miuix.kmp.icon.extended.Ok
-import top.yukonga.miuix.kmp.icon.extended.Refresh
-import top.yukonga.miuix.kmp.icon.extended.Sort
-import top.yukonga.miuix.kmp.icon.extended.Tune
+import top.yukonga.miuix.kmp.icon.symbol.Add
+import top.yukonga.miuix.kmp.icon.symbol.AddFolder
+import top.yukonga.miuix.kmp.icon.symbol.Back
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Close2
+import top.yukonga.miuix.kmp.icon.symbol.Copy
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.File
+import top.yukonga.miuix.kmp.icon.symbol.Filter
+import top.yukonga.miuix.kmp.icon.symbol.Folder
+import top.yukonga.miuix.kmp.icon.symbol.GridView
+import top.yukonga.miuix.kmp.icon.symbol.Info
+import top.yukonga.miuix.kmp.icon.symbol.Layers
+import top.yukonga.miuix.kmp.icon.symbol.Next
+import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.icon.symbol.Refresh
+import top.yukonga.miuix.kmp.icon.symbol.Report
+import top.yukonga.miuix.kmp.icon.symbol.Settings
+import top.yukonga.miuix.kmp.icon.symbol.Share
+import top.yukonga.miuix.kmp.icon.symbol.Sort1
+import top.yukonga.miuix.kmp.icon.symbol.Tune
+import top.yukonga.miuix.kmp.symbol.SymbolWeights
+import top.yukonga.miuix.kmp.symbol.toImageVector
+import androidx.compose.material3.Icon as MaterialIcon
+import androidx.compose.material3.LocalContentColor as MaterialLocalContentColor
+import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 import top.yukonga.miuix.kmp.theme.LocalContentColor as MiuixLocalContentColor
 
 /**
@@ -50,23 +75,12 @@ fun MeowNavigateIcon(
     contentDescription: String? = null,
     tint: Color = Color.Unspecified,
 ) {
-    MeowStyleContent(
-        materialExpressive = {
-            MaterialIcon(
-                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                contentDescription = contentDescription,
-                modifier = modifier,
-                tint = tint.takeIf { it != Color.Unspecified } ?: MaterialLocalContentColor.current,
-            )
-        },
-        miuix = {
-            MiuixIcon(
-                imageVector = MiuixIcons.Basic.ArrowRight,
-                contentDescription = contentDescription,
-                modifier = modifier,
-                tint = tint.takeIf { it != Color.Unspecified } ?: MiuixLocalContentColor.current,
-            )
-        },
+    MeowStyleIcon(
+        material = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+        miuix = { MiuixSymbolVectors.Next },
+        modifier = modifier,
+        contentDescription = contentDescription,
+        tint = tint,
     )
 }
 
@@ -82,7 +96,7 @@ fun MeowFolderIcon(
 ) {
     MeowStyleIcon(
         material = Icons.Rounded.Folder,
-        miuix = MiuixIcons.Folder,
+        miuix = { MiuixSymbolVectors.Folder },
         modifier = modifier,
         contentDescription = contentDescription,
         tint = tint,
@@ -98,7 +112,7 @@ fun MeowFileIcon(
 ) {
     MeowStyleIcon(
         material = Icons.Rounded.Description,
-        miuix = MiuixIcons.File,
+        miuix = { MiuixSymbolVectors.File },
         modifier = modifier,
         contentDescription = contentDescription,
         tint = tint,
@@ -114,7 +128,7 @@ fun MeowSortIcon(
 ) {
     MeowStyleIcon(
         material = Icons.AutoMirrored.Rounded.Sort,
-        miuix = MiuixIcons.Sort,
+        miuix = { MiuixSymbolVectors.Sort },
         modifier = modifier,
         contentDescription = contentDescription,
         tint = tint,
@@ -122,72 +136,168 @@ fun MeowSortIcon(
 }
 
 /**
- * 顶栏动作只收 `ImageVector`（图标由 MeowUI 内部按风格渲染），所以这里也给一份按风格取
- * 矢量的入口，不经过 Composable 的图标外壳。
+ * 按当前风格解析的语义图标集。
+ *
+ * 顶栏动作、底栏与提示组件统一接收 `ImageVector`，这里按当前风格返回对应的 Material 或 Miuix
+ * 矢量，避免在 Miuix 界面里混入 Material 图标。Miuix 矢量按需惰性读取，Material 风格下不触发构建。
  */
 object MeowIcons {
-
-    val folder: ImageVector
-        @Composable get() = meowStyleVector(Icons.Rounded.Folder, MiuixIcons.Folder)
-
-    val file: ImageVector
-        @Composable get() = meowStyleVector(Icons.Rounded.Description, MiuixIcons.File)
-
-    val sort: ImageVector
-        @Composable get() = meowStyleVector(Icons.AutoMirrored.Rounded.Sort, MiuixIcons.Sort)
-
-    val navigateInto: ImageVector
-        @Composable get() = meowStyleVector(
-            Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-            MiuixIcons.Basic.ArrowRight,
-        )
-
-    /** 确认/提交，顶栏右上角那一枚。 */
-    val confirm: ImageVector
-        @Composable get() = meowStyleVector(Icons.Rounded.Check, MiuixIcons.Ok)
-
-    /** 选项/调节，多用于顶栏的设置类菜单入口。 */
-    val options: ImageVector
-        @Composable get() = meowStyleVector(Icons.Rounded.Tune, MiuixIcons.Tune)
-
-    val refresh: ImageVector
-        @Composable get() = meowStyleVector(Icons.Rounded.Refresh, MiuixIcons.Refresh)
+    // 常用动作
 
     /** 新增/添加。 */
-    val add: ImageVector
-        @Composable get() = meowStyleVector(Icons.Rounded.Add, MiuixIcons.Add)
-
-    /** 新建文件夹。 */
-    val createFolder: ImageVector
-        @Composable get() = meowStyleVector(Icons.Rounded.CreateNewFolder, MiuixIcons.AddFolder)
+    val Add: ImageVector
+        @Composable @ReadOnlyComposable
+        get() = byStyle(Icons.Rounded.Add) { MiuixSymbolVectors.Add }
 
     /** 返回上一步——页内的一步，不是页面级返回（那个由顶栏自己画）。 */
-    val back: ImageVector
-        @Composable get() = meowStyleVector(
-            Icons.AutoMirrored.Rounded.ArrowBack,
-            MiuixIcons.Back,
-        )
+    val Back: ImageVector
+        @Composable @ReadOnlyComposable
+        get() = byStyle(Icons.AutoMirrored.Rounded.ArrowBack) { MiuixSymbolVectors.Back }
 
-    /** 从列表里移掉一项（不是删除数据）。 */
-    val remove: ImageVector
-        @Composable get() = meowStyleVector(Icons.Rounded.Close, MiuixIcons.Close)
+    /** 确认/提交，常用于顶栏右上角。 */
+    val Confirm: ImageVector
+        @Composable @ReadOnlyComposable
+        get() = byStyle(Icons.Rounded.Check) { MiuixSymbolVectors.Ok }
+
+    val Copy: ImageVector
+        @Composable @ReadOnlyComposable
+        get() = byStyle(Icons.Rounded.ContentCopy) { MiuixSymbolVectors.Copy }
+
+    /** 新建文件夹。 */
+    val CreateFolder: ImageVector
+        @Composable @ReadOnlyComposable
+        get() = byStyle(Icons.Rounded.CreateNewFolder) { MiuixSymbolVectors.AddFolder }
 
     /** 删除。 */
-    val delete: ImageVector
-        @Composable get() = meowStyleVector(Icons.Rounded.Delete, MiuixIcons.Delete)
+    val Delete: ImageVector
+        @Composable @ReadOnlyComposable
+        get() = byStyle(Icons.Rounded.Delete) { MiuixSymbolVectors.Delete }
+
+    val Filter: ImageVector
+        @Composable @ReadOnlyComposable
+        get() = byStyle(Icons.Rounded.FilterList) { MiuixSymbolVectors.Filter }
+
+    /** 选项/调节，多用于顶栏的设置类菜单入口。 */
+    val Options: ImageVector
+        @Composable @ReadOnlyComposable
+        get() = byStyle(Icons.Rounded.Tune) { MiuixSymbolVectors.Tune }
+
+    val Refresh: ImageVector
+        @Composable @ReadOnlyComposable
+        get() = byStyle(Icons.Rounded.Refresh) { MiuixSymbolVectors.Refresh }
+
+    /** 关闭或从列表里移除一项。 */
+    val Remove: ImageVector
+        @Composable @ReadOnlyComposable
+        get() = byStyle(Icons.Rounded.Close) { MiuixSymbolVectors.Close }
+
+    val Share: ImageVector
+        @Composable @ReadOnlyComposable
+        get() = byStyle(Icons.Rounded.Share) { MiuixSymbolVectors.Share }
+
+    val Sort: ImageVector
+        @Composable @ReadOnlyComposable
+        get() = byStyle(Icons.AutoMirrored.Rounded.Sort) { MiuixSymbolVectors.Sort }
+
+    // 导航与文件
+
+    val Apps: ImageVector
+        @Composable @ReadOnlyComposable
+        get() = byStyle(Icons.Outlined.Apps) { MiuixSymbolVectors.GridView }
+
+    val AppsSelected: ImageVector
+        @Composable @ReadOnlyComposable
+        get() = byStyle(Icons.Rounded.Apps) { MiuixSymbolVectors.GridViewSelected }
+
+    val File: ImageVector
+        @Composable @ReadOnlyComposable
+        get() = byStyle(Icons.Rounded.Description) { MiuixSymbolVectors.File }
+
+    val Folder: ImageVector
+        @Composable @ReadOnlyComposable
+        get() = byStyle(Icons.Rounded.Folder) { MiuixSymbolVectors.Folder }
+
+    val Home: ImageVector
+        @Composable @ReadOnlyComposable
+        get() = byStyle(Icons.Outlined.Home) { MiuixSymbolVectors.Layers }
+
+    val HomeSelected: ImageVector
+        @Composable @ReadOnlyComposable
+        get() = byStyle(Icons.Rounded.Home) { MiuixSymbolVectors.LayersSelected }
+
+    val NavigateInto: ImageVector
+        @Composable @ReadOnlyComposable
+        get() = byStyle(Icons.AutoMirrored.Rounded.KeyboardArrowRight) { MiuixSymbolVectors.Next }
+
+    val Settings: ImageVector
+        @Composable @ReadOnlyComposable
+        get() = byStyle(Icons.Outlined.Settings) { MiuixSymbolVectors.Settings }
+
+    val SettingsSelected: ImageVector
+        @Composable @ReadOnlyComposable
+        get() = byStyle(Icons.Rounded.Settings) { MiuixSymbolVectors.SettingsSelected }
+
+    // 语义状态
+
+    val Info: ImageVector
+        @Composable @ReadOnlyComposable
+        get() = byStyle(Icons.Rounded.Info) { MiuixSymbolVectors.Info }
+
+    val Success: ImageVector
+        @Composable @ReadOnlyComposable
+        get() = byStyle(Icons.Rounded.CheckCircle) { MiuixSymbolVectors.Ok }
+
+    val Warning: ImageVector
+        @Composable @ReadOnlyComposable
+        get() = byStyle(Icons.Rounded.WarningAmber) { MiuixSymbolVectors.Report }
+
+    val Error: ImageVector
+        @Composable @ReadOnlyComposable
+        get() = byStyle(Icons.Rounded.ErrorOutline) { MiuixSymbolVectors.Close2 }
+}
+
+private object MiuixSymbolVectors {
+    val Add by lazy { MiuixIcons.Symbol.Add.toImageVector() }
+    val AddFolder by lazy { MiuixIcons.Symbol.AddFolder.toImageVector() }
+    val Back by lazy { MiuixIcons.Symbol.Back.toImageVector() }
+    val Close by lazy { MiuixIcons.Symbol.Close1.toImageVector() }
+    val Close2 by lazy { MiuixIcons.Symbol.Close2.toImageVector() }
+    val Copy by lazy { MiuixIcons.Symbol.Copy.toImageVector() }
+    val Delete by lazy { MiuixIcons.Symbol.Delete.toImageVector() }
+    val File by lazy { MiuixIcons.Symbol.File.toImageVector() }
+    val Filter by lazy { MiuixIcons.Symbol.Filter.toImageVector() }
+    val Folder by lazy { MiuixIcons.Symbol.Folder.toImageVector() }
+    val GridView by lazy { MiuixIcons.Symbol.GridView.toImageVector(weight = SymbolWeights.Normal) }
+    val GridViewSelected by lazy { MiuixIcons.Symbol.GridView.toImageVector(weight = SymbolWeights.Demibold) }
+    val Info by lazy { MiuixIcons.Symbol.Info.toImageVector() }
+    val Layers by lazy { MiuixIcons.Symbol.Layers.toImageVector(weight = SymbolWeights.Normal) }
+    val LayersSelected by lazy { MiuixIcons.Symbol.Layers.toImageVector(weight = SymbolWeights.Demibold) }
+    val Next by lazy { MiuixIcons.Symbol.Next.toImageVector(weight = SymbolWeights.Light) }
+    val Ok by lazy { MiuixIcons.Symbol.Ok.toImageVector() }
+    val Refresh by lazy { MiuixIcons.Symbol.Refresh.toImageVector() }
+    val Report by lazy { MiuixIcons.Symbol.Report.toImageVector() }
+    val Settings by lazy { MiuixIcons.Symbol.Settings.toImageVector(weight = SymbolWeights.Normal) }
+    val SettingsSelected by lazy { MiuixIcons.Symbol.Settings.toImageVector(weight = SymbolWeights.Demibold) }
+    val Share by lazy { MiuixIcons.Symbol.Share.toImageVector() }
+    val Sort by lazy { MiuixIcons.Symbol.Sort1.toImageVector() }
+    val Tune by lazy { MiuixIcons.Symbol.Tune.toImageVector() }
 }
 
 @Composable
-private fun meowStyleVector(material: ImageVector, miuix: ImageVector): ImageVector =
+@ReadOnlyComposable
+private inline fun byStyle(
+    material: ImageVector,
+    miuix: () -> ImageVector,
+): ImageVector =
     when (MeowTheme.style) {
         MeowUiStyle.MaterialExpressive -> material
-        MeowUiStyle.Miuix -> miuix
+        MeowUiStyle.Miuix -> miuix()
     }
 
 @Composable
 private fun MeowStyleIcon(
     material: ImageVector,
-    miuix: ImageVector,
+    miuix: () -> ImageVector,
     modifier: Modifier,
     contentDescription: String?,
     tint: Color,
@@ -203,7 +313,7 @@ private fun MeowStyleIcon(
         },
         miuix = {
             MiuixIcon(
-                imageVector = miuix,
+                imageVector = miuix(),
                 contentDescription = contentDescription,
                 modifier = modifier,
                 tint = tint.takeIf { it != Color.Unspecified } ?: MiuixLocalContentColor.current,

@@ -12,14 +12,14 @@ MeowUI 是一套 **双风格 Compose UI 样式库**：业务层只编写一份�
 - **设置项直接绑定 key**：常用组件只需传入 `title`、`key` 和必要选项，即可自动读取、观察并写回设置；写入结果通过 `PreferenceWriteResult` 统一上报。也全部提供受控（`value` + 回调）版本。
 - **各自遵循原生体系**：Material 分支使用 Material 3 Expressive 组件、segmented 圆角与 Expressive 动效（悬浮底栏为滑动胶囊指示器）；Miuix 分支使用 Miuix 官方组件、squircle 与滚动反馈。
 - **完整设置页组件**：设置分组与列表、Dialog、Popup、可滚动大标题顶栏（含返回键与图标菜单）、Tab、普通/悬浮底栏、Bottom Sheet、Tip 和下拉刷新。
-- **可选模糊**：顶栏与底栏可接入 Blur；系统不支持时自动回退为普通表面，不影响布局和操作。
+- 顶栏与悬浮底栏支持背景模糊。选择 Miuix 后可在外观页开启上游 Glass 材质，应用到栏体、锚定菜单、Dialog 和 Bottom Sheet。
 
 ## 模块
 
 | 构件 | 用途 |
 | --- | --- |
 | `meowui` | 双 UI 主题、全部 Compose 组件、外观设置页、偏好绑定与 Blur；**不依赖 libxposed，任何 Compose 应用可直接使用** |
-| `meowui-core` | 平台无关核心（KMP：Android + desktop JVM）：`MeowUiStyle`、`PreferenceKey`、`PreferenceStore` 与内存实现；由 `meowui` 以 `api` 传递，调用侧不需要单独声明 |
+| `meowui-core` | 平台无关核心（KMP：Android + desktop JVM）：`MeowUiStyle`、`PreferenceKey`、只读 `PreferenceReader`、可写 `PreferenceStore` 与内存实现；由 `meowui` 以 `api` 传递，调用侧不需要单独声明 |
 | `meowui-xposed` | libxposed 集成：设置 Activity/Compose 入口 + Hook 进程的远程设置连接 |
 | `sample` | Android 双 UI 与公开 API 的预览应用（仅演示用，不发布） |
 | `sample-desktop` | Desktop 双 UI 示例及真实窗口交互验证（仅演示用，不发布） |
@@ -28,7 +28,7 @@ MeowUI 是一套 **双风格 Compose UI 样式库**：业务层只编写一份�
 
 ## 引入
 
-本页示例对应 **0.2.0-rc01 源码预发布版**，包括新的 Section 构建器。下列坐标只用于源码替换，尚未上传 Maven 仓库；普通应用与 Xposed 都需要配置下文的 `includeBuild`。
+本页示例对应 **0.2.0 开发树**。Gradle 源码替换坐标沿用 `0.2.0-rc01`，实际 API 由 `includeBuild` 指向的检出版本决定。普通应用与 Xposed 均通过源码接入。
 
 ### Xposed 模块（设置页与 Hook 进程同一构件）
 
@@ -68,14 +68,14 @@ val store = rememberMeowPreferenceStore(
 )
 ```
 
-如果应用已有 DataStore、DataStore delegate 或其他配置通道，也可以自行实现 `PreferenceStore`；同一个文件只能选择一个 DataStore 实例，不能同时用 `meowPersistentPreferenceStore` 和同文件的 `preferencesDataStore`。普通应用入口不依赖 libxposed。
+应用已有 DataStore 时可用 `DataStorePreferenceStore(appDataStore, appScope)` 直接适配；其他后端实现 `PreferenceStore` 即可。只读业务依赖 `PreferenceReader`，libxposed Hook store 也只提供读取能力。同一 DataStore 只创建一个适配器，写入统一经它执行；同一文件不能再由平台工厂重复打开。生命周期与接入契约见[自行选择存储实现](docs/getting-started.md#自行选择存储实现)。普通应用入口不依赖 libxposed。
 
 ### 源码级接入（composite build）
 
-可以通过 composite build 接入开发树，MeowUI 和 Miuix 都从源码构建：
+将宿主指向含所需功能的 MeowUI 工作树，并在该工作树根目录初始化 Miuix 子模块。
 
 ```bash
-git clone --branch v0.2.0-rc01 --recurse-submodules https://github.com/lingqiqi5211/MeowUI.git
+git submodule update --init --recursive
 ```
 
 然后在宿主项目的 `settings.gradle.kts` 中加入（路径按实际目录调整）：
@@ -84,25 +84,25 @@ git clone --branch v0.2.0-rc01 --recurse-submodules https://github.com/lingqiqi5
 includeBuild("../MeowUI")
 ```
 
-依赖坐标保持上面的写法，Gradle 会把 `io.github.lingqiqi5211.meowui:*` 替换为源码工程。普通 Android 宿主无需改为 KMP。已验证普通应用宿主编译与递归 Miuix 源码替换；Xposed 的库内测试通过，独立外部 Xposed 宿主仍待验证。
+依赖坐标保持上面的写法，Gradle 会把 `io.github.lingqiqi5211.meowui:*` 替换为源码工程。普通 Android 宿主可以保留原有 Android 工程结构。独立的普通应用和 libxposed 设置模块均已通过 Kotlin 编译与主清单合并，覆盖 DataStore 页面、设置 Activity 和模块侧只读 key。
 
 **注意事项：**
 
 - **submodule 初始化**：直接构建和宿主 `includeBuild` 都要求执行 `git submodule update --init --recursive`。
 - **Android SDK 定位**：MeowUI 会把自己 `local.properties` 里的 `sdk.dir` 同步给 Miuix，保留其他属性；也可以设置 `ANDROID_HOME`。Windows 的 `local.properties` 路径需符合 Java Properties 转义规则，使用正斜杠可避免反斜杠转义问题。
-- **工具链对齐**：复合构建运行在宿主 Gradle 上，以本仓库的 wrapper、`.java-version` 与版本目录为准：Gradle 9.8.1、JDK 25、AGP 9.4.1、Kotlin 2.4.21，字节码 JVM 21。
+- **工具链对齐**：复合构建运行在宿主 Gradle 上，以本仓库的 wrapper、`.java-version` 与版本目录为准：Gradle 9.9.3、JDK 25、AGP 9.5.3、Kotlin 2.5.0，字节码 JVM 21。
 - **源码构建要求**：两种接入均包含 Miuix 源码编译。当前上游发布插件会调用 Git，宿主需位于有提交的 Git 仓库中，否则配置可能失败。
 - **工程名避让**：复合构建树内工程名不要与 `meowui`、`miuix` 只差大小写，避免 Windows 生成文件冲突。
 
 ### 开发依赖与发行状态
 
-`meowui.miuix.mode=source` 是当前唯一支持的模式：固定子模块提交 `8972f941c194bd3c4e14c34543d5ebc7b39e40da`，配合 utilities 6。直接构建与宿主接入使用同一功能基线，不再按 debug / release 或宿主切换到 Maven 0.9.4。
+`meowui.miuix.mode=source` 是当前唯一支持的模式：固定子模块提交 `aae541d3`（`third_party/miuix`），配合 `material-color-utilities` 6.1.0。直接构建与宿主接入使用同一功能基线，不再按 debug / release 或宿主切换到 Maven 0.9.4。
 
 CMF 使用 2026 标准；TonalSpot、Neutral、Vibrant、Expressive 的 2026 请求归为 2025，页面只显示实际有效的标准。其他不支持现代标准的调色板使用 2021。取色预览与实际主题规则一致。
 
-Compose Multiplatform 插件为 1.12.2，CMP Material3 为 1.13.0-alpha01；Android 保留 Material3 1.5.0-beta01，实际解析的 Compose runtime / UI / foundation 为 1.13.0-alpha02，Desktop 为 1.13.0-alpha01。版本声明见 `gradle/libs.versions.toml`。
+Compose Multiplatform 插件为 1.13.0，CMP Material3 为 1.13.0-alpha01；Android 保留 Material3 1.5.0-beta01。版本声明见 `gradle/libs.versions.toml`。
 
-**RC 阶段仅支持源码级接入，并使用最新 Miuix 快照。** 本次固定为 `0.9.4-8972f941-SNAPSHOT` 对应源码。Maven 发布暂不开放。
+**RC 阶段仅支持源码级接入。** 当前 Miuix 快照包含 `miuix-glass` 与 `miuix-icons-symbol`，与项目的 Compose Multiplatform 1.13.0 和 Android SDK 37.2 配套。Maven 发布暂不开放。
 
 ## 最小示例
 
@@ -139,9 +139,8 @@ class SettingsActivity : ComponentActivity() {
                 MeowPreferencePage(title = "模块设置") {
                     MeowPreferenceSection(title = "界面") {
                         choice(
-                            id = "uiStyle",
-                            title = "界面风格",
                             key = SettingsKeys.UiStyle,
+                            title = "界面风格",
                             options = listOf("material", "miuix"),
                             optionLabel = {
                                 if (it == "miuix") "Miuix" else "Material 3 Expressive"
@@ -150,11 +149,10 @@ class SettingsActivity : ComponentActivity() {
                     }
 
                     MeowPreferenceSection(title = "功能") {
-                        switch(id = "enabled", title = "启用功能", key = SettingsKeys.Enabled)
+                        switch(key = SettingsKeys.Enabled, title = "启用功能")
                         choice(
-                            id = "mode",
-                            title = "运行模式",
                             key = SettingsKeys.Mode,
+                            title = "运行模式",
                             options = listOf("balanced", "performance"),
                         )
                     }

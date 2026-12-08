@@ -30,6 +30,7 @@ internal object SampleDesktopPreferences {
     val PaletteStyle = PreferenceKey("desktop_palette_style", MeowPaletteStyle.TonalSpot.name)
     val ColorSpec = PreferenceKey("desktop_color_spec", MeowColorSpec.Spec2025.name)
     val MiuixMonet = PreferenceKey("desktop_miuix_monet", true)
+    val MiuixGlass = PreferenceKey("desktop_miuix_glass", false)
     val AmoledDark = PreferenceKey("desktop_amoled_dark", false)
     val Blur = PreferenceKey("desktop_blur", true)
     val FloatingBar = PreferenceKey("desktop_floating_bar", true)

@@ -12,6 +12,42 @@
 
 需要人类可读的完整说明时，权威文档是 [开始使用](../getting-started.md)、[组件手册](../components.md)、[libxposed 接入](../xposed.md)。
 
+## 接入方案
+
+先根据运行位置选择入口，再开始写页面。不要从组件名称反推模块依赖。
+
+| 目标 | 方案 | 页面与状态归属 |
+| --- | --- | --- |
+| 普通 Android 应用 | `meowui` + `rememberMeowPreferenceStore` + `MeowPreferenceProvider` | 调用侧持有 store、key、页面状态和写入结果 |
+| Desktop 应用 | `meowui` + Desktop store 或自定义 `PreferenceStore` | 与 Android 共用页面，平台只替换 store 和窗口入口 |
+| libxposed 设置页 | `meowui-xposed` + `setMeowXposedContent` / `MeowXposedPreferenceHost` | 设置入口管理远程 store，页面仍只依赖公共 API |
+| libxposed Hook 进程 | `meowui-xposed` 的 `libxposed` 包 | 只读写或观察 `PreferenceStore`，不引入 Compose 页面 |
+| 同时提供普通应用和 Xposed 设置页 | 把 key、业务页面和 `MeowAppearance` 映射提取到共享源码 | 两个宿主只保留入口、store 和平台回调差异 |
+
+RC 阶段所有方案都通过源码级接入，并使用当前仓库固定的 Miuix 快照。不要把 Maven 坐标当成可用依赖，也不要为了解决接入问题复制一套 UI 模块。
+
+## AI 编写步骤
+
+收到“接入 MeowUI”或“把页面改成 MeowUI”任务时，按下面顺序处理：
+
+1. **确认宿主**：判断代码属于普通应用、Desktop、libxposed 设置页还是 Hook 进程；先读对应配方和入口源码。
+2. **确认设置契约**：列出需要保存的字段，为每个字段定义唯一的 `PreferenceKey`、类型和安全默认值。设置页与 Hook 进程共用 key 名、类型、默认值和 `preferenceName`。
+3. **接通存储**：普通应用建立 `PreferenceStore` 和 `MeowPreferenceProvider`；Xposed 使用库管理的设置入口；Hook 只创建一次运行时 store。先让读写结果可观察，再写页面。
+4. **写共享页面**：页面只接收业务状态、回调和公共类型；用 `MeowPreferencePage`、`MeowPreferenceSection` 和行助手组织内容。每个可见行提供稳定、唯一的 `id`。
+5. **接入主题与外观**：由调用侧组装 `MeowAppearance`，把同一份状态交给 `MeowTheme` 与 `MeowAppearancePage`。已有页面外壳时使用 `MeowAppearanceContent`。
+6. **处理结果**：把 `PreferenceWriteResult` 映射成页面可见的失败提示；附加回调只处理业务反应，不重复写 key，也不把点击当作保存成功。
+7. **验证范围**：先编译宿主和相关 source set，再按需求验证 Material 3 Expressive、Miuix、读写失败和系统返回。没有运行过的场景只写“未验证”。
+
+如果现有项目已有导航、存储或错误提示，优先接入这些已有边界；不要为了套用示例而重建宿主架构。
+
+## 修改边界
+
+AI 默认只修改调用侧页面、key、store 适配、入口和文档。除非任务明确要求修改 MeowUI 库本身，否则不改库内部主题、Material/Miuix 适配、导航驱动、Blur 实现或公开 API。
+
+不要自行扩展任务范围来“优化”性能、布局、动画或交互。只有用户提出相应目标，或实际验证得到可复现问题时，才提出针对性修改；静态猜测应作为单独的风险说明，不应混入接入实现。使用库已有的页面、容器、主题和自适应组件，不通过手写布局覆盖它们的职责。
+
+遇到需求不明确时，先保留现有行为并列出需要确认的产品决定：页面层级、保存时机、取消行为、默认值、错误提示和平台范围。不要用自造 API、未声明的依赖或直接导入 Material/Miuix 私有控件来填补空白。
+
 ## 两个入口
 
 | 入口 | 依赖 | `PreferenceStore` 来源 | 页面代码 |

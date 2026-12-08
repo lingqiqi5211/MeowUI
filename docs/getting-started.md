@@ -26,7 +26,7 @@ includeBuild("../MeowUI")
 ```
 
 路径按实际目录调整。已有 clone 使用 `git submodule update --init --recursive` 初始化子模块。
-宿主接入与直接构建均使用固定的 Miuix 子模块源码（`meowui.miuix.mode=source`），不会切换到 Maven 0.9.4。宿主需要有 Git 提交，Android SDK 使用 `ANDROID_HOME` 或正确转义的 `local.properties` 路径。已验证普通 Android 宿主源码接入编译，外部 Xposed 宿主尚待验证。工具链和发行限制见 [README「源码级接入」](../README.md#源码级接入composite-build)。
+宿主接入与直接构建均使用固定的 Miuix 子模块源码（`meowui.miuix.mode=source`），不会切换到 Maven 0.9.4。宿主需要有 Git 提交，Android SDK 使用 `ANDROID_HOME` 或正确转义的 `local.properties` 路径。已验证普通 Android 应用和 libxposed 模块通过 `includeBuild` 完成 Kotlin 编译与主清单合并。工具链和发行限制见 [README「源码级接入」](../README.md#源码级接入composite-build)。
 
 ### 设置页模块
 
@@ -35,6 +35,8 @@ dependencies {
     implementation("io.github.lingqiqi5211.meowui:meowui-xposed:0.2.0-rc01")
 }
 ```
+
+在外观页选择 Miuix 后，支持模糊的设备会显示 **Miuix Glass** 开关。也可以直接传 `MeowAppearance(style = MeowUiStyle.Miuix, miuixGlassEnabled = true)` 给 `MeowTheme`。页面照常使用 `MeowScaffold`，Glass 偏好随其余外观状态由应用保存。
 
 Blur 已内置在顶栏与悬浮底栏，由 `MeowAppearance.blurEnabled` 控制。底层 `miuix-blur-android` 声明 minSdk 33，本库 Manifest 携带针对它的 `tools:overrideLibrary`，Android 运行时按能力关闭模糊。低于 33 的宿主若在清单合并时报这一库的 minSdk 冲突，可在应用主 Manifest 明确写入同一覆盖：
 
@@ -94,6 +96,35 @@ val store = rememberMeowPreferenceStore(
 ```
 
 两个平台入口都返回 `PreferenceStore`，组件只依赖这个契约。存储名只能是一段文件名；库按文件路径在进程内复用实例，读盘期间状态为 `Connecting`，失败会进入 `Disconnected`，不会清空原文件。DataStore 入口只支持单进程；已有同一文件的 DataStore delegate 时，二者只能选一个。
+
+`MeowPreferenceProvider` 在 `Connecting` 时只组合 `loadingContent`（默认为空），不提前用 key 默认值渲染页面；首次快照就绪后才组合 `content`，避免外观和选中态闪烁。`Disconnected` 时仍显示 `content`，按安全默认值回退，写入型组件禁用并上报失败。需要加载提示时传入 `loadingContent`；直接在 Provider 外使用 `rememberMeowPreferenceValue` 时，仍须自行观察连接状态。
+
+### 自行选择存储实现
+
+`PreferenceReader` 只提供 `read`、`observe` 与 `connectionState`；`PreferenceStore` 在此基础上提供 `write`、`delete`、`clear`。只消费配置的业务依赖前者，需要保存的页面通过 `MeowPreferenceProvider` 注入后者。组件不会自行创建存储，也不复制数据。
+
+应用已有 `DataStore<Preferences>` 时，直接复用实例：
+
+```kotlin
+// 在应用的存储持有者中创建一次，scope 覆盖所有使用者的生命周期。
+val store: PreferenceStore = DataStorePreferenceStore(appDataStore, appScope)
+
+// 页面仍使用同一个注入入口。
+MeowPreferenceProvider(store, onWriteResult = ::handleWriteResult) {
+    SettingsPage()
+}
+```
+
+同一 DataStore 只创建一个适配器，写入统一经过适配器；不要再直接调用该实例的 `edit` / `updateData`，也不要同时用平台工厂打开同一文件。取消传入的 scope 会停止观察、使 store 进入 `Disconnected` 并拒绝后续写入，不会关闭应用自己的 DataStore。
+
+使用其他后端时实现 `PreferenceStore` 即可，不需要继承库内实现。契约要求：
+
+- `read` 同步读取本进程已有快照，不执行磁盘或 IPC；首次加载前可以返回默认值。要求首次画面就是持久值时，等待 `Connected` 后再显示。
+- `observe` 发出当前值并跟随变化，允许合并中间状态。
+- 写操作是挂起函数，返回后端提交结果；异步调用用应用的协程 scope，不能只发起任务就当作成功。取消不保证回滚。
+- 单次写入应线程安全，但分开的 `read` 与 `write`、多键写入不是事务；备份格式、值域校验与批量事务由应用按后端能力实现。
+
+不迁移或删除原有 SharedPreferences 数据。DataStore 只负责本地持久化，不替代 libxposed 的跨应用分发。
 
 ### Xposed：远程设置存储
 
@@ -236,6 +267,8 @@ private fun SettingsPage() {
 
 分组内每个可见行都要有唯一 `id`；`key` 只表示写哪个 `PreferenceKey`，不参与行身份。
 
+需要在行内读取资源或调用 `remember` 时，使用 `preference(id) { MeowXxxPreference(...) }`；不必再包一层函数或传容器参数。只读状态用 `info(id, title, value = ...)`，页面跳转用 `action(..., navigation = true)`。完整写法见[设置分组](components.md#设置分组)，旧版本接入见 [0.1.5 → 0.2.0 迁移指南](migration-0.1-to-0.2.md)。
+
 `content` 是普通构建器，`if`、`for` 与空列表按普通 Kotlin 语义生效，不需要额外的可见性声明：
 
 ```kotlin
@@ -258,7 +291,7 @@ MeowPreferenceSection(title = "功能") {
 }
 ```
 
-这些组件会自动读取、观察并写回最近的 `PreferenceStore`。连接状态为 `Disconnected` 时写入型组件不可操作；`Connecting` 不会自动禁用。写入结果由 `onWriteResult` 统一接收，调用侧应处理 `NotConnected` 与 `Failure`。
+这些组件会自动读取、观察并写回最近的 `PreferenceStore`。Provider 在 `Connecting` 时不组合页面；`Disconnected` 时写入型组件不可操作。写入结果由 `onWriteResult` 统一接收，调用侧应处理 `NotConnected` 与 `Failure`。
 
 ## Popup 与 Dialog 的选择
 

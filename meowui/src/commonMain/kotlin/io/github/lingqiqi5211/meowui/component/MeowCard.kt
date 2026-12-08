@@ -27,7 +27,7 @@ import top.yukonga.miuix.kmp.theme.LocalContentColor as MiuixLocalContentColor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * 内容卡片，KernelSU 首页的状态卡与信息卡即为此形态。
+ * 内容卡片，常见设置页 首页的状态卡与信息卡即为此形态。
  *
  * Material 分支是 `surfaceBright` 圆角 Surface，Miuix 分支是原生 Card。
  *
@@ -128,11 +128,9 @@ fun MeowCard(
             }
         },
         miuix = {
-            val colors = if (containerColor == Color.Unspecified) {
-                MiuixCardDefaults.defaultColors()
-            } else {
-                MiuixCardDefaults.defaultColors(color = containerColor)
-            }
+            val colors = MiuixCardDefaults.defaultColors(
+                color = containerColor.takeOrElse { meowMiuixCardContainerColor() },
+            )
             val resolvedContentColor =
                 contentColor.takeOrElse { MiuixTheme.colorScheme.onSurface }
             MiuixCard(

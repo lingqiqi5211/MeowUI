@@ -60,6 +60,8 @@ internal val SampleDesktopAppearanceLabels =
         colorSpec = "色彩标准",
         miuixMonet = "Monet 取色",
         miuixMonetSummary = "由壁纸或种子色生成整套配色",
+        miuixGlass = "Miuix 玻璃材质",
+        miuixGlassSummary = "为顶栏、悬浮底栏和浮层启用玻璃效果",
         interfaceSettings = "界面",
         interfaceStyle = "界面风格",
         blur = "背景模糊",
@@ -146,6 +148,7 @@ private fun rememberDesktopAppearance(): MeowAppearance {
     val paletteStyleName by rememberMeowPreferenceValue(SampleDesktopPreferences.PaletteStyle)
     val colorSpecName by rememberMeowPreferenceValue(SampleDesktopPreferences.ColorSpec)
     val miuixMonet by rememberMeowPreferenceValue(SampleDesktopPreferences.MiuixMonet)
+    val miuixGlass by rememberMeowPreferenceValue(SampleDesktopPreferences.MiuixGlass)
     val amoledDark by rememberMeowPreferenceValue(SampleDesktopPreferences.AmoledDark)
     val blur by rememberMeowPreferenceValue(SampleDesktopPreferences.Blur)
     val floatingBar by rememberMeowPreferenceValue(SampleDesktopPreferences.FloatingBar)
@@ -170,6 +173,7 @@ private fun rememberDesktopAppearance(): MeowAppearance {
             MeowColorSpec.entries.firstOrNull { it.name == colorSpecName }
                 ?: MeowColorSpec.Spec2025,
         miuixMonetEnabled = miuixMonet,
+        miuixGlassEnabled = miuixGlass,
         amoledDarkEnabled = amoledDark,
         blurEnabled = blur,
         floatingNavigationBarEnabled = floatingBar,
@@ -192,6 +196,7 @@ private fun rememberDesktopAppearanceWriter(appearance: MeowAppearance): (MeowAp
     val writePaletteStyle = rememberMeowPreferenceWriter(SampleDesktopPreferences.PaletteStyle)
     val writeColorSpec = rememberMeowPreferenceWriter(SampleDesktopPreferences.ColorSpec)
     val writeMiuixMonet = rememberMeowPreferenceWriter(SampleDesktopPreferences.MiuixMonet)
+    val writeMiuixGlass = rememberMeowPreferenceWriter(SampleDesktopPreferences.MiuixGlass)
     val writeAmoledDark = rememberMeowPreferenceWriter(SampleDesktopPreferences.AmoledDark)
     val writeBlur = rememberMeowPreferenceWriter(SampleDesktopPreferences.Blur)
     val writeFloatingBar = rememberMeowPreferenceWriter(SampleDesktopPreferences.FloatingBar)
@@ -217,6 +222,9 @@ private fun rememberDesktopAppearanceWriter(appearance: MeowAppearance): (MeowAp
         if (updated.miuixMonetEnabled != appearance.miuixMonetEnabled) {
             writeMiuixMonet(updated.miuixMonetEnabled)
         }
+        if (updated.miuixGlassEnabled != appearance.miuixGlassEnabled) {
+            writeMiuixGlass(updated.miuixGlassEnabled)
+        }
         if (updated.amoledDarkEnabled != appearance.amoledDarkEnabled) {
             writeAmoledDark(updated.amoledDarkEnabled)
         }
@@ -241,7 +249,7 @@ private fun HomePage(
         actionItems =
             listOf(
                 MeowTopBarAction.Icon(
-                    icon = MeowIcons.options,
+                    icon = MeowIcons.Options,
                     contentDescription = "示例说明",
                     onClick = { state.backStack = state.backStack + SampleDesktopRoute.Details },
                 ),
@@ -461,8 +469,8 @@ private fun DemoNavigationBar(
         modifier = modifier,
         items =
             listOf(
-                MeowNavigationItem(label = "首页", icon = MeowIcons.folder),
-                MeowNavigationItem(label = "详情", icon = MeowIcons.options, modifier = detailsModifier),
+                MeowNavigationItem(label = "首页", icon = MeowIcons.Folder),
+                MeowNavigationItem(label = "详情", icon = MeowIcons.Options, modifier = detailsModifier),
             ),
         selectedIndex = selectedIndex,
         onItemSelected = onSelected,

@@ -168,6 +168,45 @@ fun <T : Any> MeowPopupPreference(
     )
 }
 
+/** A multi-choice row that reads and writes a string-set [key] through the nearest preference provider. */
+@Composable
+fun MeowMultiChoicePreference(
+    key: PreferenceKey<Set<String>>,
+    title: String,
+    options: List<String>,
+    modifier: Modifier = Modifier,
+    summary: String? = null,
+    enabled: Boolean = true,
+    optionLabel: (String) -> String = { it },
+    valueText: (Set<String>) -> String = { values ->
+        options.filter { it in values }.joinToString(", ", transform = optionLabel)
+    },
+    confirmText: String = "OK",
+    cancelText: String = "Cancel",
+    onSelectedChange: (Set<String>) -> Unit = {},
+) {
+    val selected by rememberMeowPreferenceValue(key)
+    val connectionState by rememberMeowPreferenceConnectionState()
+    val write = rememberMeowPreferenceWriter(key)
+
+    MeowMultiChoicePreference(
+        title = title,
+        selected = selected,
+        options = options,
+        onSelectedChange = { newValue ->
+            write(newValue)
+            onSelectedChange(newValue)
+        },
+        modifier = modifier,
+        summary = summary,
+        enabled = enabled && connectionState !is PreferenceConnectionState.Disconnected,
+        optionLabel = optionLabel,
+        valueText = valueText,
+        confirmText = confirmText,
+        cancelText = cancelText,
+    )
+}
+
 /** A text input row that reads and writes [key] through the nearest preference provider. */
 @Composable
 fun MeowTextInputPreference(
@@ -182,6 +221,8 @@ fun MeowTextInputPreference(
     maxLines: Int = if (singleLine) 1 else 6,
     allowBlank: Boolean = true,
     blankErrorText: String = MeowDefaultBlankErrorText,
+    confirmText: String = "OK",
+    cancelText: String = "Cancel",
     validator: (String) -> String? = { null },
     onValueChange: (String) -> Unit = {},
 ) {
@@ -205,6 +246,8 @@ fun MeowTextInputPreference(
         maxLines = maxLines,
         allowBlank = allowBlank,
         blankErrorText = blankErrorText,
+        confirmText = confirmText,
+        cancelText = cancelText,
         validator = validator,
     )
 }

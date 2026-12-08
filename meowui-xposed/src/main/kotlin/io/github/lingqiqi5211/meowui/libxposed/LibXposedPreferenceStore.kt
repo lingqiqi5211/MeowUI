@@ -1,6 +1,7 @@
 package io.github.lingqiqi5211.meowui.libxposed
 
 import io.github.libxposed.api.XposedModule
+import io.github.lingqiqi5211.meowui.core.preference.PreferenceReader
 import io.github.lingqiqi5211.meowui.core.preference.PreferenceStore
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -13,7 +14,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 class XposedServicePreferenceStore private constructor(
     private val delegate: ConnectionBackedPreferenceStore,
-) : PreferenceStore by delegate, AutoCloseable {
+) : PreferenceStore by delegate,
+    AutoCloseable {
     constructor(preferenceName: String) : this(
         ConnectionBackedPreferenceStore(
             XposedServiceRemotePreferencesConnection(preferenceName),
@@ -23,10 +25,14 @@ class XposedServicePreferenceStore private constructor(
     override fun close() = delegate.close()
 }
 
-/** Preference store backed by [XposedModule.getRemotePreferences] in a hooked process. */
-class XposedModulePreferenceStore private constructor(
+/**
+ * Read-only preferences in a hooked process. libxposed does not permit writes here.
+ * Keep one instance per preference name and close it when its owner ends.
+ */
+class XposedModulePreferenceReader internal constructor(
     private val delegate: ConnectionBackedPreferenceStore,
-) : PreferenceStore by delegate, AutoCloseable {
+) : PreferenceReader by delegate,
+    AutoCloseable {
     constructor(
         module: XposedModule,
         preferenceName: String,
@@ -39,14 +45,11 @@ class XposedModulePreferenceStore private constructor(
     override fun close() = delegate.close()
 }
 
-/** Creates a typed MeowUI preference store in a hooked process. */
-fun XposedModule.createPreferenceStore(
-    preferenceName: String,
-): XposedModulePreferenceStore = XposedModulePreferenceStore(this, preferenceName)
+/** Creates a read-only typed preference reader in a hooked process. */
+fun XposedModule.createPreferenceReader(preferenceName: String): XposedModulePreferenceReader =
+    XposedModulePreferenceReader(this, preferenceName)
 
-private fun XposedModule.remotePreferencesSnapshot(
-    preferenceName: String,
-): RemotePreferencesSnapshot {
+private fun XposedModule.remotePreferencesSnapshot(preferenceName: String): RemotePreferencesSnapshot {
     require(preferenceName.isNotBlank()) { "Preference name must not be blank." }
 
     return runCatching {
@@ -62,13 +65,15 @@ private fun XposedModule.remotePreferencesSnapshot(
 internal class ConnectionBackedPreferenceStore(
     connection: RemotePreferencesConnection,
     private val adapter: CorePreferenceStoreAdapter = CorePreferenceStoreAdapter(),
-) : PreferenceStore by adapter, AutoCloseable {
+) : PreferenceStore by adapter,
+    AutoCloseable {
     private val closed = AtomicBoolean(false)
-    private val subscription = connection.subscribe { snapshot ->
-        if (!closed.get()) {
-            adapter.updateConnection(snapshot)
+    private val subscription =
+        connection.subscribe { snapshot ->
+            if (!closed.get()) {
+                adapter.updateConnection(snapshot)
+            }
         }
-    }
 
     override fun close() {
         if (!closed.compareAndSet(false, true)) return

@@ -21,43 +21,74 @@ internal data class MeowPreferenceSectionEntry(
  * 可见的行，数量在绘制前已经确定。
  *
  * 每个条目必须有唯一 `id`：它决定重排时的状态归属，也用于定位重复声明。绑定 `PreferenceKey`
- * 的写法仍要求单独给 id，`key` 只表示设置项绑定到哪个 key。
+ * 的行默认以 `key.name` 作为 `id`，同一分组内复用同一个 key 时可显式传入不同 `id` 区分。
  *
- * 简单行用 [action]、[switch]、[checkbox]、[slider]、[choice]、[textInput]；参数表覆盖不到的高级
- * 参数用 [item] 直接放顶层组件。
+ * 简单行用 [info]、[action]、[switch]、[checkbox]、[slider]、[choice]、[textInput]；需要组合调用
+ * 或高级参数时用 [preference] 放一个设置行，[item] 用于需要分组补容器的自定义内容。
  */
 @MeowPreferenceSectionDsl
 class MeowPreferenceSectionScope internal constructor() {
     private val entries = mutableListOf<MeowPreferenceSectionEntry>()
+    private var built = false
 
     /**
      * 自定义条目。
      *
      * [container] 为 true（默认）时由分区负责绘制该条目的容器：Material 分支给它一层与相邻
      * 条目一致的分组卡片（分段圆角 + 卡片色），Miuix 分支不需要额外处理——整个分区本来就是
-     * 一张卡片。库内的 MeowXxxPreference 自己就是带容器的 ListItem，因此都传 false。自绘容器
-     * 的内容（例如自带选中态色块的选项卡）也应传 false。
+     * 一张卡片。库内的 MeowXxxPreference 自带容器，推荐通过 [preference] 放入；自绘容器
+     * 的内容（例如自带选中态色块的选项卡）可以传 false。
      */
     fun item(
         id: Any,
         container: Boolean = true,
         content: @Composable () -> Unit,
     ) {
+        check(!built) {
+            "MeowPreferenceSection 的条目只能在 builder 中声明，不能在行内容组合时追加。"
+        }
         entries += MeowPreferenceSectionEntry(id = id, container = container, content = content)
     }
 
+    /**
+     * 放入一个自带容器的设置行，可在 [content] 中使用 stringResource、remember 等组合调用。
+     *
+     * 一次声明对应一个始终存在的行；是否显示、循环与排序在外层 builder 中决定。
+     * 不要在 [content] 内隐藏整行或追加分组条目，否则声明的数量与实际内容不一致。
+     */
+    fun preference(
+        id: Any,
+        content: @Composable () -> Unit,
+    ) = item(id = id, container = false, content = content)
+
+    /** 只读信息，不提供点击或导航语义。展示槽位不应放交互控件。 */
+    fun info(
+        id: Any,
+        title: String,
+        modifier: Modifier = Modifier,
+        summary: String? = null,
+        value: String? = null,
+        leading: (@Composable () -> Unit)? = null,
+        trailing: (@Composable () -> Unit)? = null,
+    ) = preference(id) {
+        MeowInfoPreference(
+            title = title,
+            modifier = modifier,
+            summary = summary,
+            value = value,
+            leading = leading,
+            trailing = trailing,
+        )
+    }
+
     internal fun build(): List<MeowPreferenceSectionEntry> {
-        val duplicated =
-            entries
-                .groupingBy(MeowPreferenceSectionEntry::id)
-                .eachCount()
-                .filterValues { it > 1 }
-                .keys
-        require(duplicated.isEmpty()) {
-            "MeowPreferenceSection 里出现了重复的可见条目 id: " +
-                duplicated.joinToString() +
-                "。每个可见条目需要唯一的 id。"
+        val ids = HashSet<Any>(entries.size)
+        for (entry in entries) {
+            require(ids.add(entry.id)) {
+                "MeowPreferenceSection 里出现了重复的可见条目 id: ${entry.id}。每个可见条目需要唯一的 id。"
+            }
         }
+        built = true
         return entries.toList()
     }
 
@@ -72,7 +103,7 @@ class MeowPreferenceSectionScope internal constructor() {
         leading: (@Composable () -> Unit)? = null,
         trailing: (@Composable () -> Unit)? = null,
         onClick: () -> Unit,
-    ) = item(id = id, container = false) {
+    ) = preference(id) {
         MeowActionPreference(
             title = title,
             modifier = modifier,
@@ -95,7 +126,7 @@ class MeowPreferenceSectionScope internal constructor() {
         summary: String? = null,
         enabled: Boolean = true,
         leading: (@Composable () -> Unit)? = null,
-    ) = item(id = id, container = false) {
+    ) = preference(id) {
         MeowSwitchPreference(
             title = title,
             checked = checked,
@@ -108,15 +139,15 @@ class MeowPreferenceSectionScope internal constructor() {
     }
 
     fun switch(
-        id: Any,
         key: PreferenceKey<Boolean>,
         title: String,
+        id: Any = key.name,
         modifier: Modifier = Modifier,
         summary: String? = null,
         enabled: Boolean = true,
         leading: (@Composable () -> Unit)? = null,
         onCheckedChange: (Boolean) -> Unit = {},
-    ) = item(id = id, container = false) {
+    ) = preference(id) {
         MeowSwitchPreference(
             key = key,
             title = title,
@@ -137,7 +168,7 @@ class MeowPreferenceSectionScope internal constructor() {
         summary: String? = null,
         enabled: Boolean = true,
         leading: (@Composable () -> Unit)? = null,
-    ) = item(id = id, container = false) {
+    ) = preference(id) {
         MeowCheckboxPreference(
             title = title,
             checked = checked,
@@ -150,15 +181,15 @@ class MeowPreferenceSectionScope internal constructor() {
     }
 
     fun checkbox(
-        id: Any,
         key: PreferenceKey<Boolean>,
         title: String,
+        id: Any = key.name,
         modifier: Modifier = Modifier,
         summary: String? = null,
         enabled: Boolean = true,
         leading: (@Composable () -> Unit)? = null,
         onCheckedChange: (Boolean) -> Unit = {},
-    ) = item(id = id, container = false) {
+    ) = preference(id) {
         MeowCheckboxPreference(
             key = key,
             title = title,
@@ -187,7 +218,7 @@ class MeowPreferenceSectionScope internal constructor() {
         snapToDefault: Boolean = true,
         showSteps: Boolean = false,
         defaultText: String? = "Default",
-    ) = item(id = id, container = false) {
+    ) = preference(id) {
         MeowSliderPreference(
             title = title,
             value = value,
@@ -208,9 +239,9 @@ class MeowPreferenceSectionScope internal constructor() {
     }
 
     fun slider(
-        id: Any,
         key: PreferenceKey<Float>,
         title: String,
+        id: Any = key.name,
         modifier: Modifier = Modifier,
         summary: String? = null,
         valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
@@ -223,7 +254,7 @@ class MeowPreferenceSectionScope internal constructor() {
         snapToDefault: Boolean = true,
         showSteps: Boolean = false,
         defaultText: String? = "Default",
-    ) = item(id = id, container = false) {
+    ) = preference(id) {
         MeowSliderPreference(
             key = key,
             title = title,
@@ -252,7 +283,7 @@ class MeowPreferenceSectionScope internal constructor() {
         summary: String? = null,
         enabled: Boolean = true,
         optionLabel: (T) -> String = { it.toString() },
-    ) = item(id = id, container = false) {
+    ) = preference(id) {
         MeowPopupPreference(
             title = title,
             value = value,
@@ -266,16 +297,16 @@ class MeowPreferenceSectionScope internal constructor() {
     }
 
     fun <T : Any> choice(
-        id: Any,
         key: PreferenceKey<T>,
         title: String,
         options: List<T>,
+        id: Any = key.name,
         modifier: Modifier = Modifier,
         summary: String? = null,
         enabled: Boolean = true,
         optionLabel: (T) -> String = { it.toString() },
         onValueChange: (T) -> Unit = {},
-    ) = item(id = id, container = false) {
+    ) = preference(id) {
         MeowPopupPreference(
             key = key,
             title = title,
@@ -285,6 +316,68 @@ class MeowPreferenceSectionScope internal constructor() {
             enabled = enabled,
             optionLabel = optionLabel,
             onValueChange = onValueChange,
+        )
+    }
+
+    fun <T> multiChoice(
+        id: Any,
+        title: String,
+        selected: Set<T>,
+        options: List<T>,
+        onSelectedChange: (Set<T>) -> Unit,
+        modifier: Modifier = Modifier,
+        summary: String? = null,
+        enabled: Boolean = true,
+        optionLabel: (T) -> String = { it.toString() },
+        valueText: (Set<T>) -> String = { values ->
+            options.filter { it in values }.joinToString(", ", transform = optionLabel)
+        },
+        confirmText: String = "OK",
+        cancelText: String = "Cancel",
+    ) = preference(id) {
+        MeowMultiChoicePreference(
+            title = title,
+            selected = selected,
+            options = options,
+            onSelectedChange = onSelectedChange,
+            modifier = modifier,
+            summary = summary,
+            enabled = enabled,
+            optionLabel = optionLabel,
+            valueText = valueText,
+            confirmText = confirmText,
+            cancelText = cancelText,
+        )
+    }
+
+    fun multiChoice(
+        key: PreferenceKey<Set<String>>,
+        title: String,
+        options: List<String>,
+        id: Any = key.name,
+        modifier: Modifier = Modifier,
+        summary: String? = null,
+        enabled: Boolean = true,
+        optionLabel: (String) -> String = { it },
+        valueText: (Set<String>) -> String = { values ->
+            options.filter { it in values }.joinToString(", ", transform = optionLabel)
+        },
+        confirmText: String = "OK",
+        cancelText: String = "Cancel",
+        onSelectedChange: (Set<String>) -> Unit = {},
+    ) = preference(id) {
+        MeowMultiChoicePreference(
+            key = key,
+            title = title,
+            options = options,
+            modifier = modifier,
+            summary = summary,
+            enabled = enabled,
+            optionLabel = optionLabel,
+            valueText = valueText,
+            confirmText = confirmText,
+            cancelText = cancelText,
+            onSelectedChange = onSelectedChange,
         )
     }
 
@@ -302,8 +395,10 @@ class MeowPreferenceSectionScope internal constructor() {
         maxLines: Int = if (singleLine) 1 else 6,
         allowBlank: Boolean = true,
         blankErrorText: String = MeowDefaultBlankErrorText,
+        confirmText: String = "OK",
+        cancelText: String = "Cancel",
         validator: (String) -> String? = { null },
-    ) = item(id = id, container = false) {
+    ) = preference(id) {
         MeowTextInputPreference(
             title = title,
             value = value,
@@ -317,14 +412,16 @@ class MeowPreferenceSectionScope internal constructor() {
             maxLines = maxLines,
             allowBlank = allowBlank,
             blankErrorText = blankErrorText,
+            confirmText = confirmText,
+            cancelText = cancelText,
             validator = validator,
         )
     }
 
     fun textInput(
-        id: Any,
         key: PreferenceKey<String>,
         title: String,
+        id: Any = key.name,
         modifier: Modifier = Modifier,
         summary: String? = null,
         enabled: Boolean = true,
@@ -334,9 +431,11 @@ class MeowPreferenceSectionScope internal constructor() {
         maxLines: Int = if (singleLine) 1 else 6,
         allowBlank: Boolean = true,
         blankErrorText: String = MeowDefaultBlankErrorText,
+        confirmText: String = "OK",
+        cancelText: String = "Cancel",
         validator: (String) -> String? = { null },
         onValueChange: (String) -> Unit = {},
-    ) = item(id = id, container = false) {
+    ) = preference(id) {
         MeowTextInputPreference(
             key = key,
             title = title,
@@ -349,6 +448,8 @@ class MeowPreferenceSectionScope internal constructor() {
             maxLines = maxLines,
             allowBlank = allowBlank,
             blankErrorText = blankErrorText,
+            confirmText = confirmText,
+            cancelText = cancelText,
             validator = validator,
             onValueChange = onValueChange,
         )

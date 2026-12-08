@@ -78,16 +78,27 @@ MeowUI 统一组件语义、状态、`PreferenceKey` 绑定和业务回调，不
 - 长 Dialog 的内容区必须有高度上限并可滚动，操作按钮固定在可见底部；短内容应自然收缩，不强行撑满屏幕。
 - Dialog 关闭动画完成前，不因状态重建再次出现按压态、遮罩或选中闪烁。
 - Popup 的锚点、宽度、当前值和选中标记必须可读；不能用固定小宽度或过小字号掩盖布局问题。
-- 顶栏主要操作使用图标；多个次要操作放入 `MeowTopBarAction.Menu`。Bottom Sheet 不是固定顶栏菜单的替代品。
+- 顶栏主要操作使用图标（常规保留 1–3 个），副标题保持简短单行，避免收起态下与过多动作图标争抢宽度导致标题过早截断；多个次要操作放入 `MeowTopBarAction.Menu`。Bottom Sheet 不是固定顶栏菜单的替代品。
 
 ### Blur 与表面层级
 
 - Blur 是可选增强，不是信息层级或可读性的基础。
 - 正文提供 backdrop 来源，顶栏、底栏和其他前景表面消费同一来源，避免每个业务页面各自拼接不同参数。
+- **严禁采样环与正确使用 Glass shading**：消费 `backdrop` 的模糊或 Glass 节点必须位于 `Modifier.layerBackdrop(backdrop)` 录制子树之外；页面级浮层（Dialog / Bottom Sheet / Popup）若需要 Glass，必须通过 `MeowScaffold` 提供的合成 backdrop 采样正文与栏体，且排除浮层自身与遮罩层。对自带 `GlassMaterial` 的导航栏与菜单面板调用 `glassPanel` / `glass` 时必须传 `shading = false`（与上游 `GlassNavigationBar` 一致），避免深色模式下叠加多余的高亮折射底色导致文字发灰。
 - 只有 backdrop 可用且 Blur 已启用时，前景栏才使用透明容器；其他情况使用当前设计体系的正确表面色。
 - backdrop 为 `null`、系统不支持、用户关闭或预览环境不可用都是正常路径。
 - Blur 回退不得改变栏高度、content padding、导航位置、点击区域或文字对比度。
 - Blur 层不能遮挡系统栏 inset、Popup、Dialog 或无障碍焦点边界。
+
+### 图标、状态稳定性与 0.2.0 接入规范
+
+- **双风格图标统一出口**：库内组件与业务页面需要按风格自适应的矢量图标时统一使用 `io.github.lingqiqi5211.meowui.component.MeowIcons`（大驼峰、`@ReadOnlyComposable` 且对 Miuix 矢量惰性求值），避免在 Miuix 界面中混入 Material 字形，也不把具体应用专属语义图标放进库级 `MeowIcons`。
+- **组合稳定性纪律（参考上游 Miuix）**：
+  - `@Immutable` 仅用于全部 `val` 且**不包含 lambda/回调字段**的不可变值类型（lambda 按引用判等，放在 `@Immutable` 中会破坏跳过重组契约）；含回调或内部持有 `MutableState` 的类型用 `@Stable`。
+  - `rememberUpdatedState` 只用于长生命周期闭包（`LaunchedEffect`、`DisposableEffect`、`remember` 缓存的回调或 `MeowNavHost` entry）读取最新值，不给直接透传给子 Composable 的回调多包一层。
+- **参数顺序与可本地化**：公共 Composable 遵循「必填业务参数 → `modifier: Modifier = Modifier` → 可选开关/文案/配置 → 可选回调 → 尾随 `content`」的顺序；凡带默认英文文案的控件（如确认/取消按钮、`dismissContentDescription`、`defaultText`）均应暴露可覆盖参数，不把文案锁死在库内部。
+- **外观状态单一事实来源**：优先通过 `MeowAppearanceKeys` + `rememberMeowAppearanceState` 绑定持久化外观，把同一份 `MeowAppearance` 交给 `MeowTheme` 与 `MeowAppearancePage`，按字段差量写回并经 `MeowPreferenceProvider.onWriteResult` 暴露失败，避免各页面手写十余个 key 导致漏字段。
+- **Overlay 与 Window 边界**：Miuix 下的 `MeowBottomSheet`、锚定菜单与启用 Glass 时的 `MeowDialogs` 经 `Scaffold` overlay host 渲染，必须位于 `MeowScaffold`（或 `MeowNavigationScaffold.overlayContent`）子树内，以便共享 backdrop 与安全区。
 
 ### 可访问性
 
@@ -122,7 +133,7 @@ Material 分支优先使用 `ListItemDefaults.segmentedShapes(index, count)`。�
 ### 设置项
 
 - Switch 使用 Material 3 Expressive Switch 包装；整行负责唯一点击、写入、语义和触觉反馈。
-- 正文从 scaffold 内边距处直接开始，顶栏与第一组之间不再加页边距；分组标题与分组之间留 8dp，分组之间 13dp（与 KernelSU 一致）。
+- 正文从 scaffold 内边距处直接开始，顶栏与第一组之间不再加页边距；分组标题与分组之间留 8dp，分组之间 13dp，保持常见设置页的节奏。
 - Checkbox 用于次级或并列布尔选项，不与主要 Switch 混淆层级。
 - Slider 的标题/摘要区域与轨道之间保留独立间距，值文本不能挤压标题。
 - `MeowPopupPreference` 使用 Material Dropdown/Popup；当前值与选项文字保持 Material 正文字号层级。
@@ -176,7 +187,7 @@ Material 分支优先使用 `ListItemDefaults.segmentedShapes(index, count)`。�
 
 ### Blur
 
-- Miuix 内容提供 backdrop，顶栏和底栏通过统一 Scaffold effect 消费。
+- Miuix 的 Glass 作为外观选项叠加在现有主题上，配色和选中态继续跟随 Miuix。顶栏、悬浮底栏、FAB、锚定菜单、Popup 设置项、Dialog 和 Bottom Sheet 共用 Scaffold 的页面背景；正文里的 `MeowTabRow`（`Standard` 用 `GlassTabRow`，`Contour` 用 `GlassSegmentedTabRow`）采样独立的页面底色背景层以避免采样环；`MeowSearchBar` 在 Glass 下按上游 `GlassSearchOverlay` 过渡：页面 150ms 淡出，顶栏 400ms 缩到 0.9 并模糊，44dp 药丸输入条从状态栏位置落下并让出 54dp，右侧 44dp 圆形关闭按钮滑入、缩放，材质延迟 100ms 淡入去模糊；经典 Miuix 仍是上游 `InputField` 飞到顶部、文字取消按钮滑入。采样层包含正文底色，浮层及其遮罩绘制在采样层外。
 - Blur 激活时前景栏使用适合 Miuix texture blur 的透明表面；回退时恢复 Miuix 正确表面色。
 - backdrop 为 `null` 是正常情况，不能因此改变布局或禁用基础导航。
 
@@ -184,14 +195,21 @@ Material 分支优先使用 `ListItemDefaults.segmentedShapes(index, count)`。�
 
 | 场景 | 推荐组件 | 不推荐 |
 | --- | --- | --- |
+| 只读信息展示 | `MeowInfoPreference` / `info(...)` | `MeowActionPreference(onClick = {})` 或禁用态 Action |
+| 页面跳转行 | `MeowActionPreference(navigation = true)` | 手工拼箭头或对普通动作也显示箭头 |
 | 普通单选设置 | `MeowPopupPreference` | 为短选项打开确认式 Dialog |
 | 需要暂存并确认 | `MeowSingleChoiceDialog` | 点击选项立即写入正式值 |
 | 文本需要校验 | `MeowTextInputPreference` / `MeowTextInputDialog` | 无限制的普通 Popup |
+| 少量固定 Tab 主框架 | `MeowNavigationScaffold`（支持 `navigationRail` 与按页 `actionItems`） | 每个项目手工拼接 Scaffold + 底栏 + Pager 同步 |
+| 外观设置与持久化 | `MeowAppearanceKeys` + `rememberMeowAppearanceState` + `MeowAppearancePage` | 在页面手写 10+ 外观 key 与差量写入 |
 | 多个次要顶栏操作 | `MeowTopBarAction.Menu` | 固定放置 Bottom Sheet 按钮 |
 | 页面补充内容 | `MeowBottomSheet` | 用 Dialog 承载可继续浏览的内容 |
 | 轻量状态或错误提示 | `MeowTip` | 长时间阻塞页面的 Loading Dialog |
 | 用户主动刷新 | `MeowPullToRefresh` | 另建一套与顶栏冲突的手势状态 |
 | 列表/详情宽屏布局 | `MeowAdaptiveLayout` | 页面内复制两套状态与断点判断 |
+| 百行以上长列表分段项 | `LazyColumn` + `MeowPreferenceSectionHeader` + `MeowPreferenceItemContainer` | 把大量动态行塞进单个 `MeowPreferenceSection` |
+| 多选字符串集合设置 | `MeowMultiChoicePreference` / `multiChoice(...)` | 手工拼接 `action` + `MeowMultiChoiceDialog` |
+| 空列表 / 搜索无结果 | `MeowEmptyState` | 在列表中间手写居中文案或套 `MeowTip` |
 
 ## 视觉检查清单
 
@@ -214,7 +232,7 @@ Material 分支优先使用 `ListItemDefaults.segmentedShapes(index, count)`。�
 - [Material 3 Button groups](https://m3.material.io/components/button-groups/overview)
 - [Miuix 官方 Android example](https://github.com/compose-miuix-ui/miuix/tree/main/example/android)
 - [InstallerX-Revived](https://github.com/wxxsfxyzm/InstallerX-Revived)
-- [KernelSU](https://github.com/tiann/KernelSU)
+- [Android 设置页设计参考](https://developer.android.com/develop/ui/compose/designsystems/material3)
 - [Mishka AGENTS.md](https://github.com/YuKongA/Mishka/blob/main/AGENTS.md)
 - [Mishka CLAUDE.md](https://github.com/YuKongA/Mishka/blob/main/CLAUDE.md)
 

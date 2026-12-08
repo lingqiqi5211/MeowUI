@@ -53,6 +53,8 @@ data class MeowAppearance(
     val floatingNavigationBarEnabled: Boolean = true,
     val predictiveBackEnabled: Boolean = true,
     val interfaceScale: Float = 1f,
+    /** Miuix 的玻璃材质。需要启用背景模糊，默认使用常规 Miuix 表面。 */
+    val miuixGlassEnabled: Boolean = false,
 )
 
 object MeowAppearanceDefaults {

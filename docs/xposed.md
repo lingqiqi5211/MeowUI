@@ -5,9 +5,9 @@ MeowUI **只支持 libxposed API**，本文所有示例均采用 libxposed API �
 ## 模块关系
 
 ```text
-meowui-core（io.github.lingqiqi5211.meowui.core.preference：同一份 PreferenceKey/PreferenceStore）
+meowui-core（io.github.lingqiqi5211.meowui.core.preference：同一份 PreferenceKey/PreferenceReader/PreferenceStore）
 ├─ 设置进程：meowui-xposed → XposedServicePreferenceStore → libxposed service
-└─ Hook 进程：meowui-xposed（libxposed 包） → XposedModulePreferenceStore → remote preferences
+└─ Hook 进程：meowui-xposed（libxposed 包） → XposedModulePreferenceReader → remote preferences
 ```
 
 `meowui-core` 是 KMP 模块（Android + desktop JVM），包名与 API 与 0.1 相同；`meowui-xposed` 通过 `meowui` 的 `api` 依赖拿到这些类型，仍然只需声明 `meowui-xposed` 一个坐标。Desktop 共享 UI 已有 `sample-desktop` 示例，Windows 双风格基本交互已验证；libxposed 接入仍仅适用于 Android，普通 Desktop 示例不依赖 libxposed。
@@ -141,27 +141,31 @@ val connectionState by rememberMeowPreferenceConnectionState()
 - `PreferenceConnectionState.Connected`
 - `PreferenceConnectionState.Disconnected(cause)`
 
-连接已断开（`Disconnected`）时，key 绑定的写入型设置项会自动不可操作；`Connecting` 期间保持可操作，写入结果仍通过 `PreferenceWriteResult` 上报。建议使用 `MeowTip` 显示状态，不要用无法关闭的 Loading Dialog 长期阻塞页面。
+连接已断开（`Disconnected`）时，key 绑定的写入型设置项会自动不可操作。`XposedServicePreferenceStore` 在尚未绑定 service（含模块未激活）时会同步进入 `Disconnected` 而非停留在 `Connecting`，因此设置页会立即按安全默认值渲染，不会因 `MeowPreferenceProvider` 的 `Connecting` 边界而白屏；service 绑定后界面自动刷新为已保存值。写入结果仍通过 `PreferenceWriteResult` 上报。可在 `Disconnected` 页面用 `MeowTip` 显示状态，不要用无法关闭的 Loading Dialog 长期阻塞页面。
 
 ## Hook 进程
 
-在已有的 `XposedModule` 实例中创建一次长期存储：
+在已有的 `XposedModule` 实例中创建一次长期读取器：
 
 ```kotlin
 class ModuleSettings(module: XposedModule) : AutoCloseable {
-    private val store = module.createPreferenceStore(PreferenceName)
+    private val reader = module.createPreferenceReader(PreferenceName)
 
-    fun isEnabled(): Boolean = store.read(SettingsKeys.Enabled)
+    fun isEnabled(): Boolean = reader.read(SettingsKeys.Enabled)
 
-    fun mode(): String = store.read(SettingsKeys.Mode)
+    fun mode(): String = reader.read(SettingsKeys.Mode)
 
     override fun close() {
-        store.close()
+        reader.close()
     }
 }
 ```
 
-`createPreferenceStore` 返回 `XposedModulePreferenceStore`。不要在每次 Hook 回调中重复创建存储；在对应模块或进程持有者结束时调用 `close()`。
+`createPreferenceReader` 返回只实现 `PreferenceReader` 的 `XposedModulePreferenceReader`：支持 `read`、`observe`、`connectionState` 和 `close`，不提供 `write` / `delete` / `clear`。不要在每次 Hook 回调中重复创建读取器；在对应模块或进程持有者结束时调用 `close()`。
+
+如果旧代码使用 0.1.x 的 `createPreferenceStore` / `XposedModulePreferenceStore` 且声明为 `PreferenceStore`，改为 `createPreferenceReader` / `XposedModulePreferenceReader`（类型 `PreferenceReader`）并移除宿主写入调用。设置页的 `XposedServicePreferenceStore` 仍是可写的 `PreferenceStore`。宿主写入暂不提供，后续以 libxposed 实际 API 能力为准。
+
+SharedPreferences 仅留在 `meowui-xposed` 内部以适配官方接口，业务代码不接触它，也不将远程数据复制到 DataStore。一个配置域由应用选择一个后端；普通本地存储或自定义实现见[自行选择存储实现](getting-started.md#自行选择存储实现)。
 
 远程设置不可用时，读取会回退到 key 默认值。Hook 逻辑必须保证只得到默认值时也能安全运行，不得让目标应用崩溃。
 
@@ -207,7 +211,7 @@ MeowPreferenceProvider(
 
 | 结果 | 含义 | 页面处理 |
 | --- | --- | --- |
-| `PreferenceWriteResult.Success` | 已提交 | 通常无需提示 |
+| `PreferenceWriteResult.Success` | 后端确认提交，不代表所有 Hook 进程已收到通知或框架文件已 fsync | 通常无需提示 |
 | `PreferenceWriteResult.NotConnected` | service 当前不可用 | 显示连接提示并保留安全状态 |
 | `PreferenceWriteResult.Failure` | 写入失败 | 显示错误 Tip，并保留原始异常供日志记录 |
 

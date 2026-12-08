@@ -4,11 +4,13 @@
 package io.github.lingqiqi5211.meowui.theme
 
 import androidx.compose.material3.ColorScheme
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import com.materialkolor.dynamiccolor.ColorSpec
 import com.materialkolor.dynamiccolor.DynamicScheme
 import com.materialkolor.hct.Hct
+import com.materialkolor.palettes.TonalPalette
 import com.materialkolor.scheme.SchemeCmf
 import com.materialkolor.scheme.SchemeContent
 import com.materialkolor.scheme.SchemeExpressive
@@ -19,6 +21,7 @@ import com.materialkolor.scheme.SchemeNeutral
 import com.materialkolor.scheme.SchemeRainbow
 import com.materialkolor.scheme.SchemeTonalSpot
 import com.materialkolor.scheme.SchemeVibrant
+import io.github.lingqiqi5211.meowui.core.MeowUiStyle
 import top.yukonga.miuix.kmp.theme.ThemeColorSpec
 import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
 
@@ -30,13 +33,72 @@ internal fun MeowColorSettings.miuixPalette(): ThemePaletteStyle = ThemePaletteS
 internal fun MeowColorSettings.miuixSpec(): ThemeColorSpec =
     if (spec == MeowColorSpec.Spec2021) ThemeColorSpec.Spec2021 else ThemeColorSpec.Spec2025
 
-internal fun generateMaterialColorScheme(
+@Immutable
+internal data class MeowSeedPreviewColors(
+    val surfaceContainer: Color,
+    val primaryContainer: Color,
+    val tertiaryContainer: Color,
+    val primary: Color,
+    val onPrimary: Color,
+)
+
+internal fun meowSeedPreviewColors(
+    style: MeowUiStyle,
     seedColor: Color,
     isDark: Boolean,
     paletteStyle: MeowPaletteStyle,
     colorSpec: MeowColorSpec?,
-    isAmoled: Boolean,
-): ColorScheme {
+): MeowSeedPreviewColors {
+    val settings = effectiveColorSettings(paletteStyle, colorSpec)
+    return when (style) {
+        MeowUiStyle.MaterialExpressive -> {
+            val scheme =
+                meowMaterialColorScheme(
+                    seedColor = seedColor,
+                    isDark = isDark,
+                    paletteStyle = settings.palette,
+                    colorSpec = settings.spec,
+                )
+            MeowSeedPreviewColors(
+                surfaceContainer = scheme.surfaceContainer,
+                primaryContainer = scheme.primaryContainer,
+                tertiaryContainer = scheme.tertiaryContainer,
+                primary = scheme.primary,
+                onPrimary = scheme.onPrimary,
+            )
+        }
+
+        MeowUiStyle.Miuix -> {
+            val scheme =
+                buildDynamicScheme(
+                    seedColor = seedColor,
+                    isDark = isDark,
+                    paletteStyle = settings.palette,
+                    colorSpec = settings.spec,
+                )
+            fun TonalPalette.toneColor(
+                light: Int,
+                dark: Int,
+            ): Color = Color(tone(if (isDark) dark else light))
+
+            // 与上游 Miuix MonetMapping.monetColors 的色阶一一对齐。
+            MeowSeedPreviewColors(
+                surfaceContainer = scheme.neutralPalette.toneColor(94, 15),
+                primaryContainer = scheme.primaryPalette.toneColor(90, 32),
+                tertiaryContainer = scheme.tertiaryPalette.toneColor(91, 29),
+                primary = scheme.primaryPalette.toneColor(42, 78),
+                onPrimary = scheme.primaryPalette.toneColor(100, 14),
+            )
+        }
+    }
+}
+
+private fun buildDynamicScheme(
+    seedColor: Color,
+    isDark: Boolean,
+    paletteStyle: MeowPaletteStyle,
+    colorSpec: MeowColorSpec?,
+): DynamicScheme {
     val internalSpec =
         when (colorSpec) {
             MeowColorSpec.Spec2021 -> ColorSpec.SpecVersion.SPEC_2021
@@ -146,6 +208,23 @@ internal fun generateMaterialColorScheme(
                 )
             }
         }
+    return scheme
+}
+
+internal fun generateMaterialColorScheme(
+    seedColor: Color,
+    isDark: Boolean,
+    paletteStyle: MeowPaletteStyle,
+    colorSpec: MeowColorSpec?,
+    isAmoled: Boolean,
+): ColorScheme {
+    val scheme =
+        buildDynamicScheme(
+            seedColor = seedColor,
+            isDark = isDark,
+            paletteStyle = paletteStyle,
+            colorSpec = colorSpec,
+        )
     return ColorScheme(
         primary = Color(scheme.primary),
         onPrimary = Color(scheme.onPrimary),

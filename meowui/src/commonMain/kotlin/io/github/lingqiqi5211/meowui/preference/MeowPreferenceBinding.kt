@@ -13,6 +13,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 import io.github.lingqiqi5211.meowui.core.preference.PreferenceConnectionState
 import io.github.lingqiqi5211.meowui.core.preference.PreferenceKey
+import io.github.lingqiqi5211.meowui.core.preference.PreferenceReader
 import io.github.lingqiqi5211.meowui.core.preference.PreferenceStore
 import io.github.lingqiqi5211.meowui.core.preference.PreferenceWriteResult
 import kotlinx.coroutines.launch
@@ -24,29 +25,51 @@ private val LocalPreferenceStore = staticCompositionLocalOf<PreferenceStore?> { 
 private val LocalPreferenceWriteResultHandler =
     staticCompositionLocalOf<(PreferenceWriteResult) -> Unit> { { } }
 
+/** Injects [store] and shows [content] as soon as its initial values are available. */
 @Composable
 fun MeowPreferenceProvider(
     store: PreferenceStore,
     onWriteResult: (PreferenceWriteResult) -> Unit = {},
     content: @Composable () -> Unit,
+) = MeowPreferenceProvider(store, onWriteResult, loadingContent = {}, content = content)
+
+/**
+ * Injects one writable store into the component tree.
+ *
+ * Connecting content is not composed with placeholder defaults. [loadingContent] stays empty
+ * unless the caller supplies a loading UI. A disconnected store still renders [content] with its
+ * safe defaults; key-bound controls disable writes and report failures through [onWriteResult].
+ */
+@Composable
+fun MeowPreferenceProvider(
+    store: PreferenceStore,
+    onWriteResult: (PreferenceWriteResult) -> Unit = {},
+    loadingContent: @Composable () -> Unit,
+    content: @Composable () -> Unit,
 ) {
+    val connectionState by rememberMeowPreferenceConnectionState(store)
     CompositionLocalProvider(
         LocalPreferenceStore provides store,
         LocalPreferenceWriteResultHandler provides onWriteResult,
-        content = content,
-    )
+    ) {
+        when (connectionState) {
+            PreferenceConnectionState.Connecting -> loadingContent()
+            else -> content()
+        }
+    }
 }
 
 @Composable
-fun currentMeowPreferenceStore(): PreferenceStore = LocalPreferenceStore.current
-    ?: error(
-        "No PreferenceStore found. Use MeowPreferenceProvider or setMeowXposedContent.",
-    )
+fun currentMeowPreferenceStore(): PreferenceStore =
+    LocalPreferenceStore.current
+        ?: error(
+            "No PreferenceStore found. Use MeowPreferenceProvider or setMeowXposedContent.",
+        )
 
 @Composable
 fun <T : Any> rememberMeowPreferenceValue(
     key: PreferenceKey<T>,
-    store: PreferenceStore? = null,
+    store: PreferenceReader? = null,
 ): State<T> {
     val resolvedStore = store ?: currentMeowPreferenceStore()
     val values = remember(resolvedStore, key) { resolvedStore.observe(key) }
@@ -77,9 +100,7 @@ fun <T : Any> rememberMeowPreferenceState(
 }
 
 @Composable
-fun rememberMeowPreferenceConnectionState(
-    store: PreferenceStore? = null,
-): State<PreferenceConnectionState> {
+fun rememberMeowPreferenceConnectionState(store: PreferenceReader? = null): State<PreferenceConnectionState> {
     val resolvedStore = store ?: currentMeowPreferenceStore()
     return key(resolvedStore) { resolvedStore.connectionState.collectAsState() }
 }

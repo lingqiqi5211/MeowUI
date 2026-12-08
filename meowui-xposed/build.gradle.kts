@@ -18,7 +18,7 @@ mavenPublishing {
 android {
     namespace = "io.github.lingqiqi5211.meowui.xposed"
     compileSdk = libs.versions.compileSdk.get().toInt()
-    compileSdkMinor = 0
+    compileSdkMinor = libs.versions.compileSdkMinor.get().toInt()
 
     defaultConfig {
         minSdk = libs.versions.minSdk.get().toInt()

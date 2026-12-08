@@ -17,16 +17,9 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button as MaterialButton
-import androidx.compose.material3.ButtonDefaults as MaterialButtonDefaults
-import androidx.compose.material3.Checkbox as MaterialCheckbox
-import androidx.compose.material3.CircularProgressIndicator as MaterialCircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton as MaterialRadioButton
-import androidx.compose.material3.Text as MaterialText
-import androidx.compose.material3.TextButton as MaterialTextButton
-import androidx.compose.material3.TextField as MaterialTextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -34,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextAlign
@@ -42,6 +36,22 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import io.github.lingqiqi5211.meowui.theme.MeowStyleContent
 import io.github.lingqiqi5211.meowui.theme.MeowTheme
+import top.yukonga.miuix.kmp.glass.GlassDialogButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.yukonga.miuix.kmp.glass.GlassDialogDefaults
+import top.yukonga.miuix.kmp.glass.glassDialogSurface
+import top.yukonga.miuix.kmp.layout.DialogDefaults
+import top.yukonga.miuix.kmp.layout.DialogMotion
+import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.window.WindowDialog
+import androidx.compose.material3.Button as MaterialButton
+import androidx.compose.material3.ButtonDefaults as MaterialButtonDefaults
+import androidx.compose.material3.Checkbox as MaterialCheckbox
+import androidx.compose.material3.CircularProgressIndicator as MaterialCircularProgressIndicator
+import androidx.compose.material3.RadioButton as MaterialRadioButton
+import androidx.compose.material3.Text as MaterialText
+import androidx.compose.material3.TextButton as MaterialTextButton
+import androidx.compose.material3.TextField as MaterialTextField
 import top.yukonga.miuix.kmp.basic.Button as MiuixButton
 import top.yukonga.miuix.kmp.basic.ButtonDefaults as MiuixButtonDefaults
 import top.yukonga.miuix.kmp.basic.Checkbox as MiuixCheckbox
@@ -50,7 +60,6 @@ import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.basic.TextField as MiuixTextField
 import top.yukonga.miuix.kmp.basic.TextFieldDefaults as MiuixTextFieldDefaults
 import top.yukonga.miuix.kmp.preference.RadioButtonPreference as MiuixRadioButtonPreference
-import top.yukonga.miuix.kmp.window.WindowDialog
 
 /** Visual emphasis used by [MeowAlertDialog]. */
 enum class MeowAlertStyle {
@@ -88,39 +97,40 @@ fun MeowAlertDialog(
     confirmModifier: Modifier = Modifier,
     cancelModifier: Modifier = Modifier,
 ) {
+    val (displayTitle, displayMessage) = rememberDialogValue(show, title to message) { title to message }
     val cancelAction = onCancel ?: onDismissRequest
     MeowStyleContent(
         materialExpressive = {
             if (show) {
                 MaterialAlertDialog(
-                    title = title,
-                    message = message,
+                    title = displayTitle,
+                    message = displayMessage,
                     confirmText = confirmText,
                     cancelText = cancelText,
                     style = style,
                     confirmEnabled = confirmEnabled,
                     confirmModifier = confirmModifier,
                     cancelModifier = cancelModifier,
-                    onConfirm = onConfirm,
-                    onCancel = cancelAction,
-                    onDismissRequest = onDismissRequest,
+                    onConfirm = { if (show && confirmEnabled) onConfirm() },
+                    onCancel = { if (show) cancelAction() },
+                    onDismissRequest = { if (show) onDismissRequest() },
                 )
             }
         },
         miuix = {
             MiuixAlertDialog(
                 show = show,
-                title = title,
-                message = message,
+                title = displayTitle,
+                message = displayMessage,
                 confirmText = confirmText,
                 cancelText = cancelText,
                 style = style,
                 confirmEnabled = confirmEnabled,
                 confirmModifier = confirmModifier,
                 cancelModifier = cancelModifier,
-                onConfirm = onConfirm,
-                onCancel = cancelAction,
-                onDismissRequest = onDismissRequest,
+                onConfirm = { if (show && confirmEnabled) onConfirm() },
+                onCancel = { if (show) cancelAction() },
+                onDismissRequest = { if (show) onDismissRequest() },
             )
         },
     )
@@ -148,14 +158,15 @@ fun <T> MeowSingleChoiceDialog(
 ) {
     // 只按 show 重置：dialog 打开期间外部值（如远程设置回推）变化不清掉用户的临时选择。
     var draft by remember(show) { mutableStateOf(selected) }
-    val confirmEnabled = options.any { it == draft }
+    val (displayDraft, confirmEnabled) =
+        rememberDialogValue(show, selected to false) { draft to (draft in options) }
 
     MeowStyleContent(
         materialExpressive = {
             if (show) {
                 MaterialSingleChoiceDialog(
                     title = title,
-                    selected = draft,
+                    selected = displayDraft,
                     options = options,
                     optionLabel = optionLabel,
                     confirmText = confirmText,
@@ -163,9 +174,9 @@ fun <T> MeowSingleChoiceDialog(
                     confirmEnabled = confirmEnabled,
                     confirmModifier = confirmModifier,
                     cancelModifier = cancelModifier,
-                    onSelected = { draft = it },
-                    onConfirm = { if (confirmEnabled) onSelected(draft) },
-                    onDismissRequest = onDismissRequest,
+                    onSelected = { if (show) draft = it },
+                    onConfirm = { if (show && confirmEnabled) onSelected(draft) },
+                    onDismissRequest = { if (show) onDismissRequest() },
                 )
             }
         },
@@ -173,7 +184,7 @@ fun <T> MeowSingleChoiceDialog(
             MiuixSingleChoiceDialog(
                 show = show,
                 title = title,
-                selected = draft,
+                selected = displayDraft,
                 options = options,
                 optionLabel = optionLabel,
                 confirmText = confirmText,
@@ -181,9 +192,9 @@ fun <T> MeowSingleChoiceDialog(
                 confirmEnabled = confirmEnabled,
                 confirmModifier = confirmModifier,
                 cancelModifier = cancelModifier,
-                onSelected = { draft = it },
-                onConfirm = { if (confirmEnabled) onSelected(draft) },
-                onDismissRequest = onDismissRequest,
+                onSelected = { if (show) draft = it },
+                onConfirm = { if (show && confirmEnabled) onSelected(draft) },
+                onDismissRequest = { if (show) onDismissRequest() },
             )
         },
     )
@@ -213,8 +224,9 @@ fun <T> MeowMultiChoiceDialog(
 ) {
     // 只按 show 重置，理由同 MeowSingleChoiceDialog：打开期间外部值变化不清掉临时选择。
     var draft by remember(show) { mutableStateOf(selected) }
+    val displayDraft = rememberDialogValue(show, selected) { draft }
     val toggle: (T) -> Unit = { option ->
-        draft = if (option in draft) draft - option else draft + option
+        if (show) draft = if (option in draft) draft - option else draft + option
     }
 
     MeowStyleContent(
@@ -222,7 +234,7 @@ fun <T> MeowMultiChoiceDialog(
             if (show) {
                 MaterialMultiChoiceDialog(
                     title = title,
-                    selected = draft,
+                    selected = displayDraft,
                     options = options,
                     optionLabel = optionLabel,
                     confirmText = confirmText,
@@ -230,8 +242,8 @@ fun <T> MeowMultiChoiceDialog(
                     confirmModifier = confirmModifier,
                     cancelModifier = cancelModifier,
                     onToggled = toggle,
-                    onConfirm = { onConfirmed(draft) },
-                    onDismissRequest = onDismissRequest,
+                    onConfirm = { if (show) onConfirmed(draft) },
+                    onDismissRequest = { if (show) onDismissRequest() },
                 )
             }
         },
@@ -239,7 +251,7 @@ fun <T> MeowMultiChoiceDialog(
             MiuixMultiChoiceDialog(
                 show = show,
                 title = title,
-                selected = draft,
+                selected = displayDraft,
                 options = options,
                 optionLabel = optionLabel,
                 confirmText = confirmText,
@@ -247,8 +259,8 @@ fun <T> MeowMultiChoiceDialog(
                 confirmModifier = confirmModifier,
                 cancelModifier = cancelModifier,
                 onToggled = toggle,
-                onConfirm = { onConfirmed(draft) },
-                onDismissRequest = onDismissRequest,
+                onConfirm = { if (show) onConfirmed(draft) },
+                onDismissRequest = { if (show) onDismissRequest() },
             )
         },
     )
@@ -258,8 +270,8 @@ fun <T> MeowMultiChoiceDialog(
  * Shows a text-input dialog with optional blank-value and custom validation rules.
  *
  * [validator] returns `null` for a valid value or an error message for an invalid value. Invalid
- * input displays the message and disables confirmation. [onConfirm] does not hide the dialog
- * automatically.
+ * input displays the message and disables confirmation. Validation runs only while [show] is true.
+ * [onConfirm] does not hide the dialog automatically.
  */
 @Composable
 fun MeowTextInputDialog(
@@ -285,12 +297,17 @@ fun MeowTextInputDialog(
     var draft by remember(show) { mutableStateOf(initialValue) }
     val resolvedMinLines = if (singleLine) 1 else minLines.coerceAtLeast(1)
     val resolvedMaxLines = if (singleLine) 1 else maxLines.coerceAtLeast(resolvedMinLines)
-    val validationError = validateTextInput(
-        value = draft,
-        allowBlank = allowBlank,
-        blankErrorText = blankErrorText,
-        validator = validator,
-    )
+    // Keep the last visible field and error during exit; hidden dialogs do not validate.
+    val (displayDraft, validationError) =
+        rememberDialogValue<Pair<String, String?>>(show, initialValue to null) {
+            draft to
+                validateTextInput(
+                    value = draft,
+                    allowBlank = allowBlank,
+                    blankErrorText = blankErrorText,
+                    validator = validator,
+                )
+        }
     val confirmEnabled = validationError == null
 
     MeowStyleContent(
@@ -298,7 +315,7 @@ fun MeowTextInputDialog(
             if (show) {
                 MaterialTextInputDialog(
                     title = title,
-                    value = draft,
+                    value = displayDraft,
                     placeholder = placeholder,
                     validationError = validationError,
                     confirmText = confirmText,
@@ -310,9 +327,9 @@ fun MeowTextInputDialog(
                     confirmModifier = confirmModifier,
                     cancelModifier = cancelModifier,
                     fieldModifier = fieldModifier,
-                    onValueChange = { draft = it },
-                    onConfirm = { if (confirmEnabled) onConfirm(draft) },
-                    onDismissRequest = onDismissRequest,
+                    onValueChange = { if (show) draft = it },
+                    onConfirm = { if (show && confirmEnabled) onConfirm(draft) },
+                    onDismissRequest = { if (show) onDismissRequest() },
                 )
             }
         },
@@ -320,7 +337,7 @@ fun MeowTextInputDialog(
             MiuixTextInputDialog(
                 show = show,
                 title = title,
-                value = draft,
+                value = displayDraft,
                 placeholder = placeholder,
                 validationError = validationError,
                 confirmText = confirmText,
@@ -332,9 +349,9 @@ fun MeowTextInputDialog(
                 confirmModifier = confirmModifier,
                 cancelModifier = cancelModifier,
                 fieldModifier = fieldModifier,
-                onValueChange = { draft = it },
-                onConfirm = { if (confirmEnabled) onConfirm(draft) },
-                onDismissRequest = onDismissRequest,
+                onValueChange = { if (show) draft = it },
+                onConfirm = { if (show && confirmEnabled) onConfirm(draft) },
+                onDismissRequest = { if (show) onDismissRequest() },
             )
         },
     )
@@ -351,22 +368,24 @@ fun MeowLoadingDialog(
     message: String? = null,
     onDismissRequest: (() -> Unit)? = null,
 ) {
+    val (displayTitle, displayMessage) = rememberDialogValue(show, title to message) { title to message }
+    val dismiss = onDismissRequest?.let { action -> { if (show) action() } }
     MeowStyleContent(
         materialExpressive = {
             if (show) {
                 MaterialLoadingDialog(
-                    title = title,
-                    message = message,
-                    onDismissRequest = onDismissRequest,
+                    title = displayTitle,
+                    message = displayMessage,
+                    onDismissRequest = dismiss,
                 )
             }
         },
         miuix = {
             MiuixLoadingDialog(
                 show = show,
-                title = title,
-                message = message,
-                onDismissRequest = onDismissRequest,
+                title = displayTitle,
+                message = displayMessage,
+                onDismissRequest = dismiss,
             )
         },
     )
@@ -393,11 +412,12 @@ private fun MaterialAlertDialog(
         title = {
             MaterialText(
                 text = title,
-                color = if (isWarning) {
-                    MaterialTheme.colorScheme.error
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
+                color =
+                    if (isWarning) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
             )
         },
         text = {
@@ -408,14 +428,15 @@ private fun MaterialAlertDialog(
                 onClick = onConfirm,
                 modifier = confirmModifier,
                 enabled = confirmEnabled,
-                colors = if (isWarning) {
-                    MaterialButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError,
-                    )
-                } else {
-                    MaterialButtonDefaults.buttonColors()
-                },
+                colors =
+                    if (isWarning) {
+                        MaterialButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.error,
+                            contentColor = MaterialTheme.colorScheme.onError,
+                        )
+                    } else {
+                        MaterialButtonDefaults.buttonColors()
+                    },
             ) {
                 MaterialText(confirmText)
             }
@@ -428,6 +449,44 @@ private fun MaterialAlertDialog(
             }
         },
     )
+}
+
+@Composable
+internal fun MeowMiuixDialog(
+    show: Boolean,
+    title: String?,
+    onDismissRequest: (() -> Unit)?,
+    summary: String? = null,
+    titleColor: Color = DialogDefaults.titleColor(),
+    insideMargin: DpSize = DialogDefaults.insideMargin,
+    content: @Composable () -> Unit,
+) {
+    val backdrop = meowGlassOverlayBackdrop
+    if (backdrop == null) {
+        WindowDialog(
+            show = show,
+            title = title,
+            titleColor = titleColor,
+            summary = summary,
+            insideMargin = insideMargin,
+            onDismissRequest = onDismissRequest,
+            content = content,
+        )
+    } else {
+        OverlayDialog(
+            show = show,
+            title = title,
+            titleColor = titleColor,
+            summary = summary,
+            backgroundColor = GlassDialogDefaults.containerColor(),
+            insideMargin = insideMargin,
+            onDismissRequest = onDismissRequest,
+            dimColor = GlassDialogDefaults.ScrimColor,
+            motion = DialogMotion.Glass,
+            surface = glassDialogSurface(backdrop),
+            content = content,
+        )
+    }
 }
 
 @Composable
@@ -445,14 +504,15 @@ private fun MiuixAlertDialog(
     onCancel: () -> Unit,
     onDismissRequest: () -> Unit,
 ) {
-    WindowDialog(
+    MeowMiuixDialog(
         show = show,
         title = title,
-        titleColor = if (style == MeowAlertStyle.Warning) {
-            MeowTheme.colors.error
-        } else {
-            MeowTheme.colors.onSurface
-        },
+        titleColor =
+            if (style == MeowAlertStyle.Warning) {
+                MeowTheme.colors.error
+            } else {
+                MeowTheme.colors.onSurface
+            },
         summary = message,
         onDismissRequest = onDismissRequest,
     ) {
@@ -462,6 +522,7 @@ private fun MiuixAlertDialog(
             onConfirm = onConfirm,
             onCancel = onCancel,
             confirmEnabled = confirmEnabled,
+            destructive = style == MeowAlertStyle.Warning,
             confirmModifier = confirmModifier,
             cancelModifier = cancelModifier,
         )
@@ -527,7 +588,7 @@ private fun <T> MiuixSingleChoiceDialog(
     onConfirm: () -> Unit,
     onDismissRequest: () -> Unit,
 ) {
-    WindowDialog(
+    MeowMiuixDialog(
         show = show,
         title = title,
         insideMargin = DpSize(0.dp, 24.dp),
@@ -581,15 +642,18 @@ private fun MaterialTextInputDialog(
             MaterialTextField(
                 value = value,
                 onValueChange = onValueChange,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .then(fieldModifier),
-                placeholder = placeholder.takeIf { it.isNotBlank() }?.let { hint ->
-                    { MaterialText(hint) }
-                },
-                supportingText = validationError?.let { error ->
-                    { MaterialText(error) }
-                },
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .then(fieldModifier),
+                placeholder =
+                    placeholder.takeIf { it.isNotBlank() }?.let { hint ->
+                        { MaterialText(hint) }
+                    },
+                supportingText =
+                    validationError?.let { error ->
+                        { MaterialText(error) }
+                    },
                 isError = validationError != null,
                 singleLine = singleLine,
                 minLines = minLines,
@@ -633,7 +697,7 @@ private fun MiuixTextInputDialog(
     onConfirm: () -> Unit,
     onDismissRequest: () -> Unit,
 ) {
-    WindowDialog(
+    MeowMiuixDialog(
         show = show,
         title = title,
         onDismissRequest = onDismissRequest,
@@ -642,21 +706,25 @@ private fun MiuixTextInputDialog(
             MiuixTextField(
                 value = value,
                 onValueChange = onValueChange,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .then(fieldModifier),
-                colors = MiuixTextFieldDefaults.textFieldColors(
-                    labelColor = if (validationError == null) {
-                        MeowTheme.colors.onSurfaceVariant
-                    } else {
-                        MeowTheme.colors.error
-                    },
-                    borderColor = if (validationError == null) {
-                        MeowTheme.colors.primary
-                    } else {
-                        MeowTheme.colors.error
-                    },
-                ),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .then(fieldModifier),
+                colors =
+                    MiuixTextFieldDefaults.textFieldColors(
+                        labelColor =
+                            if (validationError == null) {
+                                MeowTheme.colors.onSurfaceVariant
+                            } else {
+                                MeowTheme.colors.error
+                            },
+                        borderColor =
+                            if (validationError == null) {
+                                MeowTheme.colors.primary
+                            } else {
+                                MeowTheme.colors.error
+                            },
+                    ),
                 label = placeholder,
                 useLabelAsPlaceholder = true,
                 singleLine = singleLine,
@@ -696,9 +764,10 @@ private fun MaterialLoadingDialog(
 
     AlertDialog(
         onDismissRequest = { onDismissRequest?.invoke() },
-        title = title?.let { dialogTitle ->
-            { MaterialText(dialogTitle) }
-        },
+        title =
+            title?.let { dialogTitle ->
+                { MaterialText(dialogTitle) }
+            },
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -718,10 +787,11 @@ private fun MaterialLoadingDialog(
             }
         },
         confirmButton = {},
-        properties = DialogProperties(
-            dismissOnBackPress = dismissible,
-            dismissOnClickOutside = dismissible,
-        ),
+        properties =
+            DialogProperties(
+                dismissOnBackPress = dismissible,
+                dismissOnClickOutside = dismissible,
+            ),
     )
 }
 
@@ -732,16 +802,17 @@ private fun MiuixLoadingDialog(
     message: String?,
     onDismissRequest: (() -> Unit)?,
 ) {
-    WindowDialog(
+    MeowMiuixDialog(
         show = show,
         title = title,
         summary = message?.takeIf { it.isNotBlank() },
         onDismissRequest = onDismissRequest,
     ) {
         Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 8.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp),
             contentAlignment = Alignment.Center,
         ) {
             MiuixCircularProgressIndicator(size = 36.dp)
@@ -758,29 +829,30 @@ private fun <T> MaterialChoiceList(
 ) {
     val haptics = rememberMeowHaptics()
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(max = 360.dp)
-            .verticalScroll(rememberScrollState())
-            .selectableGroup(),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .heightIn(max = 360.dp)
+                .verticalScroll(rememberScrollState())
+                .selectableGroup(),
     ) {
         options.forEachIndexed { index, option ->
             key(index, option) {
                 val isSelected = option == selected
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 56.dp)
-                        .selectable(
-                            selected = isSelected,
-                            role = Role.RadioButton,
-                            onClick = {
-                                // 与 miuix RadioButton 一致：选中响 ToggleOn，重复点已选项响 ToggleOff。
-                                haptics.toggled(!isSelected)
-                                onSelected(option)
-                            },
-                        )
-                        .padding(horizontal = 4.dp),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 56.dp)
+                            .selectable(
+                                selected = isSelected,
+                                role = Role.RadioButton,
+                                onClick = {
+                                    // 与 miuix RadioButton 一致：选中响 ToggleOn，重复点已选项响 ToggleOff。
+                                    haptics.toggled(!isSelected)
+                                    onSelected(option)
+                                },
+                            ).padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     MaterialRadioButton(
@@ -852,7 +924,7 @@ private fun <T> MiuixMultiChoiceDialog(
     onConfirm: () -> Unit,
     onDismissRequest: () -> Unit,
 ) {
-    WindowDialog(
+    MeowMiuixDialog(
         show = show,
         title = title,
         insideMargin = DpSize(0.dp, 24.dp),
@@ -888,27 +960,28 @@ private fun <T> MaterialCheckboxList(
 ) {
     val haptics = rememberMeowHaptics()
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(max = 360.dp)
-            .verticalScroll(rememberScrollState()),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .heightIn(max = 360.dp)
+                .verticalScroll(rememberScrollState()),
     ) {
         options.forEachIndexed { index, option ->
             key(index, option) {
                 val isChecked = option in selected
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 56.dp)
-                        .toggleable(
-                            value = isChecked,
-                            role = Role.Checkbox,
-                            onValueChange = { checked ->
-                                haptics.toggled(checked)
-                                onToggled(option)
-                            },
-                        )
-                        .padding(horizontal = 4.dp),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 56.dp)
+                            .toggleable(
+                                value = isChecked,
+                                role = Role.Checkbox,
+                                onValueChange = { checked ->
+                                    haptics.toggled(checked)
+                                    onToggled(option)
+                                },
+                            ).padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     // null callback: the whole row is the target, and a checkbox that also
@@ -936,27 +1009,28 @@ private fun <T> MiuixCheckboxList(
     // 行接管了点击，miuix Checkbox 自己的反馈不会触发，这里补上同一种。
     val haptics = rememberMeowHaptics()
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(max = 360.dp)
-            .verticalScroll(rememberScrollState()),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .heightIn(max = 360.dp)
+                .verticalScroll(rememberScrollState()),
     ) {
         options.forEachIndexed { index, option ->
             key(index, option) {
                 val isChecked = option in selected
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 56.dp)
-                        .toggleable(
-                            value = isChecked,
-                            role = Role.Checkbox,
-                            onValueChange = { checked ->
-                                haptics.toggled(checked)
-                                onToggled(option)
-                            },
-                        )
-                        .padding(horizontal = 24.dp),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 56.dp)
+                            .toggleable(
+                                value = isChecked,
+                                role = Role.Checkbox,
+                                onValueChange = { checked ->
+                                    haptics.toggled(checked)
+                                    onToggled(option)
+                                },
+                            ).padding(horizontal = 24.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     MiuixCheckbox(
@@ -979,11 +1053,12 @@ private fun <T> MiuixChoiceList(
     onSelected: (T) -> Unit,
 ) {
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(max = 360.dp)
-            .verticalScroll(rememberScrollState())
-            .selectableGroup(),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .heightIn(max = 360.dp)
+                .verticalScroll(rememberScrollState())
+                .selectableGroup(),
     ) {
         options.forEachIndexed { index, option ->
             key(index, option) {
@@ -1006,41 +1081,98 @@ internal fun MiuixDialogButtons(
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
     confirmEnabled: Boolean = true,
+    destructive: Boolean = false,
     confirmModifier: Modifier = Modifier,
     cancelModifier: Modifier = Modifier,
 ) {
+    val useGlassButtons = meowGlassOverlayBackdrop != null
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         cancelText?.let {
-            MiuixButton(
-                onClick = onCancel,
-                modifier = Modifier
-                    .weight(1f)
-                    .then(cancelModifier),
+            if (useGlassButtons) {
+                GlassDialogButton(
+                    onClick = onCancel,
+                    modifier =
+                        Modifier
+                            .weight(1f)
+                            .then(cancelModifier),
+                    role = GlassDialogButtonRole.Normal,
+                ) {
+                    MiuixText(
+                        text = it,
+                        style = MeowTheme.typography.button,
+                    )
+                }
+            } else {
+                MiuixButton(
+                    onClick = onCancel,
+                    modifier =
+                        Modifier
+                            .weight(1f)
+                            .then(cancelModifier),
+                ) {
+                    MiuixText(
+                        text = it,
+                        style = MeowTheme.typography.button,
+                    )
+                }
+            }
+        }
+        if (useGlassButtons) {
+            GlassDialogButton(
+                onClick = onConfirm,
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .then(confirmModifier),
+                enabled = confirmEnabled,
+                role =
+                    if (destructive) {
+                        GlassDialogButtonRole.Destructive
+                    } else {
+                        GlassDialogButtonRole.Primary
+                    },
             ) {
                 MiuixText(
-                    text = it,
+                    text = confirmText,
+                    style = MeowTheme.typography.button,
+                )
+            }
+        } else {
+            MiuixButton(
+                onClick = onConfirm,
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .then(confirmModifier),
+                enabled = confirmEnabled,
+                colors = MiuixButtonDefaults.buttonColorsPrimary(),
+            ) {
+                MiuixText(
+                    text = confirmText,
                     style = MeowTheme.typography.button,
                 )
             }
         }
-        MiuixButton(
-            onClick = onConfirm,
-            modifier = Modifier
-                .weight(1f)
-                .then(confirmModifier),
-            enabled = confirmEnabled,
-            colors = MiuixButtonDefaults.buttonColorsPrimary(),
-        ) {
-            MiuixText(
-                text = confirmText,
-                style = MeowTheme.typography.button,
-            )
-        }
     }
+}
+
+/** Keep exit animations stable without evaluating hidden validators or option lists. */
+@Composable
+private fun <T> rememberDialogValue(
+    show: Boolean,
+    initialValue: T,
+    value: () -> T,
+): T {
+    val lastVisible = remember { mutableStateOf(initialValue) }
+    val current = if (show) value() else lastVisible.value
+    SideEffect {
+        if (show) lastVisible.value = current
+    }
+    return current
 }
 
 private fun validateTextInput(
@@ -1048,7 +1180,8 @@ private fun validateTextInput(
     allowBlank: Boolean,
     blankErrorText: String,
     validator: (String) -> String?,
-): String? = when {
-    !allowBlank && value.isBlank() -> blankErrorText
-    else -> validator(value)
-}
+): String? =
+    when {
+        !allowBlank && value.isBlank() -> blankErrorText
+        else -> validator(value)
+    }

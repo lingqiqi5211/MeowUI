@@ -25,10 +25,16 @@ sealed interface PreferenceWriteResult {
     ) : PreferenceWriteResult
 }
 
-interface PreferenceStore {
+/** Read-only access to typed preferences, independent of the persistence backend. */
+interface PreferenceReader {
+    /** Connecting means the first snapshot is not ready; Disconnected retains its cause. */
     val connectionState: StateFlow<PreferenceConnectionState>
 
-    /** Returns the stored value, or the key default when no value exists. */
+    /**
+     * Returns the latest value available in this process, or the key default when absent.
+     * Reads must not perform disk I/O or IPC. Before initial loading, defaults may be returned;
+     * observe [connectionState] when a screen must wait for persisted values.
+     */
     fun <T : Any> read(key: PreferenceKey<T>): T
 
     /**
@@ -39,7 +45,17 @@ interface PreferenceStore {
      * the latest available state.
      */
     fun <T : Any> observe(key: PreferenceKey<T>): Flow<T>
+}
 
+/**
+ * Writable preferences. Inject an implementation into MeowPreferenceProvider to bind UI keys.
+ *
+ * Operations suspend until the backend reports their result; Success is not merely queued work.
+ * Durability follows the backend contract. Cancellation propagates and does not imply rollback.
+ * Individual writes must be thread-safe; a separate read followed by write is not a transaction.
+ * Backup formats, value-range validation and cross-process access belong to the application.
+ */
+interface PreferenceStore : PreferenceReader {
     suspend fun <T : Any> write(
         key: PreferenceKey<T>,
         value: T,

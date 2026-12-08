@@ -70,6 +70,10 @@ import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
@@ -80,8 +84,11 @@ import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.blur.blur
 import top.yukonga.miuix.kmp.blur.drawBackdrop
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Back
+import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.GlassPopupDefaults
+import top.yukonga.miuix.kmp.glass.GlassTopAppBar
+import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
+import top.yukonga.miuix.kmp.glass.glassSurface
 import top.yukonga.miuix.kmp.overlay.OverlayCascadingListPopup
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.roundToInt
@@ -95,8 +102,10 @@ import androidx.compose.material3.Text as MaterialText
 import androidx.compose.material3.TextButton as MaterialTextButton
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
+import top.yukonga.miuix.kmp.basic.IconButtonDefaults as MiuixIconButtonDefaults
 import top.yukonga.miuix.kmp.basic.TextButton as MiuixTextButton
 import top.yukonga.miuix.kmp.basic.TopAppBar as MiuixTopAppBar
+import top.yukonga.miuix.kmp.basic.TopAppBarDefaults as MiuixTopAppBarDefaults
 
 /**
  * A top bar action.
@@ -236,7 +245,9 @@ fun MeowTopBar(
     navigationModifier: Modifier = Modifier,
     navigationIcon: (@Composable () -> Unit)? = null,
     actionItems: List<MeowTopBarAction> = emptyList(),
+    backContentDescription: String = "Back",
 ) {
+    val normalizedSubtitle = subtitle.replace('\n', ' ').trim()
     val effect = LocalMeowScaffoldEffect.current
     val scrollContext = LocalMeowScrollContext.current
     // 主题开启模糊且顶栏在 MeowScaffold 里(拿得到内容图层快照)时,顶栏变成磨砂:
@@ -253,7 +264,13 @@ fun MeowTopBar(
     val resolvedNavigationIcon: (@Composable () -> Unit)? =
         navigationIcon
             ?: onBackClick?.let { back ->
-                { MeowBackIconButton(onClick = back, modifier = navigationModifier) }
+                {
+                    MeowBackIconButton(
+                        onClick = back,
+                        modifier = navigationModifier,
+                        contentDescription = backContentDescription,
+                    )
+                }
             }
 
     MeowStyleContent(
@@ -274,7 +291,7 @@ fun MeowTopBar(
                     scrolledContainerColor = containerColor,
                 )
             val barModifier =
-                if (useBlur && backdrop != null) {
+                if (useBlur) {
                     effectModifier.drawBackdrop(
                         backdrop = backdrop,
                         shape = { RectangleShape },
@@ -288,7 +305,7 @@ fun MeowTopBar(
                 title = { MaterialText(title) },
                 modifier = barModifier,
                 subtitle =
-                    subtitle.takeIf(String::isNotBlank)?.let { text ->
+                    normalizedSubtitle.takeIf(String::isNotBlank)?.let { text ->
                         { MaterialText(text) }
                     },
                 navigationIcon = { resolvedNavigationIcon?.invoke() },
@@ -301,32 +318,58 @@ fun MeowTopBar(
         },
         miuix = {
             val baseColor = effect.topBarContainerColor ?: MiuixTheme.colorScheme.surface
-            val barModifier =
-                if (useBlur && backdrop != null) {
-                    effectModifier.drawBackdrop(
-                        backdrop = backdrop,
-                        shape = { RectangleShape },
-                        effects = { blur(MeowBlurRadius.toPx(), MeowBlurRadius.toPx()) },
-                    )
-                } else {
-                    effectModifier
-                }
-            MiuixTopAppBar(
-                title = title,
-                modifier = barModifier,
-                color =
-                    if (useBlur) {
-                        baseColor.copy(alpha = MeowBlurSurfaceAlpha)
-                    } else {
-                        baseColor
+            val glass = meowGlassBackdrop
+            if (glass != null) {
+                GlassTopAppBar(
+                    title = title,
+                    subtitle = normalizedSubtitle,
+                    modifier = effectModifier,
+                    backdrop = glass,
+                    progressiveBlur = true,
+                    bandBrush = GlassTopAppBarDefaults.bandBrush(baseColor),
+                    buttonSize = MiuixIconButtonDefaults.MinWidth,
+                    scrollBehavior = scrollContext.miuixTopBar,
+                    navigationIcon = {
+                        if (resolvedNavigationIcon != null) {
+                            val inset = MiuixTopAppBarDefaults.NavigationIconPadding - GlassTopAppBarDefaults.HorizontalPadding
+                            Box(Modifier.padding(start = inset)) { resolvedNavigationIcon() }
+                        }
                     },
-                subtitle = subtitle,
-                navigationIcon = { resolvedNavigationIcon?.invoke() },
-                actions = {
-                    actionItems.forEach { MiuixTopBarAction(it) }
-                },
-                scrollBehavior = scrollContext.miuixTopBar,
-            )
+                    actions = {
+                        if (actionItems.isNotEmpty()) {
+                            actionItems.forEach { MiuixTopBarAction(it) }
+                            Spacer(Modifier.width(MiuixTopAppBarDefaults.ActionIconPadding - GlassTopAppBarDefaults.HorizontalPadding))
+                        }
+                    },
+                )
+            } else {
+                val barModifier =
+                    if (useBlur) {
+                        effectModifier.drawBackdrop(
+                            backdrop = backdrop,
+                            shape = { RectangleShape },
+                            effects = { blur(MeowBlurRadius.toPx(), MeowBlurRadius.toPx()) },
+                        )
+                    } else {
+                        effectModifier
+                    }
+                MiuixTopAppBar(
+                    title = title,
+                    modifier = barModifier,
+                    color =
+                        if (useBlur) {
+                            baseColor.copy(alpha = MeowBlurSurfaceAlpha)
+                        } else {
+                            baseColor
+                        },
+                    subtitle = normalizedSubtitle,
+                    navigationIcon = { resolvedNavigationIcon?.invoke() },
+                    actions = {
+                        actionItems.forEach { MiuixTopBarAction(it) }
+                    },
+                    scrollBehavior = scrollContext.miuixTopBar,
+                )
+            }
         },
     )
 }
@@ -335,21 +378,22 @@ fun MeowTopBar(
 internal fun MeowBackIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    contentDescription: String = "Back",
 ) {
     MeowStyleContent(
         materialExpressive = {
             MaterialIconButton(onClick = onClick, modifier = modifier) {
                 MaterialIcon(
                     imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = "Back",
+                    contentDescription = contentDescription,
                 )
             }
         },
         miuix = {
-            MiuixIconButton(onClick = onClick, modifier = modifier) {
+            MiuixTopBarIconButton(onClick = onClick, modifier = modifier) {
                 MiuixIcon(
-                    imageVector = MiuixIcons.Back,
-                    contentDescription = "Back",
+                    imageVector = MeowIcons.Back,
+                    contentDescription = contentDescription,
                     tint = MiuixTheme.colorScheme.onBackground,
                 )
             }
@@ -1020,10 +1064,28 @@ private fun MaterialTopBarMenuItem(
 }
 
 @Composable
+private fun MiuixTopBarIconButton(
+    onClick: () -> Unit,
+    modifier: Modifier,
+    enabled: Boolean = true,
+    content: @Composable () -> Unit,
+) {
+    if (enabled && meowGlassBackdrop != null) {
+        GlassIconButton(onClick = onClick, modifier = modifier.semantics { role = Role.Button }, content = content)
+    } else {
+        val buttonModifier = if (enabled) modifier else modifier.semantics(mergeDescendants = true) {
+            role = Role.Button
+            disabled()
+        }
+        MiuixIconButton(onClick = onClick, modifier = buttonModifier, enabled = enabled) { content() }
+    }
+}
+
+@Composable
 private fun MiuixTopBarAction(action: MeowTopBarAction) {
     when (action) {
         is MeowTopBarAction.Icon -> {
-            MiuixIconButton(
+            MiuixTopBarIconButton(
                 onClick = action.onClick,
                 modifier = action.modifier,
                 enabled = action.enabled,
@@ -1055,7 +1117,7 @@ private fun MiuixTopBarMenu(action: MeowTopBarAction.Menu) {
     val groups = action.resolvedGroups
     val haptics = rememberMeowHaptics()
     var expanded by remember { mutableStateOf(false) }
-    MiuixIconButton(
+    MiuixTopBarIconButton(
         onClick = {
             haptics.menuOpened()
             expanded = true
@@ -1093,8 +1155,10 @@ private fun MiuixAnchoredMenu(
                 DropdownEntry(items = group.map { it.toMiuixDropdownItem(haptics) })
             }
         }
+    val glass = meowGlassOverlayBackdrop
     OverlayCascadingListPopup(
         show = expanded,
+        surface = if (glass != null) glassSurface(glass, GlassPopupDefaults.visuals()) else null,
         entries = entries,
         onDismissRequest = onDismissRequest,
         renderInRootScaffold = false,

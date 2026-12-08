@@ -19,7 +19,6 @@ import io.github.lingqiqi5211.meowui.theme.MeowStyleContent
 import top.yukonga.miuix.kmp.basic.ColorPalette as MiuixColorPalette
 import top.yukonga.miuix.kmp.basic.ColorPicker as MiuixColorPicker
 import top.yukonga.miuix.kmp.basic.ColorSpace as MiuixColorSpace
-import top.yukonga.miuix.kmp.window.WindowDialog
 
 /** [MeowColorPalette] 的呈现形态。 */
 enum class MeowColorPaletteMode {
@@ -137,7 +136,7 @@ fun MeowColorPaletteDialog(
             }
         },
         miuix = {
-            WindowDialog(
+            MeowMiuixDialog(
                 show = show,
                 title = title,
                 onDismissRequest = onDismissRequest,
