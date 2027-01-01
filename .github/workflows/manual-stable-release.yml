@@ -1,0 +1,82 @@
+name: Manual Stable Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version (SemVer, e.g. 0.2.0 or 0.2.0-rc02)"
+        required: true
+        type: string
+      track:
+        description: "Modules to publish"
+        required: true
+        type: choice
+        default: all-maven
+        options:
+          - all-maven
+          - core-and-material-only
+      publish_to_maven_local_only:
+        description: "Dry-run to mavenLocal only (set false when Maven Central credentials are configured)"
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Validate & Publish Stable Artifacts
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate semantic version
+        run: |
+          if ! [[ "${{ inputs.version }}" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)[0-9]{2})?$ ]]; then
+            echo "::error::Invalid release version '${{ inputs.version }}'. Expected X.Y.Z or X.Y.Z-rcNN."
+            exit 1
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: ${{ inputs.track == 'core-and-material-only' && 'recursive' || 'false' }}
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Verify & stage Maven publications
+        run: |
+          if [ "${{ inputs.track }}" = "all-maven" ]; then
+            MODE_ARG="-Pmeowui.miuix.mode=maven"
+            PUBLISH_TASKS="publishToMavenLocal"
+          else
+            MODE_ARG="-Pmeowui.miuix.mode=source"
+            PUBLISH_TASKS=":meowui-bom:publishToMavenLocal :meowui-core:publishToMavenLocal :meowui:publishToMavenLocal :meowui-color:publishToMavenLocal :meowui-floating-bar:publishToMavenLocal :themes:meowui-material:publishToMavenLocal :meowui-xposed:publishToMavenLocal"
+          fi
+
+          ./gradlew \
+            :meowui-core:desktopTest \
+            :meowui-core:testAndroidHostTest \
+            :meowui:testAndroidHostTest \
+            :meowui-color:testAndroidHostTest \
+            :meowui-xposed:testDebugUnitTest \
+            ${PUBLISH_TASKS} \
+            -PVERSION_NAME="${{ inputs.version }}" \
+            ${MODE_ARG} \
+            --no-daemon
+
+      - name: Create Draft GitHub Release
+        if: ${{ !inputs.publish_to_maven_local_only }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ inputs.version }}
+          name: "MeowUI ${{ inputs.version }}"
+          draft: true
+          prerelease: ${{ contains(inputs.version, '-') }}
+          generate_release_notes: true

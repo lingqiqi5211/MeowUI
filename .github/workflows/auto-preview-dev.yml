@@ -1,0 +1,77 @@
+name: Auto Preview (dev)
+
+on:
+  push:
+    branches:
+      - dev
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: auto-preview-dev
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    name: Build & Publish Rolling dev Preview
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository with Miuix submodule
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Compute preview version
+        id: meta
+        run: |
+          BASE_VER=$(grep '^VERSION_NAME=' gradle.properties | cut -d'=' -f2 | tr -d '[:space:]')
+          SHORT_SHA=$(git rev-parse --short=7 HEAD)
+          MIUIX_SHA=$(git -C third_party/miuix rev-parse --short=7 HEAD)
+          PREVIEW_VER="${BASE_VER}.${SHORT_SHA}"
+          echo "preview_version=${PREVIEW_VER}" >> "$GITHUB_OUTPUT"
+          echo "short_sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+          echo "miuix_sha=${MIUIX_SHA}" >> "$GITHUB_OUTPUT"
+
+      - name: Verify tests & build preview Sample APK
+        run: |
+          ./gradlew \
+            :meowui-core:desktopTest \
+            :meowui:testAndroidHostTest \
+            :themes:meowui-miuix-glass:testAndroidHostTest \
+            :meowui-xposed:testDebugUnitTest \
+            :sample:assembleDebug \
+            -PVERSION_NAME="${{ steps.meta.outputs.preview_version }}" \
+            --no-daemon
+          cp sample/build/outputs/apk/debug/sample-debug.apk \
+            "meowui-sample-${{ steps.meta.outputs.preview_version }}.apk"
+
+      - name: Upload preview APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: meowui-sample-${{ steps.meta.outputs.preview_version }}
+          path: meowui-sample-${{ steps.meta.outputs.preview_version }}.apk
+          retention-days: 14
+
+      - name: Update rolling dev-preview pre-release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: dev-preview
+          name: "MeowUI Dev Preview (${{ steps.meta.outputs.preview_version }})"
+          prerelease: true
+          make_latest: "false"
+          body: |
+            Rolling preview built from `dev` commit `${{ steps.meta.outputs.short_sha }}` (tracking upstream Miuix `${{ steps.meta.outputs.miuix_sha }}`).
+
+            > Preview builds use `meowui.miuix.mode=source` and are not published to Maven Central.
+          files: meowui-sample-${{ steps.meta.outputs.preview_version }}.apk
