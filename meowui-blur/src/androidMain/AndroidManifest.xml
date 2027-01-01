@@ -1,0 +1,4 @@
+<manifest xmlns:tools="http://schemas.android.com/tools">
+    <!-- miuix-blur-android 声明 minSdk 33，MeowUI 在低版本运行时自动走不透明回退。 -->
+    <uses-sdk tools:overrideLibrary="top.yukonga.miuix.kmp.blur" />
+</manifest>

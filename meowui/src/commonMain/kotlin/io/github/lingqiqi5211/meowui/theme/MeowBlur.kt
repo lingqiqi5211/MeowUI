@@ -1,15 +1,23 @@
 package io.github.lingqiqi5211.meowui.theme
 
-import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
+import io.github.lingqiqi5211.meowui.platform.meowPlatformBlurSupported
+import io.github.lingqiqi5211.meowui.spi.LocalMeowConfig
 
-/** 背景模糊的可用性，库内所有模糊分支与外观页的模糊开关共用这一个判断。 */
+/** 背景模糊的设备与配置可用性。 */
 object MeowBlur {
     /**
-     * 设备能否渲染背景模糊。
-     *
-     * miuix 的模糊经 RuntimeShader 实现，Android 13 起可用；更低版本不显示模糊开关，
-     * 也不启用模糊，`MeowAppearance.blurEnabled` 的值被忽略。
+     * 当前运行设备系统是否支持背景模糊（Android 13+ RuntimeShader 或 Desktop Skia）。
      */
     val isSupported: Boolean
-        get() = isRuntimeShaderSupported()
+        get() = meowPlatformBlurSupported
+
+    /**
+     * 当前组合树中背景模糊是否真正激活：同时要求用户开启模糊、宿主已注册 `:meowui-blur` 扩展且设备支持。
+     */
+    @Composable
+    @ReadOnlyComposable
+    fun isBlurActive(): Boolean =
+        LocalMeowBlurEnabled.current && LocalMeowConfig.current.blur?.isSupported == true
 }

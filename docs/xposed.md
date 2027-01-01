@@ -19,9 +19,13 @@ meowui-core（io.github.lingqiqi5211.meowui.core.preference：同一份 Preferen
 RC 阶段仅支持[源码级接入](getting-started.md#使用-composite-build)，并使用最新 Miuix 快照。
 
 ```kotlin
-// 设置页与 Hook 模块使用同一构件
+// 设置页与 Hook 模块使用 meowui-xposed，主题模块按所选组合引入，见“开始使用”的主题组合表
 dependencies {
     implementation("io.github.lingqiqi5211.meowui:meowui-xposed:0.2.0-rc01")
+    implementation("io.github.lingqiqi5211.meowui:meowui-material:0.2.0-rc01")
+    implementation("io.github.lingqiqi5211.meowui:meowui-miuix-glass:0.2.0-rc01") // 不需要 Glass 时换成 meowui-miuix
+    // 可选：完整调色板与取色器
+    implementation("io.github.lingqiqi5211.meowui:meowui-color:0.2.0-rc01")
 
     // libxposed API 在本库中是 compileOnly（运行时由框架提供，不进 POM），
     // Hook 模块需要自行声明——Xposed 模块工程通常本来就有这一行：
@@ -57,6 +61,12 @@ object SettingsKeys {
 ### 推荐：`setMeowXposedContent`
 
 ```kotlin
+val ModuleUiConfig = MeowConfig(
+    material = MaterialExpressiveSuite(),
+    miuix = MiuixGlassSuite(),
+    color = MeowColorExtension(),
+)
+
 class SettingsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -65,7 +75,8 @@ class SettingsActivity : ComponentActivity() {
             preferenceName = PreferenceName,
             onWriteResult = ::handleWriteResult,
         ) {
-            MeowTheme(style = MeowUiStyle.MaterialExpressive) {
+            val (appearance, setAppearance) = rememberMeowAppearanceState(ModuleUiConfig)
+            MeowTheme(appearance = appearance, config = ModuleUiConfig) {
                 SettingsPage()
             }
         }
@@ -95,7 +106,7 @@ class SettingsActivity : MeowXposedActivity() {
 
     @Composable
     override fun Content() {
-        MeowTheme(style = MeowUiStyle.MaterialExpressive) {
+        MeowTheme(style = MeowUiStyle.MaterialExpressive, config = ModuleUiConfig) {
             SettingsPage()
         }
     }

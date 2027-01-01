@@ -2,6 +2,9 @@ package io.github.lingqiqi5211.meowui.theme
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
+import io.github.lingqiqi5211.meowui.core.MeowBuiltInSuiteOptions
+import io.github.lingqiqi5211.meowui.core.MeowSuiteOption
+import io.github.lingqiqi5211.meowui.core.MeowSuiteValues
 import io.github.lingqiqi5211.meowui.core.MeowUiStyle
 
 /** 深浅色跟随方式。 */
@@ -23,39 +26,155 @@ enum class MeowColorSpec {
 /**
  * MeowUI 外观设置的统一受控状态。
  *
- * 可同时传给 `MeowTheme` 与 `MeowAppearancePage`，让主题应用和设置页面共用一份状态。
- * `miuixMonetEnabled` 关闭时使用 Miuix 原生默认配色；Material 分支忽略该值。
- * `amoledDarkEnabled` 开启时深色主题（含跟随系统进入深色）使用 AMOLED 纯黑背景，
- * 仅 Material 3 Expressive 分支生效；Miuix 分支忽略该值。
- * `predictiveBackEnabled` 由应用的导航层读取并决定是否注册预测式返回处理。
+ * - [style] 选择 Material 3 Expressive 或 Miuix；Miuix 侧能否使用 Glass 由 `MeowConfig` 的主题组合决定。
+ * - [suiteValues] 承载各主题套件各自声明的差异化开关与参数（通过 `appearance[option]` 读取、
+ *   `appearance.withOption(option, value)` 更新）。
+ * - [miuixMonetEnabled]、[amoledDarkEnabled]、[miuixGlassEnabled] 是 [suiteValues] 中对应项的便捷读写入口。
  */
 @Immutable
-data class MeowAppearance(
-    val style: MeowUiStyle = MeowUiStyle.MaterialExpressive,
-    val themeMode: MeowThemeMode = MeowThemeMode.System,
-    val dynamicColor: Boolean = true,
-    val seedColor: Color = Color(0xFF6750A4),
-    val paletteStyle: MeowPaletteStyle = MeowPaletteStyle.TonalSpot,
-    val colorSpec: MeowColorSpec = MeowColorSpec.Spec2025,
-    val miuixMonetEnabled: Boolean = true,
-    val amoledDarkEnabled: Boolean = false,
-    /**
-     * 悬浮控件（如悬浮底栏）是否对身后内容做背景模糊。
-     *
-     * 模糊基于 RuntimeShader,只在支持的设备上生效;不支持时自动退回不透明底色。
-     */
-    val blurEnabled: Boolean = true,
-    /**
-     * 底栏是否用悬浮胶囊形态。
-     *
-     * 只保存偏好：应用的底栏按它选择 `MeowNavigationBarStyle.Floating` 或 `Standard`。
-     */
-    val floatingNavigationBarEnabled: Boolean = true,
-    val predictiveBackEnabled: Boolean = true,
-    val interfaceScale: Float = 1f,
-    /** Miuix 的玻璃材质。需要启用背景模糊，默认使用常规 Miuix 表面。 */
-    val miuixGlassEnabled: Boolean = false,
-)
+class MeowAppearance internal constructor(
+    val style: MeowUiStyle,
+    val themeMode: MeowThemeMode,
+    val dynamicColor: Boolean,
+    val seedColor: Color,
+    val paletteStyle: MeowPaletteStyle,
+    val colorSpec: MeowColorSpec,
+    val blurEnabled: Boolean,
+    val floatingNavigationBarEnabled: Boolean,
+    val predictiveBackEnabled: Boolean,
+    val interfaceScale: Float,
+    val suiteValues: MeowSuiteValues,
+) {
+    constructor(
+        style: MeowUiStyle = MeowUiStyle.MaterialExpressive,
+        themeMode: MeowThemeMode = MeowThemeMode.System,
+        dynamicColor: Boolean = true,
+        seedColor: Color = Color(0xFF6750A4),
+        paletteStyle: MeowPaletteStyle = MeowPaletteStyle.TonalSpot,
+        colorSpec: MeowColorSpec = MeowColorSpec.Spec2025,
+        miuixMonetEnabled: Boolean = true,
+        amoledDarkEnabled: Boolean = false,
+        blurEnabled: Boolean = true,
+        floatingNavigationBarEnabled: Boolean = true,
+        predictiveBackEnabled: Boolean = true,
+        interfaceScale: Float = 1f,
+        miuixGlassEnabled: Boolean = false,
+    ) : this(
+        style = style,
+        themeMode = themeMode,
+        dynamicColor = dynamicColor,
+        seedColor = seedColor,
+        paletteStyle = paletteStyle,
+        colorSpec = colorSpec,
+        blurEnabled = blurEnabled,
+        floatingNavigationBarEnabled = floatingNavigationBarEnabled,
+        predictiveBackEnabled = predictiveBackEnabled,
+        interfaceScale = interfaceScale,
+        suiteValues =
+            MeowSuiteValues.Empty
+                .with(MeowBuiltInSuiteOptions.MiuixMonetEnabled, miuixMonetEnabled)
+                .with(MeowBuiltInSuiteOptions.MaterialAmoledDark, amoledDarkEnabled)
+                .with(MeowBuiltInSuiteOptions.MiuixGlassEnabled, miuixGlassEnabled),
+    )
+
+    val miuixMonetEnabled: Boolean
+        get() = suiteValues[MeowBuiltInSuiteOptions.MiuixMonetEnabled]
+
+    val amoledDarkEnabled: Boolean
+        get() = suiteValues[MeowBuiltInSuiteOptions.MaterialAmoledDark]
+
+    val miuixGlassEnabled: Boolean
+        get() = suiteValues[MeowBuiltInSuiteOptions.MiuixGlassEnabled]
+
+    operator fun <T : Any> get(option: MeowSuiteOption<T>): T = suiteValues[option]
+
+    fun <T : Any> withOption(
+        option: MeowSuiteOption<T>,
+        value: T,
+    ): MeowAppearance {
+        val nextValues = suiteValues.with(option, value)
+        return if (nextValues == suiteValues) this else copy(suiteValues = nextValues)
+    }
+
+    fun copy(
+        style: MeowUiStyle = this.style,
+        themeMode: MeowThemeMode = this.themeMode,
+        dynamicColor: Boolean = this.dynamicColor,
+        seedColor: Color = this.seedColor,
+        paletteStyle: MeowPaletteStyle = this.paletteStyle,
+        colorSpec: MeowColorSpec = this.colorSpec,
+        miuixMonetEnabled: Boolean = this.miuixMonetEnabled,
+        amoledDarkEnabled: Boolean = this.amoledDarkEnabled,
+        blurEnabled: Boolean = this.blurEnabled,
+        floatingNavigationBarEnabled: Boolean = this.floatingNavigationBarEnabled,
+        predictiveBackEnabled: Boolean = this.predictiveBackEnabled,
+        interfaceScale: Float = this.interfaceScale,
+        miuixGlassEnabled: Boolean = this.miuixGlassEnabled,
+        suiteValues: MeowSuiteValues = this.suiteValues,
+    ): MeowAppearance {
+        var resolvedValues = suiteValues
+        if (suiteValues === this.suiteValues || miuixMonetEnabled != this.miuixMonetEnabled) {
+            resolvedValues = resolvedValues.with(MeowBuiltInSuiteOptions.MiuixMonetEnabled, miuixMonetEnabled)
+        }
+        if (suiteValues === this.suiteValues || amoledDarkEnabled != this.amoledDarkEnabled) {
+            resolvedValues = resolvedValues.with(MeowBuiltInSuiteOptions.MaterialAmoledDark, amoledDarkEnabled)
+        }
+        if (suiteValues === this.suiteValues || miuixGlassEnabled != this.miuixGlassEnabled) {
+            resolvedValues = resolvedValues.with(MeowBuiltInSuiteOptions.MiuixGlassEnabled, miuixGlassEnabled)
+        }
+        return MeowAppearance(
+            style = style,
+            themeMode = themeMode,
+            dynamicColor = dynamicColor,
+            seedColor = seedColor,
+            paletteStyle = paletteStyle,
+            colorSpec = colorSpec,
+            blurEnabled = blurEnabled,
+            floatingNavigationBarEnabled = floatingNavigationBarEnabled,
+            predictiveBackEnabled = predictiveBackEnabled,
+            interfaceScale = interfaceScale,
+            suiteValues = resolvedValues,
+        )
+    }
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is MeowAppearance) return false
+        return style == other.style &&
+            themeMode == other.themeMode &&
+            dynamicColor == other.dynamicColor &&
+            seedColor == other.seedColor &&
+            paletteStyle == other.paletteStyle &&
+            colorSpec == other.colorSpec &&
+            blurEnabled == other.blurEnabled &&
+            floatingNavigationBarEnabled == other.floatingNavigationBarEnabled &&
+            predictiveBackEnabled == other.predictiveBackEnabled &&
+            interfaceScale == other.interfaceScale &&
+            suiteValues == other.suiteValues
+    }
+
+    override fun hashCode(): Int {
+        var result = style.hashCode()
+        result = 31 * result + themeMode.hashCode()
+        result = 31 * result + dynamicColor.hashCode()
+        result = 31 * result + seedColor.hashCode()
+        result = 31 * result + paletteStyle.hashCode()
+        result = 31 * result + colorSpec.hashCode()
+        result = 31 * result + blurEnabled.hashCode()
+        result = 31 * result + floatingNavigationBarEnabled.hashCode()
+        result = 31 * result + predictiveBackEnabled.hashCode()
+        result = 31 * result + interfaceScale.hashCode()
+        result = 31 * result + suiteValues.hashCode()
+        return result
+    }
+
+    override fun toString(): String =
+        "MeowAppearance(style=$style, themeMode=$themeMode, dynamicColor=$dynamicColor, " +
+            "seedColor=$seedColor, paletteStyle=$paletteStyle, colorSpec=$colorSpec, " +
+            "blurEnabled=$blurEnabled, floatingNavigationBarEnabled=$floatingNavigationBarEnabled, " +
+            "predictiveBackEnabled=$predictiveBackEnabled, interfaceScale=$interfaceScale, " +
+            "suiteValues=$suiteValues)"
+}
 
 object MeowAppearanceDefaults {
     const val MinInterfaceScale = 0.8f

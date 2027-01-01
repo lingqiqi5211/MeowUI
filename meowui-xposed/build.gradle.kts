@@ -1,18 +1,13 @@
 plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.compose.compiler)
-    alias(libs.plugins.maven.publish)
+    id("meowui.publish")
 }
 
 kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21
     }
-}
-
-mavenPublishing {
-    publishToMavenCentral()
-    signAllPublications()
 }
 
 android {
@@ -42,5 +37,9 @@ dependencies {
     implementation(libs.libxposed.service)
 
     testImplementation(libs.junit)
+    testImplementation(project(":meowui-color"))
+    testImplementation(project(":meowui-blur"))
+    testImplementation(project(":themes:meowui-material"))
+    testImplementation(project(":themes:meowui-miuix"))
+    testImplementation(project(":themes:meowui-miuix-glass"))
 }
-

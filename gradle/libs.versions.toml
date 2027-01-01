@@ -16,7 +16,7 @@ compose = "1.12.1"
 compose-multiplatform = "1.13.0"
 compose-material3-cmp = "1.13.0-alpha01"
 material3 = "1.5.0-beta01"
-miuix = "0.9.5"
+miuix = "0.9.5-rc08"
 mavenPublish = "0.37.0"
 kotlinx-serialization = "1.11.0"
 materialColorUtilities = "6.1.0"
@@ -81,6 +81,10 @@ compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4", versio
 compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest", version.ref = "compose" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 androidx-test-espresso-core = { module = "androidx.test.espresso:espresso-core", version.ref = "espresso" }
+
+android-gradle-plugin = { module = "com.android.tools.build:gradle", version.ref = "agp" }
+kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
+maven-publish-gradle-plugin = { module = "com.vanniktech:gradle-maven-publish-plugin", version.ref = "mavenPublish" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

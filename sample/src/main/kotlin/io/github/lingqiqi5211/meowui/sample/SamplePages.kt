@@ -3,7 +3,6 @@ package io.github.lingqiqi5211.meowui.sample
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,7 +17,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.material3.Text
+import io.github.lingqiqi5211.meowui.component.MeowText
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.FilterList
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -38,7 +39,6 @@ import io.github.lingqiqi5211.meowui.component.MeowBreadcrumbItem
 import io.github.lingqiqi5211.meowui.component.MeowButton
 import io.github.lingqiqi5211.meowui.component.MeowCard
 import io.github.lingqiqi5211.meowui.component.MeowEmptyState
-import io.github.lingqiqi5211.meowui.component.MeowIcons
 import io.github.lingqiqi5211.meowui.component.MeowLoadingIndicator
 import io.github.lingqiqi5211.meowui.component.MeowPopupPreference
 import io.github.lingqiqi5211.meowui.component.MeowPreferenceItemContainer
@@ -100,10 +100,10 @@ internal fun ComponentsTabPage(onOpenAppearance: () -> Unit) {
                 onDismissRequest = { tipVisible = false },
                 dismissContentDescription = "Dismiss export notice",
             ) {
-                Text("Exports include your active scopes and preference rules.")
+                MeowText("Exports include your active scopes and preference rules.")
                 if (tipExpanded) {
-                    Text("1. Verify destination permissions before sharing.")
-                    Text("2. Keep a backup copy before importing over existing rules.")
+                    MeowText("1. Verify destination permissions before sharing.")
+                    MeowText("2. Keep a backup copy before importing over existing rules.")
                 }
             }
         } else {
@@ -276,7 +276,7 @@ internal fun OverlaysTabPage(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text("Busy indicator")
+                    MeowText("Busy indicator")
                     MeowLoadingIndicator()
                 }
             }
@@ -353,7 +353,7 @@ internal fun LazyListTabPage(
                     MeowEmptyState(
                         title = "No matching rules",
                         message = "No entries match \"$query\".",
-                        icon = MeowIcons.Filter,
+                        icon = Icons.Rounded.FilterList,
                         actionText = "Clear search",
                         onAction = onClearQuery,
                     )
@@ -392,7 +392,7 @@ internal fun LazyListTabPage(
                 MeowEmptyState(
                     title = "No matching rules",
                     message = "No entries match \"$query\". Clear the filter or tap + to add a new rule.",
-                    icon = MeowIcons.Filter,
+                    icon = Icons.Rounded.FilterList,
                     actionText = "Clear search",
                     onAction = onClearQuery,
                 )
@@ -498,8 +498,8 @@ internal fun SettingsTabPage(
                 )
                 info(
                     id = "icons",
-                    title = "Style-native icons",
-                    summary = "Unified component.MeowIcons switches vectors by style",
+                    title = "Bring your own icons",
+                    summary = "Pass any ImageVector to navigation, menus and actions",
                 )
             }
         }

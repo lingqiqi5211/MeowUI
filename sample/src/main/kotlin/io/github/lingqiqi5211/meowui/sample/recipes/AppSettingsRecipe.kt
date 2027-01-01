@@ -9,6 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import io.github.lingqiqi5211.meowui.color.MeowColorExtension
 import io.github.lingqiqi5211.meowui.component.MeowAppearanceLabels
 import io.github.lingqiqi5211.meowui.component.MeowAppearanceOptions
 import io.github.lingqiqi5211.meowui.component.MeowAppearancePage
@@ -25,8 +26,11 @@ import io.github.lingqiqi5211.meowui.preference.rememberMeowAppearanceState
 import io.github.lingqiqi5211.meowui.preference.rememberMeowPreferenceConnectionState
 import io.github.lingqiqi5211.meowui.preference.rememberMeowPreferenceStore
 import io.github.lingqiqi5211.meowui.preference.rememberMeowPreferenceValue
+import io.github.lingqiqi5211.meowui.spi.MeowConfig
 import io.github.lingqiqi5211.meowui.theme.MeowAppearance
 import io.github.lingqiqi5211.meowui.theme.MeowTheme
+import io.github.lingqiqi5211.meowui.theme.material.MaterialExpressiveSuite
+import io.github.lingqiqi5211.meowui.theme.miuix.glass.MiuixGlassSuite
 
 /**
  * 普通应用的最小设置页：一个 `PreferenceStore`、一份 `MeowAppearance`、一批 `PreferenceKey`。
@@ -115,6 +119,13 @@ private fun recipeModeLabel(mode: String): String =
  * 若将本业务页面提取到调用方的共享源码，只需替换宿主为
  * `setMeowXposedContent`（`meowui-xposed`），组件与 key 绑定写法不变。
  */
+private val RecipeMeowConfig =
+    MeowConfig(
+        material = MaterialExpressiveSuite(),
+        miuix = MiuixGlassSuite(),
+        color = MeowColorExtension(),
+    )
+
 @Composable
 fun AppSettingsRecipeHost() {
     val store = rememberMeowPreferenceStore(RecipeStoreName)
@@ -128,9 +139,13 @@ fun AppSettingsRecipeHost() {
             if (result !is PreferenceWriteResult.Success) writeFailure = result
         },
     ) {
-        val (appearance, setAppearance) = rememberMeowAppearanceState(RecipeKeys.Appearance)
-        // 换成 MeowUiStyle.Miuix 就是另一套原生实现；页面与 key 契约不变。
-        MeowTheme(appearance = appearance) {
+        val (appearance, setAppearance) =
+            rememberMeowAppearanceState(
+                config = RecipeMeowConfig,
+                keys = RecipeKeys.Appearance,
+            )
+        // 按 RecipeMeowConfig 注册的主题套件按需切换；页面与 key 契约不变。
+        MeowTheme(appearance = appearance, config = RecipeMeowConfig) {
             AppSettingsRecipePage(
                 appearance = appearance,
                 onAppearanceChange = setAppearance,

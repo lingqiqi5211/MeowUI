@@ -4,7 +4,15 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -15,6 +23,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import io.github.lingqiqi5211.meowui.color.MeowColorExtension
 import io.github.lingqiqi5211.meowui.component.MeowAlertDialog
 import io.github.lingqiqi5211.meowui.component.MeowAlertStyle
 import io.github.lingqiqi5211.meowui.component.MeowAppearancePage
@@ -22,7 +31,6 @@ import io.github.lingqiqi5211.meowui.component.MeowBottomSheet
 import io.github.lingqiqi5211.meowui.component.MeowColorPaletteDialog
 import io.github.lingqiqi5211.meowui.component.MeowColorPaletteMode
 import io.github.lingqiqi5211.meowui.component.MeowFab
-import io.github.lingqiqi5211.meowui.component.MeowIcons
 import io.github.lingqiqi5211.meowui.component.MeowLoadingDialog
 import io.github.lingqiqi5211.meowui.component.MeowMenuCascade
 import io.github.lingqiqi5211.meowui.component.MeowMenuItem
@@ -39,13 +47,41 @@ import io.github.lingqiqi5211.meowui.component.MeowTextInputDialog
 import io.github.lingqiqi5211.meowui.component.MeowTopBarAction
 import io.github.lingqiqi5211.meowui.component.rememberMeowSnackbarState
 import io.github.lingqiqi5211.meowui.core.preference.InMemoryPreferenceStore
+import io.github.lingqiqi5211.meowui.floatingbar.MeowFloatingBarExtension
 import io.github.lingqiqi5211.meowui.preference.MeowPreferenceProvider
 import io.github.lingqiqi5211.meowui.preference.rememberMeowAppearanceState
 import io.github.lingqiqi5211.meowui.preference.rememberMeowPreferenceValue
 import io.github.lingqiqi5211.meowui.setMeowContent
+import io.github.lingqiqi5211.meowui.spi.MeowConfig
 import io.github.lingqiqi5211.meowui.theme.MeowTheme
+import io.github.lingqiqi5211.meowui.theme.material.MaterialExpressiveSuite
+import io.github.lingqiqi5211.meowui.theme.material.MaterialSuiteOptions
+import io.github.lingqiqi5211.meowui.theme.miuix.MiuixSuiteOptions
+import io.github.lingqiqi5211.meowui.theme.miuix.glass.MiuixGlassSuite
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+internal val SampleMeowConfig =
+    MeowConfig(
+        material =
+            MaterialExpressiveSuite(
+                exposedOptions =
+                    setOf(
+                        MaterialSuiteOptions.AmoledDark,
+                        MaterialSuiteOptions.ExpressiveMotion,
+                    ),
+            ),
+        miuix =
+            MiuixGlassSuite(
+                exposedOptions =
+                    setOf(
+                        MiuixSuiteOptions.MonetEnabled,
+                        MiuixSuiteOptions.OverscrollBounce,
+                    ),
+            ),
+        color = MeowColorExtension(),
+        floatingBar = MeowFloatingBarExtension(),
+    )
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -54,8 +90,12 @@ class MainActivity : ComponentActivity() {
         setMeowContent {
             val store = remember { InMemoryPreferenceStore() }
             MeowPreferenceProvider(store) {
-                val (appearance, setAppearance) = rememberMeowAppearanceState(SamplePreferences.Appearance)
-                MeowTheme(appearance = appearance) {
+                val (appearance, setAppearance) =
+                    rememberMeowAppearanceState(
+                        config = SampleMeowConfig,
+                        keys = SamplePreferences.Appearance,
+                    )
+                MeowTheme(appearance = appearance, config = SampleMeowConfig) {
                     MeowSampleApp(
                         appearance = appearance,
                         onAppearanceChange = setAppearance,
@@ -117,30 +157,30 @@ private fun MeowSampleApp(
         listOf(
             MeowNavigationItem(
                 label = "Components",
-                icon = MeowIcons.Home,
+                icon = Icons.Outlined.Home,
                 pageTitle = "MeowUI",
             ),
             MeowNavigationItem(
                 label = "Overlays",
-                icon = MeowIcons.Apps,
+                icon = Icons.Outlined.Apps,
                 badge = "4",
                 pageTitle = "Overlays",
             ),
             MeowNavigationItem(
                 label = "List",
-                icon = MeowIcons.Folder,
+                icon = Icons.Rounded.Folder,
                 pageTitle = "Lazy List",
             ),
             MeowNavigationItem(
                 label = "Settings",
-                icon = MeowIcons.Settings,
+                icon = Icons.Outlined.Settings,
                 pageTitle = "Settings",
             ),
         )
 
     val optionsMenu =
         MeowTopBarAction.Menu(
-            icon = MeowIcons.Options,
+            icon = Icons.Rounded.Tune,
             contentDescription = "Display options",
             cascade = MeowMenuCascade.Sink,
             collapseOnSelection = false,
@@ -188,17 +228,17 @@ private fun MeowSampleApp(
                 listOf(
                     MeowMenuItem(
                         text = "Appearance",
-                        icon = MeowIcons.Settings,
+                        icon = Icons.Outlined.Settings,
                         onClick = openAppearance,
                     ),
                     MeowMenuItem(
                         text = "Open bottom sheet",
-                        icon = MeowIcons.Apps,
+                        icon = Icons.Outlined.Apps,
                         onClick = { showBottomSheet = true },
                     ),
                     MeowMenuItem(
                         text = "About MeowUI",
-                        icon = MeowIcons.Info,
+                        icon = Icons.Rounded.Info,
                         onClick = { showAlert = true },
                     ),
                 ),
@@ -212,8 +252,8 @@ private fun MeowSampleApp(
     ) { route ->
         when (route) {
             SampleRoute.Main -> {
-                val infoIcon = MeowIcons.Info
-                val refreshIcon = MeowIcons.Refresh
+                val infoIcon = Icons.Rounded.Info
+                val refreshIcon = Icons.Rounded.Refresh
 
                 MeowNavigationScaffold(
                     items = navigationItems,
@@ -253,7 +293,7 @@ private fun MeowSampleApp(
                     floatingActionButton = { page ->
                         if (page == 2) {
                             MeowFab(
-                                icon = MeowIcons.Add,
+                                icon = Icons.Rounded.Add,
                                 contentDescription = "Add sample entry",
                                 onClick = {
                                     listItemCount += 1

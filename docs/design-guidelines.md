@@ -92,12 +92,13 @@ MeowUI 统一组件语义、状态、`PreferenceKey` 绑定和业务回调，不
 
 ### 图标、状态稳定性与 0.2.0 接入规范
 
-- **双风格图标统一出口**：库内组件与业务页面需要按风格自适应的矢量图标时统一使用 `io.github.lingqiqi5211.meowui.component.MeowIcons`（大驼峰、`@ReadOnlyComposable` 且对 Miuix 矢量惰性求值），避免在 Miuix 界面中混入 Material 字形，也不把具体应用专属语义图标放进库级 `MeowIcons`。
+- **不维护库级图标集**：业务图标由调用侧直接传入 `ImageVector`，库不提供跨风格的一一映射。组件自身需要的图标由主题套件内部使用各自原生字形；只有公共组件（取色器、`MeowTip`）用到的才进入 `MeowIconCatalog`，新增前先确认无法留在套件内部。
 - **组合稳定性纪律（参考上游 Miuix）**：
   - `@Immutable` 仅用于全部 `val` 且**不包含 lambda/回调字段**的不可变值类型（lambda 按引用判等，放在 `@Immutable` 中会破坏跳过重组契约）；含回调或内部持有 `MutableState` 的类型用 `@Stable`。
   - `rememberUpdatedState` 只用于长生命周期闭包（`LaunchedEffect`、`DisposableEffect`、`remember` 缓存的回调或 `MeowNavHost` entry）读取最新值，不给直接透传给子 Composable 的回调多包一层。
 - **参数顺序与可本地化**：公共 Composable 遵循「必填业务参数 → `modifier: Modifier = Modifier` → 可选开关/文案/配置 → 可选回调 → 尾随 `content`」的顺序；凡带默认英文文案的控件（如确认/取消按钮、`dismissContentDescription`、`defaultText`）均应暴露可覆盖参数，不把文案锁死在库内部。
-- **外观状态单一事实来源**：优先通过 `MeowAppearanceKeys` + `rememberMeowAppearanceState` 绑定持久化外观，把同一份 `MeowAppearance` 交给 `MeowTheme` 与 `MeowAppearancePage`，按字段差量写回并经 `MeowPreferenceProvider.onWriteResult` 暴露失败，避免各页面手写十余个 key 导致漏字段。
+- **外观状态单一事实来源与按需能力自裁剪**：优先通过 `MeowConfig` + `MeowAppearanceKeys` + `rememberMeowAppearanceState(config, keys)` 绑定持久化外观，把同一份 `MeowAppearance` 与 `MeowConfig` 交给 `MeowTheme` 与 `MeowAppearancePage`。各主题独有的差异参数统一经 `MeowSuiteOption<T>` 声明并由主题套件向 `MeowAppearancePage` 贡献设置行，不在核心层继续堆砌特定主题的硬编码布尔字段。
+- **跨主题槽位文本**：在 `MeowTip`、`MeowCard`、`MeowBottomSheet` 等自定义内容槽中渲染跨主题文本时，优先使用 `MeowText`（读取 `LocalMeowContentColor` 与 `LocalMeowTextStyle`），避免为单独一行文本强行在宿主引入 `androidx.compose.material3.Text` 或 `top.yukonga.miuix.kmp.basic.Text`。
 - **Overlay 与 Window 边界**：Miuix 下的 `MeowBottomSheet`、锚定菜单与启用 Glass 时的 `MeowDialogs` 经 `Scaffold` overlay host 渲染，必须位于 `MeowScaffold`（或 `MeowNavigationScaffold.overlayContent`）子树内，以便共享 backdrop 与安全区。
 
 ### 可访问性
@@ -187,7 +188,7 @@ Material 分支优先使用 `ListItemDefaults.segmentedShapes(index, count)`。�
 
 ### Blur
 
-- Miuix 的 Glass 作为外观选项叠加在现有主题上，配色和选中态继续跟随 Miuix。顶栏、悬浮底栏、FAB、锚定菜单、Popup 设置项、Dialog 和 Bottom Sheet 共用 Scaffold 的页面背景；正文里的 `MeowTabRow`（`Standard` 用 `GlassTabRow`，`Contour` 用 `GlassSegmentedTabRow`）采样独立的页面底色背景层以避免采样环；`MeowSearchBar` 在 Glass 下按上游 `GlassSearchOverlay` 过渡：页面 150ms 淡出，顶栏 400ms 缩到 0.9 并模糊，44dp 药丸输入条从状态栏位置落下并让出 54dp，右侧 44dp 圆形关闭按钮滑入、缩放，材质延迟 100ms 淡入去模糊；经典 Miuix 仍是上游 `InputField` 飞到顶部、文字取消按钮滑入。采样层包含正文底色，浮层及其遮罩绘制在采样层外。
+- Glass 作为 Miuix 的材质提供，三种主题组合决定 Miuix 侧不用、固定使用或可开关 Glass，配色和选中态始终跟随 Miuix。顶栏、悬浮底栏、FAB、锚定菜单、Popup 设置项、Dialog 和 Bottom Sheet 共用 Scaffold 的页面背景；正文里的 `MeowTabRow`（`Standard` 用 `GlassTabRow`，`Contour` 用 `GlassSegmentedTabRow`）与折叠态 `MeowSearchBar` 采样独立的页面底色背景层以避免采样环；`MeowSearchBar` 在 Glass 下结合行内原位平滑飞升与上游 `GlassSearchOverlay` 过渡：隐藏原位框，同一个 44dp Glass 药丸输入条从行内原位飞至状态栏下方并让出 54dp（收起时原路飞回），同时底页 150ms 淡出、顶栏内容 400ms 缩到 0.9 并模糊，右侧 44dp 圆形 Glass 关闭按钮滑入、缩放，材质延迟 100ms 淡入去模糊；经典 Miuix 仍是上游 `InputField` 飞到顶部、文字取消按钮滑入。采样层包含正文底色，浮层及其遮罩绘制在采样层外。
 - Blur 激活时前景栏使用适合 Miuix texture blur 的透明表面；回退时恢复 Miuix 正确表面色。
 - backdrop 为 `null` 是正常情况，不能因此改变布局或禁用基础导航。
 

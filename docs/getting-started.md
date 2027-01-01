@@ -26,19 +26,51 @@ includeBuild("../MeowUI")
 ```
 
 路径按实际目录调整。已有 clone 使用 `git submodule update --init --recursive` 初始化子模块。
-宿主接入与直接构建均使用固定的 Miuix 子模块源码（`meowui.miuix.mode=source`），不会切换到 Maven 0.9.4。宿主需要有 Git 提交，Android SDK 使用 `ANDROID_HOME` 或正确转义的 `local.properties` 路径。已验证普通 Android 应用和 libxposed 模块通过 `includeBuild` 完成 Kotlin 编译与主清单合并。工具链和发行限制见 [README「源码级接入」](../README.md#源码级接入composite-build)。
+宿主接入与直接构建均使用固定的 Miuix 子模块源码（`meowui.miuix.mode=source`），不会切换到 Maven 0.9.4。宿主需要有 Git 提交，Android SDK 使用 `ANDROID_HOME` 或正确转义的 `local.properties` 路径。已验证普通 Android 应用和 libxposed 模块通过 `includeBuild` 完成 Kotlin 编译与主清单合并。工具链和发行限制见 [README「源码级接入」](../README.md#源码级接入composite-build与双轨发版说明)。
 
-### 设置页模块
+### 按需选择模块与设置页依赖
+
+主题与可选能力都是独立模块，未引入的部分不会打包进应用。主题固定为三种组合，都包含 Material 3 Expressive（MD3E）：
+
+| 组合 | 主题依赖 | `MeowConfig.miuix` | 外观页可选 |
+| --- | --- | --- | --- |
+| MD3E + Miuix | `meowui-material`、`meowui-miuix` | `MiuixSuite()` | Material 3 Expressive / Miuix |
+| MD3E + Glass | `meowui-material`、`meowui-miuix-glass` | `GlassSuite()` | Material 3 Expressive / Miuix Glass |
+| MD3E + Miuix + Glass | `meowui-material`、`meowui-miuix-glass` | `MiuixGlassSuite()` | Material 3 Expressive / Miuix，选中 Miuix 后可开关 Glass |
+
+以 MD3E + Miuix + Glass 为例，依赖如下：
 
 ```kotlin
 dependencies {
+    // 1. 组件与公共 API，自动传递 meowui-core
+    implementation("io.github.lingqiqi5211.meowui:meowui:0.2.0-rc01")
+
+    // 2. 主题。MD3E + Miuix 组合把第二行换成 meowui-miuix
+    implementation("io.github.lingqiqi5211.meowui:meowui-material:0.2.0-rc01")
+    implementation("io.github.lingqiqi5211.meowui:meowui-miuix-glass:0.2.0-rc01") // 自动包含 meowui-miuix 与 meowui-blur
+
+    // 3. 可选能力，未引入时外观页隐藏对应选项
+    implementation("io.github.lingqiqi5211.meowui:meowui-color:0.2.0-rc01")        // 10 种 HCT 调色板、2021-2026 标准与调色盘
+    implementation("io.github.lingqiqi5211.meowui:meowui-floating-bar:0.2.0-rc01") // 滑动胶囊悬浮底栏
+    // MD3E + Miuix 需要顶栏和底栏磨砂时再加 meowui-blur，并传入 blur = MeowBlurExtension()
+
+    // 4. libxposed 远程设置集成，仅 Xposed 模块需要
     implementation("io.github.lingqiqi5211.meowui:meowui-xposed:0.2.0-rc01")
 }
 ```
 
-在外观页选择 Miuix 后，支持模糊的设备会显示 **Miuix Glass** 开关。也可以直接传 `MeowAppearance(style = MeowUiStyle.Miuix, miuixGlassEnabled = true)` 给 `MeowTheme`。页面照常使用 `MeowScaffold`，Glass 偏好随其余外观状态由应用保存。
+在应用入口声明一次 `MeowConfig`。`material` 与 `miuix` 是必填项，Glass 所需的模糊会自动注册：
 
-Blur 已内置在顶栏与悬浮底栏，由 `MeowAppearance.blurEnabled` 控制。底层 `miuix-blur-android` 声明 minSdk 33，本库 Manifest 携带针对它的 `tools:overrideLibrary`，Android 运行时按能力关闭模糊。低于 33 的宿主若在清单合并时报这一库的 minSdk 冲突，可在应用主 Manifest 明确写入同一覆盖：
+```kotlin
+val AppMeowConfig = MeowConfig(
+    material = MaterialExpressiveSuite(),
+    miuix = MiuixGlassSuite(),
+    color = MeowColorExtension(),
+    floatingBar = MeowFloatingBarExtension(),
+)
+```
+
+Glass 依赖背景模糊，Android 13 起可用。设备不支持或用户关闭模糊时，两种 Glass 组合都显示为经典 Miuix 表面。底层 `miuix-blur-android` 声明 minSdk 33，`meowui-blur` 与 `meowui-miuix-glass` 的 Manifest 携带针对它的 `tools:overrideLibrary`，Android 低版本运行时自动关闭模糊。低于 33 的宿主若在清单合并时报这一库的 minSdk 冲突，可在应用主 Manifest 明确写入同一覆盖：
 
 ```xml
 <manifest xmlns:tools="http://schemas.android.com/tools">
@@ -50,7 +82,7 @@ Blur 已内置在顶栏与悬浮底栏，由 `MeowAppearance.blurEnabled` 控制
 
 ### Hook 模块 / 共享 key 模块
 
-`PreferenceKey` 等类型定义在 KMP 模块 `meowui-core` 的 `io.github.lingqiqi5211.meowui.core.preference` 包，`meowui` 与 `meowui-xposed` 都以 `api` 传递，调用侧仍只需声明一个坐标。Hook 进程的远程设置连接也在 `meowui-xposed` 中（`io.github.lingqiqi5211.meowui.libxposed` 包）：
+`PreferenceKey`、`MeowUiStyle`、`MeowSuiteOption` 等类型定义在 KMP 模块 `meowui-core`，`meowui` 与 `meowui-xposed` 都以 `api` 传递。纯 Hook 进程（不包含设置界面）只需引入 `meowui-xposed`，完全不需要引入任何 `:themes:meowui-*` 主题套件：
 
 ```kotlin
 dependencies {
@@ -58,26 +90,26 @@ dependencies {
 }
 ```
 
-普通应用（不涉及 Xposed）只需要 UI 库本体，核心类型经 `meowui` 自动可见：
-
-```kotlin
-dependencies {
-    implementation("io.github.lingqiqi5211.meowui:meowui:0.2.0-rc01")
-}
-```
+普通应用（不涉及 Xposed）引入 `meowui` 和所选组合的两个主题模块即可。
 
 ### 普通应用：内置本地存储
 
-普通应用只引入 `meowui`，不需要 `libxposed`。Android 推荐使用应用私有文件中的 DataStore：
+普通应用不需要 `libxposed`。Android 推荐使用应用私有文件中的 DataStore：
 
 ```kotlin
+val AppMeowConfig = MeowConfig(
+    material = MaterialExpressiveSuite(),
+    miuix = MiuixSuite(),
+)
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setMeowContent {
             val store = rememberMeowPreferenceStore("settings")
             MeowPreferenceProvider(store) {
-                MeowTheme(style = MeowUiStyle.MaterialExpressive) {
+                val (appearance, setAppearance) = rememberMeowAppearanceState(AppMeowConfig)
+                MeowTheme(appearance = appearance, config = AppMeowConfig) {
                     SettingsPage()
                 }
             }
@@ -211,6 +243,7 @@ private fun SettingsContent() {
     MeowTheme(
         style = style,
         dynamicColor = false,
+        config = AppMeowConfig,
     ) {
         SettingsPage()
     }

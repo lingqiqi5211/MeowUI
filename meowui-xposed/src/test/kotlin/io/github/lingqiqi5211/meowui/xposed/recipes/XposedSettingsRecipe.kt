@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import io.github.lingqiqi5211.meowui.color.MeowColorExtension
 import io.github.lingqiqi5211.meowui.component.MeowAppearanceLabels
 import io.github.lingqiqi5211.meowui.component.MeowAppearanceOptions
 import io.github.lingqiqi5211.meowui.component.MeowAppearancePage
@@ -25,8 +26,11 @@ import io.github.lingqiqi5211.meowui.preference.rememberMeowAppearanceState
 import io.github.lingqiqi5211.meowui.preference.rememberMeowPreferenceConnectionState
 import io.github.lingqiqi5211.meowui.preference.rememberMeowPreferenceValue
 import io.github.lingqiqi5211.meowui.setMeowContent
+import io.github.lingqiqi5211.meowui.spi.MeowConfig
 import io.github.lingqiqi5211.meowui.theme.MeowAppearance
 import io.github.lingqiqi5211.meowui.theme.MeowTheme
+import io.github.lingqiqi5211.meowui.theme.material.MaterialExpressiveSuite
+import io.github.lingqiqi5211.meowui.theme.miuix.glass.MiuixGlassSuite
 import io.github.lingqiqi5211.meowui.xposed.MeowXposedPreferenceHost
 import io.github.lingqiqi5211.meowui.xposed.setMeowXposedContent
 
@@ -166,14 +170,25 @@ internal fun ComponentActivity.showRecipeSettingsWithHost() {
     }
 }
 
+private val RecipeXposedMeowConfig =
+    MeowConfig(
+        material = MaterialExpressiveSuite(),
+        miuix = MiuixGlassSuite(),
+        color = MeowColorExtension(),
+    )
+
 /**
  * 主题外壳：状态在这里读一次，同时交给 [MeowTheme] 与页面，两者用的必然是同一份
  * `MeowAppearance`，不会出现主题与页面各读一次、各自落后一帧的情况。
  */
 @Composable
 private fun RecipeTheme(content: @Composable (MeowAppearance, (MeowAppearance) -> Unit) -> Unit) {
-    val (appearance, setAppearance) = rememberMeowAppearanceState(RecipeXposedKeys.Appearance)
-    MeowTheme(appearance = appearance) { content(appearance, setAppearance) }
+    val (appearance, setAppearance) =
+        rememberMeowAppearanceState(
+            config = RecipeXposedMeowConfig,
+            keys = RecipeXposedKeys.Appearance,
+        )
+    MeowTheme(appearance = appearance, config = RecipeXposedMeowConfig) { content(appearance, setAppearance) }
 }
 
 @Composable

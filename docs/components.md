@@ -4,8 +4,8 @@
 
 | 接入方式 | 依赖 | 存储来源 | 适用场景 |
 |---|---|---|---|
-| 普通 Android / Desktop 应用 | `meowui` | Android `rememberMeowPreferenceStore(name)`；Desktop `rememberMeowPreferenceStore(directory, name)`，或调用方自己的实现 | 普通应用、工具、Magisk 管理器 |
-| libxposed 设置页 / Hook | `meowui-xposed` | 设置页由 `setMeowXposedContent` 提供；Hook 进程使用只读的 `createPreferenceReader` | libxposed 模块 |
+| 普通 Android / Desktop 应用 | `meowui` + 按需选择的 `meowui-material` / `meowui-miuix[-glass]` 及可选扩展（`meowui-color` / `meowui-blur` / `meowui-floating-bar`） | Android `rememberMeowPreferenceStore(name)`；Desktop `rememberMeowPreferenceStore(directory, name)`，或调用方自己的实现 | 普通应用、工具、Magisk 管理器 |
+| libxposed 设置页 / Hook | `meowui-xposed` +（设置页按需选择的主题与扩展模块） | 设置页由 `setMeowXposedContent` 提供；Hook 进程使用只读的 `createPreferenceReader` | libxposed 模块 |
 
 两种设置页入口使用相同的 `PreferenceKey`、组件、Section builder 和 `PreferenceWriteResult`；Hook 进程只读取或观察设置，不使用 Compose 页面组件。组件不暴露 DataStore、libxposed 或 Material/Miuix 私有类型；差异只在入口和存储后端。普通应用的内置 DataStore 只支持单进程，同一文件不能再由另一个 DataStore delegate 打开；存储加载失败会通过 `Disconnected` 与写入结果呈现，不会清空原文件。完整样例分别见[开始使用](getting-started.md)中的“普通应用：内置本地存储”章节与[libxposed 接入](xposed.md)。
 
@@ -26,12 +26,11 @@ MeowUI 的公共组件只暴露一套业务 API。`MeowTheme` 根据 `MeowUiStyl
 | Dialog | `MeowAlertDialog`、`MeowSingleChoiceDialog`、`MeowMultiChoiceDialog`、`MeowTextInputDialog`、`MeowLoadingDialog` |
 | 顶栏 | `MeowTopBar`、`MeowTopBarAction`、`MeowMenuItem` |
 | 导航 | `MeowTabRow`、`MeowNavigationBar`、`MeowNavigationRail`、`MeowNavigationItem`、`MeowNavigationPager`、`MeowBreadcrumbBar` |
-| 图标 | `MeowIcons`、`MeowNavigateIcon`、`MeowFolderIcon`、`MeowFileIcon`、`MeowSortIcon` |
 | 搜索 | `MeowSearchBar` |
 | 页面栈 | `MeowNavHost`（调用侧持有返回栈 `List`；宿主负责推入/弹出转场、预测式返回拖拽与页面层级） |
 | 容器 | `MeowBottomSheet`、`MeowAdaptiveLayout`、`MeowCard`（首页式状态卡/信息卡；`containerColor` 给状态色调，`index`/`count` 让相邻卡片在 Material 下拼成分组卡片）、`MeowFab` |
-| 提示与刷新 | `MeowTip`、`MeowEmptyState`、`MeowPullToRefresh`、`MeowLoadingIndicator`、`rememberMeowSnackbarState` |
-| 取色 | `MeowColorPicker`、`MeowColorPickerDialog`、`MeowColorPickerDefaults`、`MeowColorPalette`、`MeowColorPaletteDialog` |
+| 提示与刷新 | `MeowTip`、`MeowText`、`MeowEmptyState`、`MeowPullToRefresh`、`MeowLoadingIndicator`、`rememberMeowSnackbarState` |
+| 取色（`:meowui-color`） | `MeowColorPicker`、`MeowColorPickerDialog`、`MeowColorPickerDefaults`、`MeowColorPalette`、`MeowColorPaletteDialog` |
 | 效果 | `MeowScaffoldEffect` |
 
 ## 设置分组
@@ -477,7 +476,7 @@ MeowSearchBar(
 }
 ```
 
-动画照 常见设置页：折叠时是页面里的一条药丸输入条，点按后输入条从原位飞到状态栏下方，底面淡入盖住整页（含顶栏与底栏），结果随后铺满整屏；取消/系统返回时输入条飞回原位。Miuix Glass 例外：照上游 `GlassSearchOverlay`，页面淡出、顶栏缩小模糊，输入条从顶部落下，右侧缩放滑入圆形关闭按钮。Miuix 输入条直接用上游 `InputField`（折叠态与上游 `SearchBarFake` 一样以禁用状态显示），Miuix 图标统一来自 `miuix-icons-symbol`。**必须用在 `MeowScaffold` 内**——展开态画在 scaffold 的浮层插槽里，inset 与页面同一套；同一 scaffold 下多个搜索框（常驻 pager 的多页面）互不干扰，折叠中的实例不会打掉别人正展开的搜索面。
+动画照 常见设置页：折叠时是页面里的一条药丸输入条，点按后输入条从原位飞到状态栏下方，底面淡入盖住整页（含顶栏与底栏），结果随后铺满整屏；取消/系统返回时输入条飞回原位。Miuix Glass 在保留行内胶囊原位平滑飞升与飞回的基础上叠加 `GlassSearchOverlay` 动效：底页 150ms 淡出、顶栏内容 400ms 缩至 0.9 并模糊，44dp Glass 胶囊飞往状态栏下方并向右让出空间，右侧缩放、去模糊滑入 44dp 圆形 Glass 关闭按钮。经典 Miuix 输入条直接用上游 `InputField`，Miuix 图标统一来自 `miuix-icons-symbol`。**必须用在 `MeowScaffold` 内**——展开态画在 scaffold 的浮层插槽里，inset 与页面同一套；同一 scaffold 下多个搜索框（常驻 pager 的多页面）互不干扰，折叠中的实例不会打掉别人正展开的搜索面。
 
 交互约定（两端相同）：
 
@@ -588,8 +587,8 @@ MeowNavigationBar(
 ```kotlin
 val navigationItems =
     listOf(
-        MeowNavigationItem(label = "首页", icon = MeowIcons.Home, pageTitle = "应用首页"),
-        MeowNavigationItem(label = "设置", icon = MeowIcons.Settings, pageTitle = "模块设置"),
+        MeowNavigationItem(label = "首页", icon = Icons.Outlined.Home, pageTitle = "应用首页"),
+        MeowNavigationItem(label = "设置", icon = Icons.Outlined.Settings, pageTitle = "模块设置"),
     )
 
 MeowNavigationScaffold(
@@ -757,18 +756,18 @@ MeowColorPaletteDialog(
 )
 ```
 
-自选任意颜色的调色盘控件，两种风格共用同一实现（底层为 miuix 的取色组件，纯 Canvas 绘制、无风格专属视觉），公共 API 不暴露底层类型。`Sliders` 为滑条式（支持 4 种色彩空间），`Grid` 为网格式取色盘。弹窗按风格使用原生容器；`keepAlpha` 默认 false，确认时透明度强制为 1，适合直接作种子色。主题色色票行末尾的调色盘入口就是基于它实现的。
+自选任意颜色的调色盘控件（位于可选模块 `:meowui-color`，包名保持 `io.github.lingqiqi5211.meowui.component`），纯 Compose Foundation + Canvas 绘制，不依赖 `miuix-ui` 或 `material3`，任何主题套件页面都可以直接内嵌；需要弹窗形态时用 `MeowColorPaletteDialog`（自动适配当前激活主题的原生弹窗容器，含 Miuix Glass）。`Sliders` 为滑条式（支持 `Hsv` / `OkHsv` / `OkLab` / `OkLch` 4 种色彩空间），`Grid` 为网格式取色盘；`keepAlpha` 默认 false，确认时透明度强制为 1，适合直接作种子色。
 
 ## 外观设置页
 
-普通应用、Xposed recipe 与 Desktop 示例都应优先复用 `MeowAppearancePage`；已有页面外壳时使用 `MeowAppearanceContent`。通过 `labels`、`options` 和条目扩展槽定制，不通过 `extraContent` 重复绘制内置设置。完整接入示例见 [AI 配方](ai/recipes.md#外观页统一复用)。
+普通应用、Xposed recipe 与 Desktop 示例都应优先复用 `MeowAppearancePage`；已有页面外壳时使用 `MeowAppearanceContent`。通过 `labels`、`options`、套件 `exposedOptions` 和条目扩展槽定制，不通过 `extraContent` 重复绘制内置设置。完整接入示例见 [AI 配方](ai/recipes.md#外观页统一复用)。
 
-`MeowAppearance` 集中保存 UI 风格、深浅模式、动态取色、种子色、色彩风格、色彩标准、模糊、Miuix Glass、预测性返回偏好与界面缩放。通过 `MeowAppearanceKeys` 与 `rememberMeowAppearanceState` 可一行完成全字段观察与按字段差量写回（写入失败同样经 `MeowPreferenceProvider.onWriteResult` 上报）：
+`MeowAppearance` 用 `style` 选择 Material 3 Expressive 或 Miuix，用 `suiteValues` 保存各主题专属选项；`amoledDarkEnabled`、`miuixMonetEnabled`、`miuixGlassEnabled` 是其中三项的便捷属性。把同一个 `MeowConfig` 传给 `rememberMeowAppearanceState(config)` 与 `MeowTheme(appearance, config)`，外观选项会自动读取、观察和保存：
 
 ```kotlin
-val (appearance, setAppearance) = rememberMeowAppearanceState()
+val (appearance, setAppearance) = rememberMeowAppearanceState(config = AppMeowConfig)
 
-MeowTheme(appearance = appearance) {
+MeowTheme(appearance = appearance, config = AppMeowConfig) {
     MeowAppearancePage(
         appearance = appearance,
         onAppearanceChange = setAppearance,
@@ -776,6 +775,11 @@ MeowTheme(appearance = appearance) {
     )
 }
 ```
+
+- **自动隐藏未启用的能力**：「界面风格」按 `displayName` 列出 `MeowConfig` 中的两套主题；未引入 `:meowui-color` 时隐藏取色卡与调色板行，未启用模糊时隐藏背景模糊开关，未引入 `:meowui-floating-bar` 时隐藏悬浮底栏开关。主题组合见[开始使用](getting-started.md#按需选择模块与设置页依赖)。
+- **每套主题开放定制（`MeowSuiteOption<T>`）**：每套主题各自存在原生差异，可通过构造函数参数 `exposedOptions` 向使用者开放专属调节项，也可通过 `tokenTransform` 覆盖配色 token：
+  - `MaterialExpressiveSuite(exposedOptions = setOf(MaterialSuiteOptions.AmoledDark, MaterialSuiteOptions.ExpressiveMotion))`：支持开放 AMOLED 纯黑与 Expressive 弹簧动效开关。
+  - `MiuixGlassSuite(exposedOptions = setOf(MiuixSuiteOptions.MonetEnabled, MiuixSuiteOptions.OverscrollBounce))`：支持开放 Monet 取色与列表边缘弹性回弹开关。Glass 开关由主题组合决定，不在 `exposedOptions` 中设置。
 
 - **头图**：默认显示内置的 `MeowAppearancePreview` —— 一块随主题实时着色的迷你界面，按设备形态自动切换（手机为竖屏单栏、展开态折叠屏为铰链双栏、平板为横屏侧栏布局）。通过 `options = MeowAppearanceOptions(preview = false)` 可去掉头图；`previewContent` 不为 null 时用自定义内容替换，同样不需要区分 Material 与 Miuix。
 - **按功能块裁剪**：`options: MeowAppearanceOptions` 决定显示哪些功能块——头图、主题色（色票、Monet 开关、色彩风格、色彩标准）、深浅模式、AMOLED、界面风格、悬浮底栏、模糊、Miuix Glass、预测式返回、界面缩放，默认 `All`；`None` 关掉全部，只剩调用侧自己的内容。一个分组里的功能块全关、也没有自定义条目时，整组连标题一起不显示。当 `options.blur = false` 且 `appearance.blurEnabled = false` 时，`Miuix Glass` 也会隐藏，避免出现无法开启的灰态开关。
@@ -785,7 +789,7 @@ MeowTheme(appearance = appearance) {
 - 直接构建与宿主 `includeBuild` 均使用固定 Miuix 源码及 utilities 6，不再使用 Maven 0.9.4 的旧配色适配路径。普通应用与 Xposed 的有效配色选项一致，默认值不变，取色预览与实际主题采用相同规则。RC 阶段仅支持源码级接入，并使用最新 Miuix 快照，见[开始使用](getting-started.md)。
 - `amoledDarkEnabled` 为 AMOLED 纯黑深色开关（背景与 surface 容器压成纯黑，保留 surfaceBright 卡片层次），叠加在深色模式上——深色生效时（含跟随系统进入深色）即应用；仅 Material 3 Expressive 分支生效并显示该开关，Miuix 分支忽略。
 - `blurEnabled`（默认开）控制顶栏与悬浮底栏的内置背景磨砂：在 `MeowScaffold` 内且设备支持 RuntimeShader 时，栏体对身后内容做模糊并叠半透明底色；关闭或设备不支持时自动回退不透明底色。该开关经 `MeowTheme(appearance = …)` 统一入口生效。模糊经 RuntimeShader 实现，Android 13 起可用（`MeowBlur.isSupported`）；更低版本外观页不显示模糊开关，主题也忽略 `blurEnabled`。
-- `miuixGlassEnabled` 默认关闭。选择 Miuix 且设备支持背景模糊时，外观页显示 `Miuix Glass`。开启模糊后可以切换顶栏、悬浮底栏、FAB（放入 `floatingActionButton` 槽位）、`MeowTabRow(Standard)`、单组与分组下拉选项、锚定菜单、Dialog 和 Bottom Sheet 的材质。关闭模糊会暂停效果并保留 Glass 偏好。没有 `MeowScaffold` 提供的背景时，组件使用常规 Miuix 表面。可通过 `options.miuixGlass` 隐藏这个选项。
+- `miuixGlassEnabled` 默认关闭，只在 MD3E + Miuix + Glass 组合中生效；选择 Miuix 且设备支持背景模糊时，外观页显示 `Miuix Glass`。MD3E + Glass 组合固定使用 Glass，不显示这个开关。开启模糊后可以切换顶栏、悬浮底栏、FAB（放入 `floatingActionButton` 槽位）、`MeowTabRow(Standard)`、单组与分组下拉选项、锚定菜单、Dialog 和 Bottom Sheet 的材质。关闭模糊会暂停效果并保留 Glass 偏好。没有 `MeowScaffold` 提供的背景时，组件使用常规 Miuix 表面。可通过 `options.miuixGlass` 隐藏这个选项。
 - `floatingNavigationBarEnabled`（默认开）只保存偏好：应用的底栏按它选择 `MeowNavigationBarStyle.Floating` 或 `Standard`（sample 即如此）。外观页的界面分组有对应开关。
 - 界面缩放改变时密度沿一条动画过渡，两种风格下页面尺寸都连续变化而不是一步跳到位。
 - 色票行末尾附带调色盘（miuix ColorPicker），可自选任意种子色；选中态显示当前自选颜色。调色盘弹窗的标题/确认/取消文案经 `MeowAppearanceLabels.customColor/dialogConfirm/dialogCancel`（或 `MeowColorPicker` 的同名参数）本地化。
@@ -807,7 +811,7 @@ fun MyAppearancePage(
 ) {
     MeowPreferencePage(title = "外观", onBackClick = onBack) {
         // 1. 头图：内置预览或任何自定义 Composable
-        MeowAppearancePreview()
+        MeowAppearancePreview(appearance)
 
         // 2. 主题色：横向色票选择器（也可以改用 MeowColorPickerDialog 弹窗取色）
         MeowColorPicker(
@@ -855,7 +859,7 @@ fun MyAppearancePage(
 - 把同一份 `MeowAppearance` 同时交给 `MeowTheme(appearance = …)` 和自定义页面，每次变更通过回调回传并持久化（sample 用 `PreferenceKey` 逐字段存取，见 [MainActivity.kt](../sample/src/main/kotlin/io/github/lingqiqi5211/meowui/sample/MainActivity.kt) 的 `updateAppearance`）。
 - 所有积木都是风格自适应的，页面代码不需要出现任何 Material 或 Miuix 类型。
 - Miuix 关闭 Monet 时种子色与调色板不生效，自定义页面建议参照默认页用 `appearance.style != MeowUiStyle.Miuix || appearance.miuixMonetEnabled` 控制相关选项的显隐。
-- 旧的 `MeowTheme(style = …)` 与 `MeowColorPickerDialog` 用法继续保留。
+- 不保存外观状态的页面可以使用 `MeowTheme(style = …, config = …)`；弹窗取色使用 `MeowColorPickerDialog`。
 
 ## 下拉刷新
 

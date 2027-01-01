@@ -1,16 +1,87 @@
 # 从 0.1.5 迁移到 0.2.0
 
-本文汇总从 0.1.5 升级至 0.2.0 开发树所需的改动。当前通过源码接入，Miuix 版本由子模块提交固定。
+本文列出从 0.1.5 升级到 0.2.0 需要修改的代码。0.2.0 仍在 RC 阶段，当前通过源码接入，步骤见[开始使用](getting-started.md#使用-composite-build)。
 
-## 构建与源码接入
+## 必改项
 
-- `meowui-core` 已抽取到 KMP `commonMain`，由 `meowui` 自动传递；普通应用只依赖 `meowui`，Xposed 接入只依赖 `meowui-xposed`。
-- `meowui` 已采用 KMP Android / Desktop 构建。组件、主题与设置绑定都在 `src/commonMain/kotlin`，测试在 `src/androidHostTest/kotlin`；`src/androidMain` 只保留 Activity 与系统/窗口能力的平台实现。Desktop 示例 `sample-desktop` 已验证 Windows 真窗口中的双风格设置写入、搜索、导航、内置外观页、深浅主题与空 backdrop 回退；其他系统和全部组件仍待覆盖。
-- 坐标版本使用 `0.2.0-rc01`，必须配合[源码接入](getting-started.md#使用-composite-build)。
-- 直接构建和宿主 `includeBuild` 都要求初始化 Miuix 子模块。唯一开发模式为 `meowui.miuix.mode=source`：固定源码提交与 utilities 6，不再按构建类型或宿主切换到 Maven 0.9.4。
-- 普通 Android 应用和 libxposed 设置模块的独立宿主编译与主清单合并均已验证。当前 Glass 基线要求宿主 AGP 对齐至 `9.5.1`，完整工具链见 [README](../README.md#源码级接入composite-build)。
-- `:meowui:testDebugUnitTest` 改为 `:meowui:testAndroidHostTest`，`compileDebugKotlin` 改为 `compileAndroidMain`，AAR 使用 `bundleAndroidMainAar`。核心测试使用 `:meowui-core:desktopTest` 与 `:meowui-core:testAndroidHostTest`。
-- RC 不发布 Maven 制品，UI 与 Xposed 的 Maven 发布任务保持禁用。
+| 0.1.5 | 0.2.0 | 说明 |
+| --- | --- | --- |
+| 只依赖 `meowui` 或 `meowui-xposed` | 再加两套主题模块 | [依赖与主题组合](#依赖与主题组合) |
+| `MeowTheme(appearance)`、`MeowTheme(style = …)` | 增加必填参数 `config` | [主题入口](#主题入口) |
+| `MeowPreferenceSection { MeowSwitchPreference(…) }` | `MeowPreferenceSection { switch(…) }` | [设置分组](#设置分组meowpreferencesection-改用普通构建器) |
+| `item(key = …, visible = …)` | `if (…) item(id = …)` | [设置分组](#设置分组meowpreferencesection-改用普通构建器) |
+| `MeowAppearancePage(showPreview = false)` | `options = MeowAppearanceOptions(preview = false)` | [外观设置页](#外观设置页) |
+| `MeowAppearancePreview()` | `MeowAppearancePreview(appearance)` | [外观设置页](#外观设置页) |
+| `MeowIcons`、`MeowNavigateIcon`、`MeowFolderIcon`、`MeowFileIcon`、`MeowSortIcon` | 直接传入 `ImageVector` | [图标](#图标) |
+| `XposedModule.createPreferenceStore` | `XposedModule.createPreferenceReader` | [存储与 libxposed](#存储与-libxposed) |
+
+以上改动都会在编译时报错，可以按报错逐项修改。
+
+## 依赖与主题组合
+
+0.1.5 的 `meowui` 自带两套界面。0.2.0 把主题、取色、模糊和悬浮底栏拆成独立模块，应用只打包用到的部分。`meowui-core` 由 `meowui` 传递，不用单独声明。
+
+主题固定为三种组合，都包含 Material 3 Expressive（MD3E）：
+
+| 组合 | 主题依赖 | `MeowConfig.miuix` | 外观页可选 |
+| --- | --- | --- | --- |
+| MD3E + Miuix | `meowui-material`、`meowui-miuix` | `MiuixSuite()` | Material 3 Expressive / Miuix |
+| MD3E + Glass | `meowui-material`、`meowui-miuix-glass` | `GlassSuite()` | Material 3 Expressive / Miuix Glass |
+| MD3E + Miuix + Glass | `meowui-material`、`meowui-miuix-glass` | `MiuixGlassSuite()` | Material 3 Expressive / Miuix，选中 Miuix 后可开关 Glass |
+
+其余模块按需添加：
+
+| 模块 | 提供的能力 | 不引入时 |
+| --- | --- | --- |
+| `meowui-color` | 完整调色板、色彩标准与取色器 | 外观页隐藏取色相关选项 |
+| `meowui-blur` | 顶栏和底栏的背景磨砂 | 使用不透明表面。两种 Glass 组合已自带，不用再引入 |
+| `meowui-floating-bar` | 悬浮胶囊底栏 | 悬浮样式按标准底栏显示 |
+
+想得到与 0.1.5 接近的功能，可选择 MD3E + Miuix，并引入以上三个模块：
+
+```kotlin
+dependencies {
+    implementation("io.github.lingqiqi5211.meowui:meowui:0.2.0-rc01") // Xposed 模块改用 meowui-xposed
+    implementation("io.github.lingqiqi5211.meowui:meowui-material:0.2.0-rc01")
+    implementation("io.github.lingqiqi5211.meowui:meowui-miuix:0.2.0-rc01")
+    implementation("io.github.lingqiqi5211.meowui:meowui-color:0.2.0-rc01")
+    implementation("io.github.lingqiqi5211.meowui:meowui-blur:0.2.0-rc01")
+    implementation("io.github.lingqiqi5211.meowui:meowui-floating-bar:0.2.0-rc01")
+}
+```
+
+只有 Hook 进程、没有设置页的模块只依赖 `meowui-xposed`，不需要主题模块。
+
+## 主题入口
+
+在应用入口声明一次 `MeowConfig`，再传给 `MeowTheme`。漏掉 `material`、`miuix` 或 `config` 都无法编译。
+
+0.1.5：
+
+```kotlin
+MeowTheme(appearance = appearance) { SettingsPage() }
+```
+
+0.2.0：
+
+```kotlin
+val AppMeowConfig = MeowConfig(
+    material = MaterialExpressiveSuite(),
+    miuix = MiuixSuite(),
+    color = MeowColorExtension(),
+    blur = MeowBlurExtension(),
+    floatingBar = MeowFloatingBarExtension(),
+)
+
+MeowTheme(appearance = appearance, config = AppMeowConfig) { SettingsPage() }
+```
+
+`MeowTheme(style = …)` 同样需要加上 `config = AppMeowConfig`。
+
+`MeowAppearance` 有两处变化：
+
+- 它不再是 data class，不能解构。`copy` 和相等比较照常可用。
+- 构造参数在 `blurEnabled` 之后新增了 `floatingNavigationBarEnabled`，末尾新增了 `miuixGlassEnabled`。按位置传参的代码改用具名参数。
 
 ## 设置分组：`MeowPreferenceSection` 改用普通构建器
 
@@ -22,10 +93,8 @@
 - 每次组合都完整跑一趟，跑出来的就是这一帧最终可见的行。`if`、`for` 与空列表按普通 Kotlin
   语义生效，不再需要额外的“这一趟重跑了”声明。
 - 条目身份从「`PreferenceKey` 名 / 行标题 / 声明序号」改为 `id: Any`。普通行与受控行仍要求显式传入 `id`；绑定 `PreferenceKey` 的行助手（`switch`、`checkbox`、`slider`、`choice`、`textInput`）默认以 `key.name` 作为 `id`，同一分组内复用同一 key 时显式传入不同 `id` 区分。同一趟里出现重复 `id` 会抛 `IllegalArgumentException`。
-- 行助手改名为小写：`action`、`switch`、`checkbox`、`slider`、`choice`、`textInput`；新增只读 `info` 和自带容器设置行入口 `preference`。`textInput` 的两个重载与顶层 `MeowTextInputPreference(key, ...)` 均支持 `confirmText` / `cancelText` 本地化文案。
+- 行助手改名为小写：`action`、`switch`、`checkbox`、`slider`、`choice`、`textInput`，其中 `MeowPopupPreference` 对应 `choice`；新增只读 `info` 和自带容器设置行入口 `preference`。`textInput` 的两个重载与顶层 `MeowTextInputPreference(key, ...)` 均支持 `confirmText` / `cancelText` 本地化文案。
 - `item(...)` 的第一个参数是必填 `id`，不再有 `visible` 参数；条件行直接写 `if`（`visible` 的便捷写法被删除，避免同一件事有两种写法）。
-- `MeowAppearancePage` / `MeowAppearanceContent` 去掉冗余的 `showPreview` 参数，统一通过 `options = MeowAppearanceOptions(preview = false)` 控制；`colorItems`、`interfaceItems` 同样是普通构建器 lambda，需要组合调用的设置行放进 `preference` 的叶子，自定义内容放进 `item`。新增 `MeowAppearanceKeys` 与 `rememberMeowAppearanceState` 用于整组外观持久化。
-- 图标集统一收口到 `io.github.lingqiqi5211.meowui.component.MeowIcons`（大驼峰命名、`@ReadOnlyComposable` 且惰性解析 Miuix 矢量），移除重复的 `theme.MeowIcons`。
 
 分组外继续直接使用顶层组件（`MeowActionPreference`、`MeowSwitchPreference` 等）。
 只读信息使用 `MeowInfoPreference`；页面跳转显式传 `navigation = true`，普通动作不显示导航箭头。
@@ -88,10 +157,34 @@ MeowPreferenceSection(title = "功能") {
 - 每个可见行只保留一处点击语义，key 绑定组件的读取、观察与写入行为不变。
 - 同一分组内的每个可见行都需要唯一的 `id`。由调用侧持有需要在行移除后恢复的状态，例如输入草稿。
 
+## 外观设置页
+
+- `MeowAppearancePage` 与 `MeowAppearanceContent` 删除了 `showPreview`，改用 `options = MeowAppearanceOptions(preview = false)`。`options` 也能隐藏其他内置选项。
+- `MeowAppearancePreview` 需要传入当前的 `appearance`。
+- `colorItems` 与 `interfaceItems` 可以向内置分组追加设置行，写法与设置分组相同。
+- 外观页新增悬浮底栏、背景模糊和 Glass 开关，只在 `MeowConfig` 启用了对应能力时显示。
+
+自行保存外观的代码可以继续使用。想省去逐项读写，可以改用 `rememberMeowAppearanceState(config, keys)`。已有的设置键名通过 `MeowAppearanceKeys` 传入，类型不变时原来的值可以继续读取。枚举项按名称保存，例如 `Miuix`；以前用其他格式保存的应用需要自行转换。
+
+## 图标
+
+0.2.0 不再提供跨风格的图标集。业务图标直接传入 `ImageVector`，图标库由应用自行依赖：
+
+```kotlin
+// 0.1.5
+MeowNavigationItem(label = "文件", icon = MeowIcons.folder)
+
+// 0.2.0
+MeowNavigationItem(label = "文件", icon = Icons.Rounded.Folder)
+```
+
+返回、搜索、关闭和 `MeowTip` 状态等组件自带的图标不受影响。
+
 ## 存储与 libxposed
 
-- 普通应用可用 Android 的 `rememberMeowPreferenceStore(name)` 或 Desktop 的 `rememberMeowPreferenceStore(directory, name)` 接入单进程 DataStore。已有 DataStore 可传给 `DataStorePreferenceStore`，自有后端可直接实现 `PreferenceStore`。旧应用本地键值的迁移由接入方处理。详见[自行选择存储实现](getting-started.md#自行选择存储实现)。
-- libxposed 设置页继续注入可写的 `PreferenceStore`。Hook 侧的 `XposedModulePreferenceStore` / `XposedModule.createPreferenceStore` 更名为只读的 `XposedModulePreferenceReader` / `XposedModule.createPreferenceReader`（实现 `PreferenceReader`）；原有声明为 `PreferenceStore` 的变量同步改为 `PreferenceReader`。继续使用原来的 `preferenceName` 和 `PreferenceKey` 即可读取已有远程配置。详见 [libxposed 接入](xposed.md)。
+- Hook 进程的 `XposedModulePreferenceStore` 改名为 `XposedModulePreferenceReader`，`createPreferenceStore` 改名为 `createPreferenceReader`。返回类型变为只读的 `PreferenceReader`，声明为 `PreferenceStore` 的变量要同步修改。`preferenceName` 和 `PreferenceKey` 保持原样即可读取已有配置。详见 [libxposed 接入](xposed.md)。
+- 设置页的 `setMeowXposedContent`、`MeowXposedActivity` 和可写的 `PreferenceStore` 用法不变。
+- 普通应用新增内置的 DataStore 存储：Android 使用 `rememberMeowPreferenceStore(name)`，Desktop 使用 `rememberMeowPreferenceStore(directory, name)`。自己实现的 `PreferenceStore` 可以继续使用，旧数据不会自动导入。详见[自行选择存储实现](getting-started.md#自行选择存储实现)。
 
 ## 页面加载与底部导航
 
@@ -99,6 +192,6 @@ MeowPreferenceSection(title = "功能") {
 
 少量固定 Tab 可用 `MeowNavigationScaffold` 替换手工拼接的 Scaffold、底栏（或 `navigationRail`）、Pager 和选中索引同步；自定义页面标题放在 `MeowNavigationItem.pageTitle`，按页变化的副标题与顶栏动作分别通过 `subtitle: (Int) -> String`、`actionItems: (Int) -> List<MeowTopBarAction>` 提供，Bottom Sheet 放入 `overlayContent`。它复用现有分页与状态保存，不适用于动态重排；需要外部控制页面时继续组合底层组件。详见[底部导航页面外壳](components.md#底部导航页面外壳)。
 
-## Miuix Glass
+## 参与本仓库开发
 
-Glass 默认关闭。使用内置外观页可在 Miuix 下启用它，自建外观页通过 `MeowAppearance.miuixGlassEnabled` 保存选择。Android 低于 API 33、关闭模糊或缺少背景采样时，控件使用常规 Miuix 表面。
+各模块改为 Kotlin Multiplatform，源码从 `src/main` 移到 `src/commonMain`，`meowui-xposed` 仍是 Android 模块。单元测试任务由 `testDebugUnitTest` 改为 `testAndroidHostTest`，编译任务由 `compileDebugKotlin` 改为 `compileAndroidMain`。

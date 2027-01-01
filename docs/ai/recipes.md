@@ -15,9 +15,9 @@
 
 最小结构，四步：
 
-1. `rememberMeowPreferenceStore("app_settings_recipe")` 拿应用私有目录里的 DataStore。
-2. `MeowPreferenceProvider(store, onWriteResult = …)` 把 store 与失败回调给页面。
-3. 从外观 key 组成一份 `MeowAppearance`，传给 `MeowTheme(appearance = appearance)`。
+1. 集中声明一次 `RecipeMeowConfig`（声明主题组合与可选扩展）。
+2. `rememberMeowPreferenceStore("app_settings_recipe")` 拿应用私有目录里的 DataStore，并通过 `MeowPreferenceProvider(store, onWriteResult = …)` 注入页面。
+3. 用 `rememberMeowAppearanceState(config = RecipeMeowConfig, keys = RecipeKeys.Appearance)` 读写外观及套件专属选项，交给 `MeowTheme(appearance = appearance, config = RecipeMeowConfig)`。
 4. 业务页用 `MeowPreferencePage` + `MeowPreferenceSection`；外观入口打开内置 `MeowAppearancePage`，传入同一份状态与写回回调。
 
 关键片段（完整版见源文件）：
@@ -33,11 +33,13 @@ MeowPreferenceProvider(
         if (result !is PreferenceWriteResult.Success) writeFailure = result
     },
 ) {
-    val appearance = rememberRecipeAppearance()
-    val onAppearanceChange = rememberRecipeAppearanceWriter(appearance)
-    MeowTheme(appearance = appearance) {
+    val (appearance, setAppearance) = rememberMeowAppearanceState(
+        config = RecipeMeowConfig,
+        keys = RecipeKeys.Appearance,
+    )
+    MeowTheme(appearance = appearance, config = RecipeMeowConfig) {
         AppSettingsRecipePage(
-            appearance, onAppearanceChange, connectionState, writeFailure,
+            appearance, setAppearance, connectionState, writeFailure,
             onDismissWriteFailure = { writeFailure = null },
         )
     }
@@ -108,14 +110,14 @@ internal class RecipeSettingsActivity : ComponentActivity() {
 ```kotlin
 // 普通应用
 MeowPreferenceProvider(store = store, onWriteResult = onWriteResult) {
-    MeowTheme(appearance = appearance) {
+    MeowTheme(appearance = appearance, config = appConfig) {
         RecipeSettingsPage(appearance, onAppearanceChange, writeFailure, onDismissWriteFailure)
     }
 }
 
 // Xposed 设置页
 setMeowXposedContent(preferenceName = "recipe_settings", onWriteResult = onWriteResult) {
-    MeowTheme(appearance = appearance) {
+    MeowTheme(appearance = appearance, config = appConfig) {
         RecipeSettingsPage(appearance, onAppearanceChange, writeFailure, onDismissWriteFailure)
     }
 }
@@ -146,10 +148,11 @@ reader.observe(SettingsKeys.Enabled).collect { updateRuntimeState(it) }
 
 | 需求 | 选择 |
 | --- | --- |
-| 普通应用、Magisk 管理器、工具 App | 配方一；只依赖 `meowui` |
-| Xposed 模块设置页 | 配方二；依赖 `meowui-xposed` |
-| 只用组件、不要持久化 | key 绑定示例用 `InMemoryPreferenceStore` + `MeowPreferenceProvider`；纯受控组件不需要 Provider，但仍需要主题 |
-| 需要默认外观页 | `MeowAppearancePage` + `MeowTheme(appearance = …)`，见[外观设置页](../components.md#外观设置页) |
+| 普通应用、Magisk 管理器、工具 App | 配方一；依赖 `meowui` + 所选主题组合及可选扩展 |
+| Xposed 模块设置页 | 配方二；依赖 `meowui-xposed` + 所选主题组合及可选扩展 |
+| 纯 Xposed Hook 模块（无设置页） | 仅依赖 `meowui-xposed`（无需引入任何主题套件） |
+| 只用组件、不要持久化 | key 绑定示例用 `InMemoryPreferenceStore` + `MeowPreferenceProvider`；纯受控组件不需要 Provider，但仍需要 `MeowTheme(appearance, config)` |
+| 需要默认外观页 | `MeowAppearancePage` + `MeowTheme(appearance, config)`，见[外观设置页](../components.md#外观设置页) |
 
 ## 验证
 

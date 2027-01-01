@@ -10,17 +10,22 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.lingqiqi5211.meowui.component.MeowAppearanceContent
 import io.github.lingqiqi5211.meowui.component.MeowAppearanceOptions
+import io.github.lingqiqi5211.meowui.core.MeowSuiteOption
 import io.github.lingqiqi5211.meowui.core.MeowUiStyle
 import io.github.lingqiqi5211.meowui.core.preference.InMemoryPreferenceStore
 import io.github.lingqiqi5211.meowui.core.preference.PreferenceConnectionState
 import io.github.lingqiqi5211.meowui.core.preference.PreferenceKey
 import io.github.lingqiqi5211.meowui.core.preference.PreferenceStore
 import io.github.lingqiqi5211.meowui.core.preference.PreferenceWriteResult
+import io.github.lingqiqi5211.meowui.spi.MeowConfig
 import io.github.lingqiqi5211.meowui.theme.MeowAppearance
 import io.github.lingqiqi5211.meowui.theme.MeowColorSpec
 import io.github.lingqiqi5211.meowui.theme.MeowPaletteStyle
 import io.github.lingqiqi5211.meowui.theme.MeowTheme
 import io.github.lingqiqi5211.meowui.theme.MeowThemeMode
+import io.github.lingqiqi5211.meowui.theme.TestMaterialSuite
+import io.github.lingqiqi5211.meowui.theme.TestMeowConfig
+import io.github.lingqiqi5211.meowui.theme.TestMiuixSuite
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -65,7 +70,7 @@ class MeowAppearanceBindingTest {
         lateinit var update: (MeowAppearance) -> Unit
         compose.setContent {
             MeowPreferenceProvider(recordingStore) {
-                val (appearance, setAppearance) = rememberMeowAppearanceState(keys)
+                val (appearance, setAppearance) = rememberMeowAppearanceState(TestMeowConfig, keys)
                 current = appearance
                 update = setAppearance
             }
@@ -106,7 +111,7 @@ class MeowAppearanceBindingTest {
 
         compose.setContent {
             MeowPreferenceProvider(store = store, onWriteResult = results::add) {
-                val (_, setAppearance) = rememberMeowAppearanceState()
+                val (_, setAppearance) = rememberMeowAppearanceState(TestMeowConfig)
                 update = setAppearance
             }
         }
@@ -130,7 +135,7 @@ class MeowAppearanceBindingTest {
                 blurEnabled = false,
             )
         compose.setContent {
-            MeowTheme(appearance = appearance) {
+            MeowTheme(appearance = appearance, config = TestMeowConfig) {
                 Column {
                     MeowAppearanceContent(
                         appearance = appearance,
@@ -143,5 +148,46 @@ class MeowAppearanceBindingTest {
 
         compose.onNodeWithText("Interface style").assertIsDisplayed()
         assertTrue(compose.onAllNodesWithText("Miuix Glass").fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    fun appearanceContentHidesMissingCapabilitiesAndPersistsSuiteOptions() {
+        val radius = MeowSuiteOption(PreferenceKey("miuix_capsule_radius", 16), MeowUiStyle.Miuix)
+        val config = MeowConfig(material = TestMaterialSuite(), miuix = TestMiuixSuite(extraOptions = listOf(radius)))
+        val store = InMemoryPreferenceStore()
+        lateinit var current: MeowAppearance
+        lateinit var update: (MeowAppearance) -> Unit
+
+        compose.setContent {
+            MeowPreferenceProvider(store) {
+                val (appearance, setAppearance) = rememberMeowAppearanceState(config = config)
+                current = appearance
+                update = setAppearance
+                MeowTheme(appearance = appearance, config = config) {
+                    Column {
+                        MeowAppearanceContent(
+                            appearance = appearance,
+                            onAppearanceChange = setAppearance,
+                            options = MeowAppearanceOptions(preview = false),
+                        )
+                    }
+                }
+            }
+        }
+
+        compose.onNodeWithText("Interface style").assertIsDisplayed()
+        assertTrue(compose.onAllNodesWithText("Background blur").fetchSemanticsNodes().isEmpty())
+        assertTrue(compose.onAllNodesWithText("Floating bottom bar").fetchSemanticsNodes().isEmpty())
+        assertTrue(compose.onAllNodesWithText("Color style").fetchSemanticsNodes().isEmpty())
+
+        compose.runOnIdle {
+            update(current.copy(style = MeowUiStyle.Miuix).withOption(radius, 24))
+        }
+        compose.runOnIdle {
+            assertEquals(MeowUiStyle.Miuix, current.style)
+            assertEquals(24, current[radius])
+            assertEquals("Miuix", store.read(MeowAppearanceKeys.Default.style))
+            assertEquals(24, store.read(radius.key))
+        }
     }
 }

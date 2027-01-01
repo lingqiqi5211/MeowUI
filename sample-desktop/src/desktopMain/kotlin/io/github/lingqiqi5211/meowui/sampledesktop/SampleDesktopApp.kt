@@ -4,6 +4,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
@@ -12,10 +15,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import io.github.lingqiqi5211.meowui.color.MeowColorExtension
 import io.github.lingqiqi5211.meowui.component.MeowAppearanceLabels
 import io.github.lingqiqi5211.meowui.component.MeowAppearanceOptions
 import io.github.lingqiqi5211.meowui.component.MeowAppearancePage
-import io.github.lingqiqi5211.meowui.component.MeowIcons
 import io.github.lingqiqi5211.meowui.component.MeowNavHost
 import io.github.lingqiqi5211.meowui.component.MeowNavigationBar
 import io.github.lingqiqi5211.meowui.component.MeowNavigationBarStyle
@@ -25,14 +28,26 @@ import io.github.lingqiqi5211.meowui.component.MeowPreferenceSection
 import io.github.lingqiqi5211.meowui.component.MeowSearchBar
 import io.github.lingqiqi5211.meowui.component.MeowTopBarAction
 import io.github.lingqiqi5211.meowui.core.MeowUiStyle
+import io.github.lingqiqi5211.meowui.floatingbar.MeowFloatingBarExtension
 import io.github.lingqiqi5211.meowui.preference.MeowPreferenceProvider
 import io.github.lingqiqi5211.meowui.preference.rememberMeowPreferenceValue
 import io.github.lingqiqi5211.meowui.preference.rememberMeowPreferenceWriter
+import io.github.lingqiqi5211.meowui.spi.MeowConfig
 import io.github.lingqiqi5211.meowui.theme.MeowAppearance
 import io.github.lingqiqi5211.meowui.theme.MeowColorSpec
 import io.github.lingqiqi5211.meowui.theme.MeowPaletteStyle
 import io.github.lingqiqi5211.meowui.theme.MeowTheme
 import io.github.lingqiqi5211.meowui.theme.MeowThemeMode
+import io.github.lingqiqi5211.meowui.theme.material.MaterialExpressiveSuite
+import io.github.lingqiqi5211.meowui.theme.miuix.glass.MiuixGlassSuite
+
+private val SampleDesktopMeowConfig =
+    MeowConfig(
+        material = MaterialExpressiveSuite(),
+        miuix = MiuixGlassSuite(),
+        color = MeowColorExtension(),
+        floatingBar = MeowFloatingBarExtension(),
+    )
 
 /** 外观页当前显示哪些内置行。示例没有侧栏导航与预测式返回接入，对应行关掉。 */
 private val SampleDesktopAppearanceOptions =
@@ -102,7 +117,7 @@ private fun DesktopContent(state: SampleDesktopState) {
     val currentAppearance by rememberUpdatedState(appearance)
     val currentAppearanceChange by rememberUpdatedState<(MeowAppearance) -> Unit>(onAppearanceChange)
 
-    MeowTheme(appearance = appearance) {
+    MeowTheme(appearance = appearance, config = SampleDesktopMeowConfig) {
         val backStack = state.backStack
         MeowNavHost(
             backStack = backStack,
@@ -249,7 +264,7 @@ private fun HomePage(
         actionItems =
             listOf(
                 MeowTopBarAction.Icon(
-                    icon = MeowIcons.Options,
+                    icon = Icons.Rounded.Tune,
                     contentDescription = "示例说明",
                     onClick = { state.backStack = state.backStack + SampleDesktopRoute.Details },
                 ),
@@ -469,8 +484,8 @@ private fun DemoNavigationBar(
         modifier = modifier,
         items =
             listOf(
-                MeowNavigationItem(label = "首页", icon = MeowIcons.Folder),
-                MeowNavigationItem(label = "详情", icon = MeowIcons.Options, modifier = detailsModifier),
+                MeowNavigationItem(label = "首页", icon = Icons.Rounded.Folder),
+                MeowNavigationItem(label = "详情", icon = Icons.Rounded.Tune, modifier = detailsModifier),
             ),
         selectedIndex = selectedIndex,
         onItemSelected = onSelected,

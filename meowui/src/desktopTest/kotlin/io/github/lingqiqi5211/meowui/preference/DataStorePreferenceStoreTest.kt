@@ -18,6 +18,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filter
@@ -73,7 +74,8 @@ class DataStorePreferenceStoreTest {
                 withTimeout(2_000) { observer.join() }
                 assertEquals(listOf(1, 2, 3), observed)
 
-                scope.cancel()
+                // DataStore 在旧 scope 完全结束后才释放文件，否则重开同一文件会被拒绝。
+                scope.coroutineContext[Job]!!.cancelAndJoin()
                 val reopenScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
                 try {
                     val reopened = newStore(file, reopenScope)

@@ -16,10 +16,17 @@ kotlin {
     sourceSets {
         getByName("desktopMain").dependencies {
             implementation(project(":meowui"))
+            implementation(project(":meowui-color"))
+            implementation(project(":meowui-blur"))
+            implementation(project(":meowui-floating-bar"))
+            implementation(project(":themes:meowui-material"))
+            implementation(project(":themes:meowui-miuix"))
+            implementation(project(":themes:meowui-miuix-glass"))
             // 桌面包提供 Window/application 与 Skiko 渲染；meowui 只是 implementation 依赖它。
             implementation(compose.desktop.currentOs)
             // Escape 经 ui-backhandler 转成返回事件，MeowNavHost 的返回与搜索收起都依赖它。
             implementation(libs.jetbrains.compose.ui.backhandler)
+            implementation(libs.compose.material.icons.extended.cmp)
         }
     }
 }

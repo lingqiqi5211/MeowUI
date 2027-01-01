@@ -44,22 +44,37 @@
 
 | 模块 | 职责 | 不得包含 |
 | --- | --- | --- |
-| `meowui-core` | 平台无关核心（`MeowUiStyle`、`PreferenceKey`、`PreferenceStore` 与内存实现），KMP：Android target + `jvm("desktop")` | Compose、Android UI、libxposed 连接 |
-| `meowui` | 双 UI 主题、设置项、Dialog、Popup、Scaffold、导航、反馈、自适应布局、Blur；以 `api(project(":meowui-core"))` 传递核心 | libxposed 连接实现 |
-| `meowui-xposed` | libxposed 集成：`libxposed` 包（远程设置连接与存储适配，无 Compose）+ `xposed` 包（Activity/Compose 入口） | 重复实现组件或存储逻辑 |
-| `sample` | 展示公开 API 和两套 UI 的真实效果 | 库核心实现、只供示例使用的私有捷径 |
+| `meowui-bom` | 统一对齐全部已发布构件版本的 `java-platform` BOM | 任何代码或传递依赖 |
+| `meowui-core` | 平台无关核心（`MeowUiStyle`、`MeowSuiteOption`、`PreferenceKey`、`PreferenceStore` 与内存实现），KMP：Android target + `jvm("desktop")` | Compose、Android UI、libxposed 连接 |
+| `meowui` | 纯契约与公共组件委托层（`MeowTheme`、`MeowConfig`、SPI、Token、外观页、DataStore 本地存储）；以 `api(project(":meowui-core"))` 传递核心 | `material3`、`material-icons`、`miuix-*`、`material-color-utilities`、libxposed 连接 |
+| `meowui-color` | 可选 HCT 调色板引擎（`material-color-utilities` 6.1.0）+ 纯 Canvas `MeowColorPalette` 与 `MeowColorPicker` | `material3`、`material-icons-extended`、`miuix-*` |
+| `meowui-blur` | 可选背景磨砂扩展（`MeowBlurExtension` + `miuix-blur` 图层采样） | `material3`、`miuix-ui`、`miuix-glass` |
+| `meowui-floating-bar` | 可选跨风格滑动胶囊悬浮底栏（`MeowFloatingBarExtension`） | `material3`、`miuix-*` |
+| `themes/material`（`:themes:meowui-material`） | Material 3 Expressive 独立主题套件（`MaterialExpressiveSuite`、`MaterialSuiteOptions`、纯 Compose 页面栈转场） | `miuix-*`、`material-color-utilities` |
+| `themes/miuix`（`:themes:meowui-miuix`） | 经典 Miuix 独立主题套件（`MiuixSuite`、`MiuixSuiteOptions`、`miuix-nav`、`miuix-icons-symbol`） | `material3`、`miuix-glass`、`miuix-blur`、`material-color-utilities` |
+| `themes/miuix-glass`（`:themes:meowui-miuix-glass`） | 可选 Miuix Glass 主题：`GlassSuite()`（固定 Glass）与 `MiuixGlassSuite()`（可切换） | `material3`、`material-color-utilities` |
+| `meowui-xposed` | libxposed 集成：`libxposed` 包（远程设置连接与存储适配，无 Compose）+ `xposed` 包（Activity/Compose 入口） | 具体主题套件、重复实现组件或存储逻辑 |
+| `sample` / `sample-desktop` | 展示按需组装公开 API 和多套 UI 的真实效果 | 库核心实现、直接依赖底层 `material3`/`miuix` 控件 |
+
+主题只支持三种组合：MD3E + Miuix、MD3E + Glass、MD3E + Miuix + Glass，由 `MeowConfig` 的 `material` 与 `miuix` 两个必填位置表达。不增加单主题、第三方主题或省略 `MeowConfig` 的入口。
 
 允许的主要依赖方向：
 
 ```text
-meowui ---------> meowui-core
-meowui-xposed --> meowui
-sample ---------> meowui
+meowui -------------------------> meowui-core
+meowui-color -------------------> meowui
+meowui-blur --------------------> meowui
+meowui-floating-bar ------------> meowui
+themes/material ----------------> meowui
+themes/miuix -------------------> meowui
+themes/miuix-glass -------------> themes/miuix + meowui-blur
+meowui-xposed ------------------> meowui
+sample / sample-desktop --------> meowui + 按需选择的 themes/* 与扩展模块
 ```
 
-`io.github.lingqiqi5211.meowui.core` 位于 `meowui-core` 的 `commonMain`，只能依赖 coroutines；`...libxposed` 包不得引用 Compose 页面生命周期；不得为了调用方便反转依赖。
+`io.github.lingqiqi5211.meowui.core` 位于 `meowui-core` 的 `commonMain`，只能依赖 coroutines；`...libxposed` 包不得引用 Compose 页面生命周期；所有主题套件统一置于 `themes/` 目录下，且不得通过 `api` 泄漏可选的 `meowui-color`、`meowui-blur` 或 `meowui-floating-bar`，保证未选模块不进入构建图。
 
-`meowui-core` 与 `meowui` 的共享实现都在 `commonMain`：组件、主题、设置绑定与两套风格适配只有一份源码，`src/androidMain` 只保留 `MeowActivity` 与系统/窗口/返回的平台实现（`...meowui.platform` 的 expect/actual），Desktop 实现放在 `src/desktopMain`。测试在 `src/androidHostTest/kotlin`；`compileKotlinDesktop` 通过只说明共享源码可编译，不代表 Desktop 窗口与交互已验证。开发基线统一为 `meowui.miuix.mode=source`，直接构建与宿主均要求初始化 Miuix 子模块，不支持旧 Maven 0.9.4 混合路径。RC 阶段仅支持源码级接入，并使用最新 Miuix 快照。
+KMP 库模块的共享实现均在 `commonMain`，测试在 `src/androidHostTest/kotlin`；`compileKotlinDesktop` 通过只说明共享源码可编译，不代表 Desktop 窗口与交互已验证。构建脚本由 `build-logic/`（`meowui.kmp.library`、`meowui.publish`）统一收敛。日常开发基线为 `meowui.miuix.mode=source`（固定 `third_party/miuix` 子模块快照）；稳定发版可切换 `-Pmeowui.miuix.mode=maven`，或仅独立发布不依赖 Miuix 的纯 Maven Central 轨道模块。
 
 ## 公共组件与状态
 
@@ -127,11 +142,12 @@ sample ---------> meowui
 | --- | --- |
 | 仅文档 | `git diff --check`、相对链接、代码围栏、API 名称、模块关系、发布状态 |
 | `meowui-core` | 静态检查；获准构建时运行 `:meowui-core:desktopTest` 与 `:meowui-core:testAndroidHostTest` |
-| `meowui` 的 `preference` 包 | 静态检查；获准构建时运行 `:meowui:testAndroidHostTest` |
+| `meowui` 的 `preference` / 契约层 | 静态检查；获准构建时运行 `:meowui:compileKotlinDesktop` 与 `:meowui:testAndroidHostTest` |
+| `meowui-color` | 静态检查；获准构建时运行 `:meowui-color:testAndroidHostTest` |
 | `libxposed` 包 | 静态检查；获准构建时运行 `:meowui-xposed:testDebugUnitTest` 与对应编译任务 |
-| Compose 组件 | 静态检查；获准构建时至少运行 `:meowui:compileAndroidMain`，相关回归用 `:meowui:testAndroidHostTest` |
+| Compose 组件与主题套件 | 静态检查；获准构建时运行对应套件的 `compileAndroidMain` / `compileKotlinDesktop`，跨套件回归用 `:themes:meowui-miuix:testAndroidHostTest` 与 `:themes:meowui-miuix-glass:testAndroidHostTest` |
 | sample 视觉 | 同时检查两种风格、浅色、深色、动态取色关闭、首次显示、状态切换与滚动；获准时构建 `:sample:assembleDebug` |
-| Blur | 同时检查开启、关闭、系统不支持与 backdrop 为 `null` 的路径 |
+| Blur | 同时检查开启、关闭、系统不支持、未注册 `:meowui-blur` 与 backdrop 为 `null` 的路径 |
 
 没有执行的验证必须在回复中明确说明，不能写成已通过。
 

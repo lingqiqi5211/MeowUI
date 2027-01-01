@@ -18,11 +18,11 @@
 
 | 目标 | 方案 | 页面与状态归属 |
 | --- | --- | --- |
-| 普通 Android 应用 | `meowui` + `rememberMeowPreferenceStore` + `MeowPreferenceProvider` | 调用侧持有 store、key、页面状态和写入结果 |
-| Desktop 应用 | `meowui` + Desktop store 或自定义 `PreferenceStore` | 与 Android 共用页面，平台只替换 store 和窗口入口 |
-| libxposed 设置页 | `meowui-xposed` + `setMeowXposedContent` / `MeowXposedPreferenceHost` | 设置入口管理远程 store，页面仍只依赖公共 API |
-| libxposed Hook 进程 | `meowui-xposed` 的 `libxposed` 包 | 只读写或观察 `PreferenceStore`，不引入 Compose 页面 |
-| 同时提供普通应用和 Xposed 设置页 | 把 key、业务页面和 `MeowAppearance` 映射提取到共享源码 | 两个宿主只保留入口、store 和平台回调差异 |
+| 普通 Android 应用 | `meowui` + 一种主题组合（`meowui-material` 加 `meowui-miuix` 或 `meowui-miuix-glass`）+ 按需扩展 + `rememberMeowPreferenceStore` + `MeowPreferenceProvider` | 调用侧持有 `MeowConfig`、store、key、页面状态和写入结果 |
+| Desktop 应用 | `meowui` + 一种主题组合 + Desktop store 或自定义 `PreferenceStore` | 与 Android 共用页面与 `MeowConfig`，平台只替换 store 和窗口入口 |
+| libxposed 设置页 | `meowui-xposed` + 一种主题组合 + 按需扩展 + `setMeowXposedContent` / `MeowXposedPreferenceHost` | 设置入口管理远程 store，页面仍只依赖公共 API |
+| libxposed Hook 进程 | 仅 `meowui-xposed` 的 `libxposed` 包（无需引入任何主题套件） | 只读取或观察 `PreferenceReader`，不引入 Compose 页面 |
+| 同时提供普通应用和 Xposed 设置页 | 把 key、业务页面和 `MeowConfig` / `MeowAppearance` 提取到共享源码 | 两个宿主只保留入口、store 和平台回调差异 |
 
 RC 阶段所有方案都通过源码级接入，并使用当前仓库固定的 Miuix 快照。不要把 Maven 坐标当成可用依赖，也不要为了解决接入问题复制一套 UI 模块。
 
@@ -34,7 +34,7 @@ RC 阶段所有方案都通过源码级接入，并使用当前仓库固定的 M
 2. **确认设置契约**：列出需要保存的字段，为每个字段定义唯一的 `PreferenceKey`、类型和安全默认值。设置页与 Hook 进程共用 key 名、类型、默认值和 `preferenceName`。
 3. **接通存储**：普通应用建立 `PreferenceStore` 和 `MeowPreferenceProvider`；Xposed 使用库管理的设置入口；Hook 只创建一次运行时 store。先让读写结果可观察，再写页面。
 4. **写共享页面**：页面只接收业务状态、回调和公共类型；用 `MeowPreferencePage`、`MeowPreferenceSection` 和行助手组织内容。每个可见行提供稳定、唯一的 `id`。
-5. **接入主题与外观**：由调用侧组装 `MeowAppearance`，把同一份状态交给 `MeowTheme` 与 `MeowAppearancePage`。已有页面外壳时使用 `MeowAppearanceContent`。
+5. **接入主题与外观**：在宿主入口集中构造 `MeowConfig(material = ..., miuix = ..., color = ..., blur = ..., floatingBar = ...)`（只有三种主题组合，见[主题组合表](../getting-started.md#按需选择模块与设置页依赖)；Glass 组合不用传 `blur`），并同时交给 `rememberMeowAppearanceState(config, keys)` 与 `MeowTheme(appearance, config)`；外观页复用 `MeowAppearancePage`（已有页面外壳时用 `MeowAppearanceContent`）。
 6. **处理结果**：把 `PreferenceWriteResult` 映射成页面可见的失败提示；附加回调只处理业务反应，不重复写 key，也不把点击当作保存成功。
 7. **验证范围**：先编译宿主和相关 source set，再按需求验证 Material 3 Expressive、Miuix、读写失败和系统返回。没有运行过的场景只写“未验证”。
 
@@ -48,25 +48,25 @@ AI 默认只修改调用侧页面、key、store 适配、入口和文档。除�
 
 遇到需求不明确时，先保留现有行为并列出需要确认的产品决定：页面层级、保存时机、取消行为、默认值、错误提示和平台范围。不要用自造 API、未声明的依赖或直接导入 Material/Miuix 私有控件来填补空白。
 
-## 两个入口
+## 两个入口与按需构件
 
 | 入口 | 依赖 | `PreferenceStore` 来源 | 页面代码 |
 | --- | --- | --- | --- |
-| 普通 Android / Desktop 应用 | `meowui` | `rememberMeowPreferenceStore(name)`（Android）或 `rememberMeowPreferenceStore(directory, name)`（Desktop），再交给 `MeowPreferenceProvider` | 同一份 |
-| libxposed 设置页 | `meowui-xposed` | `setMeowXposedContent(preferenceName)`、`MeowXposedActivity` 或 `MeowXposedPreferenceHost` | 同一份 |
+| 普通 Android / Desktop 应用 | `meowui` + 一种主题组合（`meowui-material` 加 `meowui-miuix` 或 `meowui-miuix-glass`）+ 可选扩展（`meowui-color` / `meowui-blur` / `meowui-floating-bar`） | `rememberMeowPreferenceStore(name)`（Android）或 `rememberMeowPreferenceStore(directory, name)`（Desktop），再交给 `MeowPreferenceProvider` | 同一份 |
+| libxposed 设置页 | `meowui-xposed` + 一种主题组合 + 可选扩展 | `setMeowXposedContent(preferenceName)`、`MeowXposedActivity` 或 `MeowXposedPreferenceHost` | 同一份 |
 
-- 当前仓库只有三个库模块：`meowui-core`、`meowui`、`meowui-xposed`。`meowui-core` 由 `meowui` 以 `api` 传递，调用侧不单独声明。
-- **普通应用只引入 `meowui`，不引入 `meowui-xposed`，也不依赖 libxposed。**
+- 仓库提供 10 个发布级模块：`meowui-bom`、`meowui-core`、`meowui`、位于 `themes/` 下的 `meowui-material` / `meowui-miuix` / `meowui-miuix-glass`，以及可选扩展 `meowui-color`、`meowui-blur`、`meowui-floating-bar`、`meowui-xposed`。`meowui-core` 由 `meowui` 以 `api` 传递，调用侧不单独声明。
+- **普通应用不引入 `meowui-xposed`，也不依赖 libxposed；纯 Hook 模块不引入任何 `meowui-material` / `meowui-miuix` 主题套件。**
 - libxposed 接入仅适用于 Android；Desktop 没有也不会模拟 service。
 
-## 单份业务、双风格
+## 单份业务、两种风格
 
-页面、`PreferenceKey`、回调与 Section 只写一份，`MeowTheme(appearance = appearance)` 根据外观状态选择 Material 3 Expressive 或 Miuix 原生实现。调用侧不写风格分支拼界面，也不接收底层私有控件类型。
+页面、`PreferenceKey`、回调与 Section 只写一份，`MeowTheme(appearance = appearance, config = appConfig)` 根据外观状态选择 Material 3 Expressive 或 Miuix。调用侧不写风格分支拼界面，也不接收底层私有控件类型。
 
-外观设置优先复用内置页面。以下为结构示意，`appearance` 和 `onAppearanceChange` 由宿主提供；存储映射的可编译写法见[配方](recipes.md)：
+外观设置优先复用内置页面（内置页面会自动裁剪 `MeowConfig` 未安装的模块能力，并展示各套件通过 `MeowSuiteOption` 开放的差异项）；存储映射的可编译写法见[配方](recipes.md)：
 
 ```kotlin
-MeowTheme(appearance = appearance) {
+MeowTheme(appearance = appearance, config = appConfig) {
     MeowAppearancePage(
         appearance = appearance,
         onAppearanceChange = onAppearanceChange,
@@ -92,11 +92,13 @@ MeowTheme(appearance = appearance) {
 
 | 内容 | 位置 |
 | --- | --- |
-| key、store、写入结果契约 | [`PreferenceStore.kt`](../../meowui-core/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/core/preference/PreferenceStore.kt)、[`PreferenceKey.kt`](../../meowui-core/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/core/preference/PreferenceKey.kt) |
-| key 绑定与 Provider | [`MeowPreferenceBinding.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/preference/MeowPreferenceBinding.kt) |
-| 绑定 key 的组件实现 | [`MeowStoredPreferences.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowStoredPreferences.kt) |
-| 组件与 Section builder | [`MeowPreferences.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowPreferences.kt)、[`MeowPreferenceSectionScope.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowPreferenceSectionScope.kt) |
-| 主题入口 | [`MeowTheme.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/theme/MeowTheme.kt) |
+| 界面风格、套件差异项与 key/store 契约 | [`MeowUiStyle.kt`](../../meowui-core/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/core/MeowUiStyle.kt)、[`MeowSuiteOption.kt`](../../meowui-core/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/core/MeowSuiteOption.kt)、[`PreferenceStore.kt`](../../meowui-core/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/core/preference/PreferenceStore.kt)、[`PreferenceKey.kt`](../../meowui-core/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/core/preference/PreferenceKey.kt) |
+| `MeowConfig` 与主题套件 SPI | [`MeowThemeSuite.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/spi/MeowThemeSuite.kt)、[`MeowExtensions.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/spi/MeowExtensions.kt) |
+| key 绑定、外观绑定与 Provider | [`MeowPreferenceBinding.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/preference/MeowPreferenceBinding.kt)、[`MeowAppearanceBinding.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/preference/MeowAppearanceBinding.kt) |
+| 绑定 key 的组件实现 | [`MeowStoredPreferences.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/preference/MeowStoredPreferences.kt) |
+| 组件与 Section builder | [`MeowPreferenceRows.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/preference/MeowPreferenceRows.kt)、[`MeowPreferenceSection.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/preference/MeowPreferenceSection.kt) |
+| 主题入口与具体套件 | [`MeowTheme.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/theme/MeowTheme.kt)、[`MaterialExpressiveSuite.kt`](../../themes/material/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/theme/material/MaterialExpressiveSuite.kt)、[`MiuixSuite.kt`](../../themes/miuix/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/theme/miuix/MiuixSuite.kt)、[`MiuixGlassSuite.kt`](../../themes/miuix-glass/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/theme/miuix/glass/MiuixGlassSuite.kt) |
+| 可选色彩、模糊与悬浮底栏扩展 | [`MeowColorExtension.kt`](../../meowui-color/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/color/MeowColorExtension.kt)、[`MeowBlurExtension.kt`](../../meowui-blur/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/blur/MeowBlurExtension.kt)、[`MeowFloatingBarExtension.kt`](../../meowui-floating-bar/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/floatingbar/MeowFloatingBarExtension.kt) |
 | Android 本地存储 | [`MeowDataStorePreferenceStore.android.kt`](../../meowui/src/androidMain/kotlin/io/github/lingqiqi5211/meowui/preference/MeowDataStorePreferenceStore.android.kt) |
 | Desktop 本地存储 | [`MeowDataStorePreferenceStore.desktop.kt`](../../meowui/src/desktopMain/kotlin/io/github/lingqiqi5211/meowui/preference/MeowDataStorePreferenceStore.desktop.kt) |
 | Xposed 页面入口 | [`MeowXposed.kt`](../../meowui-xposed/src/main/kotlin/io/github/lingqiqi5211/meowui/xposed/MeowXposed.kt) |

@@ -5,24 +5,35 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import io.github.lingqiqi5211.meowui.core.MeowBuiltInSuiteOptions
+import io.github.lingqiqi5211.meowui.core.MeowSuiteOption
+import io.github.lingqiqi5211.meowui.core.MeowSuiteValues
 import io.github.lingqiqi5211.meowui.core.MeowUiStyle
 import io.github.lingqiqi5211.meowui.core.preference.PreferenceKey
 import io.github.lingqiqi5211.meowui.core.preference.PreferenceReader
 import io.github.lingqiqi5211.meowui.core.preference.PreferenceStore
 import io.github.lingqiqi5211.meowui.core.preference.PreferenceWriteResult
+import io.github.lingqiqi5211.meowui.spi.MeowConfig
 import io.github.lingqiqi5211.meowui.theme.MeowAppearance
 import io.github.lingqiqi5211.meowui.theme.MeowColorSpec
 import io.github.lingqiqi5211.meowui.theme.MeowPaletteStyle
 import io.github.lingqiqi5211.meowui.theme.MeowThemeMode
 
+private val BuiltInOptionKeyNames =
+    setOf(
+        MeowBuiltInSuiteOptions.MaterialAmoledDark.key.name,
+        MeowBuiltInSuiteOptions.MiuixMonetEnabled.key.name,
+        MeowBuiltInSuiteOptions.MiuixGlassEnabled.key.name,
+    )
+
 /**
- * 持久化 [MeowAppearance] 所需的整组 [PreferenceKey]。
+ * 持久化 [MeowAppearance] 核心字段所需的整组 [PreferenceKey]。
  *
- * 枚举字段统一按 `enum.name` 存储（见库内置 R8 规则）；种子色以 ARGB `Int` 存储。
- * 常规场景直接使用 [Default] 或 [prefixed]；已有存量 key 名称的应用可显式传入对应 key。
+ * 各主题套件通过 [MeowSuiteOption] 额外声明的专属差异项自带独立的 [PreferenceKey]，无需在此重复列出。
  */
 @Immutable
 data class MeowAppearanceKeys(
@@ -71,12 +82,11 @@ data class MeowAppearanceKeys(
 }
 
 /**
- * 观察 [keys] 对应的偏好并组装成 [MeowAppearance]。
- *
- * 读取失败或存储中存在未知枚举名时回退到对应 key 的默认值。
+ * 观察 [keys] 及 [config] 中各套件声明的 [MeowSuiteOption] 并组装成 [MeowAppearance]。
  */
 @Composable
 fun rememberMeowAppearanceValue(
+    config: MeowConfig,
     keys: MeowAppearanceKeys = MeowAppearanceKeys.Default,
     store: PreferenceReader? = null,
 ): State<MeowAppearance> {
@@ -93,6 +103,17 @@ fun rememberMeowAppearanceValue(
     val floatingNavigationBar = rememberMeowPreferenceValue(keys.floatingNavigationBarEnabled, store)
     val predictiveBack = rememberMeowPreferenceValue(keys.predictiveBackEnabled, store)
     val interfaceScale = rememberMeowPreferenceValue(keys.interfaceScale, store)
+
+    val extraOptions =
+        remember(config) {
+            config.allDeclaredOptions.filterNot { it.key.name in BuiltInOptionKeyNames }
+        }
+    val extraStates =
+        extraOptions.map { option ->
+            key(option.key.name) {
+                option to rememberUntypedOptionValue(option, store)
+            }
+        }
 
     val defaultStyle = remember(keys.style) { parseEnum(keys.style.defaultValue, MeowUiStyle.MaterialExpressive) }
     val defaultThemeMode = remember(keys.themeMode) { parseEnum(keys.themeMode.defaultValue, MeowThemeMode.System) }
@@ -114,12 +135,21 @@ fun rememberMeowAppearanceValue(
         floatingNavigationBar,
         predictiveBack,
         interfaceScale,
+        extraStates,
         defaultStyle,
         defaultThemeMode,
         defaultPaletteStyle,
         defaultColorSpec,
     ) {
         derivedStateOf {
+            var values =
+                MeowSuiteValues.Empty
+                    .with(MeowBuiltInSuiteOptions.MiuixMonetEnabled, miuixMonet.value)
+                    .with(MeowBuiltInSuiteOptions.MaterialAmoledDark, amoledDark.value)
+                    .with(MeowBuiltInSuiteOptions.MiuixGlassEnabled, miuixGlass.value)
+            for ((option, state) in extraStates) {
+                values = values.withUntyped(option, state.value)
+            }
             MeowAppearance(
                 style = parseEnum(styleName.value, defaultStyle),
                 themeMode = parseEnum(themeModeName.value, defaultThemeMode),
@@ -127,30 +157,27 @@ fun rememberMeowAppearanceValue(
                 seedColor = Color(seedColor.value),
                 paletteStyle = parseEnum(paletteStyleName.value, defaultPaletteStyle),
                 colorSpec = parseEnum(colorSpecName.value, defaultColorSpec),
-                miuixMonetEnabled = miuixMonet.value,
-                amoledDarkEnabled = amoledDark.value,
                 blurEnabled = blur.value,
                 floatingNavigationBarEnabled = floatingNavigationBar.value,
                 predictiveBackEnabled = predictiveBack.value,
                 interfaceScale = interfaceScale.value,
-                miuixGlassEnabled = miuixGlass.value,
+                suiteValues = values,
             )
         }
     }
 }
 
 /**
- * 返回稳定的差量写入函数：只写入相对当前值发生变化的 [MeowAppearance] 字段。
- *
- * 写入结果按字段经由 [onWriteResult] 或最近的 [MeowPreferenceProvider] 回调上报。
+ * 返回稳定的差量写入函数：只写入相对当前值发生变化的 [MeowAppearance] 核心字段及套件专属 [MeowSuiteOption]。
  */
 @Composable
 fun rememberMeowAppearanceWriter(
+    config: MeowConfig,
     keys: MeowAppearanceKeys = MeowAppearanceKeys.Default,
     store: PreferenceStore? = null,
     onWriteResult: ((PreferenceWriteResult) -> Unit)? = null,
 ): (MeowAppearance) -> Unit {
-    val current = rememberMeowAppearanceValue(keys, store)
+    val current = rememberMeowAppearanceValue(config, keys, store)
     val writeStyle = rememberMeowPreferenceWriter(keys.style, store, onWriteResult)
     val writeThemeMode = rememberMeowPreferenceWriter(keys.themeMode, store, onWriteResult)
     val writeDynamicColor = rememberMeowPreferenceWriter(keys.dynamicColor, store, onWriteResult)
@@ -165,6 +192,17 @@ fun rememberMeowAppearanceWriter(
         rememberMeowPreferenceWriter(keys.floatingNavigationBarEnabled, store, onWriteResult)
     val writePredictiveBack = rememberMeowPreferenceWriter(keys.predictiveBackEnabled, store, onWriteResult)
     val writeInterfaceScale = rememberMeowPreferenceWriter(keys.interfaceScale, store, onWriteResult)
+
+    val extraOptions =
+        remember(config) {
+            config.allDeclaredOptions.filterNot { it.key.name in BuiltInOptionKeyNames }
+        }
+    val extraWriters =
+        extraOptions.map { option ->
+            key(option.key.name) {
+                option to rememberUntypedOptionWriter(option, store, onWriteResult)
+            }
+        }
 
     return remember(
         current,
@@ -181,6 +219,7 @@ fun rememberMeowAppearanceWriter(
         writeFloatingNavigationBar,
         writePredictiveBack,
         writeInterfaceScale,
+        extraWriters,
     ) {
         { updated ->
             val previous = current.value
@@ -209,28 +248,38 @@ fun rememberMeowAppearanceWriter(
             if (updated.interfaceScale != previous.interfaceScale) {
                 writeInterfaceScale(updated.interfaceScale)
             }
+            for ((option, writeExtra) in extraWriters) {
+                val updatedVal = updated[option]
+                val previousVal = previous[option]
+                if (updatedVal != previousVal) {
+                    writeExtra(updatedVal)
+                }
+            }
         }
     }
 }
 
 /**
- * 读写一体的 [MeowAppearance] 状态：读取观察 [keys]，赋值按字段差量写回 [PreferenceStore]。
- *
- * 可直接解构传给 `MeowTheme` 与 `MeowAppearancePage`：
- * ```kotlin
- * val (appearance, setAppearance) = rememberMeowAppearanceState()
- * ```
+ * 读写一体的 [MeowAppearance] 状态：自动绑定核心字段与 [config] 中各套件声明的 [MeowSuiteOption]。
  */
 @Composable
 fun rememberMeowAppearanceState(
+    config: MeowConfig,
     keys: MeowAppearanceKeys = MeowAppearanceKeys.Default,
     store: PreferenceStore? = null,
     onWriteResult: ((PreferenceWriteResult) -> Unit)? = null,
 ): MutableState<MeowAppearance> {
-    val observed = rememberMeowAppearanceValue(keys, store)
-    val write = rememberMeowAppearanceWriter(keys, store, onWriteResult)
+    val observed = rememberMeowAppearanceValue(config, keys, store)
+    val write = rememberMeowAppearanceWriter(config, keys, store, onWriteResult)
+    return rememberAppearanceMutableState(observed, write)
+}
 
-    return remember(observed, write) {
+@Composable
+private fun rememberAppearanceMutableState(
+    observed: State<MeowAppearance>,
+    write: (MeowAppearance) -> Unit,
+): MutableState<MeowAppearance> =
+    remember(observed, write) {
         object : MutableState<MeowAppearance> {
             override var value: MeowAppearance
                 get() = observed.value
@@ -241,7 +290,31 @@ fun rememberMeowAppearanceState(
             override fun component2(): (MeowAppearance) -> Unit = write
         }
     }
+
+@Composable
+private fun <T : Any> rememberUntypedOptionValue(
+    option: MeowSuiteOption<T>,
+    store: PreferenceReader?,
+): State<T> = rememberMeowPreferenceValue(option.key, store)
+
+@Suppress("UNCHECKED_CAST")
+@Composable
+private fun <T : Any> rememberUntypedOptionWriter(
+    option: MeowSuiteOption<T>,
+    store: PreferenceStore?,
+    onWriteResult: ((PreferenceWriteResult) -> Unit)?,
+): (Any) -> Unit {
+    val typedWriter = rememberMeowPreferenceWriter(option.key, store, onWriteResult)
+    return remember(typedWriter) {
+        { raw -> typedWriter(raw as T) }
+    }
 }
+
+@Suppress("UNCHECKED_CAST")
+private fun <T : Any> MeowSuiteValues.withUntyped(
+    option: MeowSuiteOption<T>,
+    raw: Any,
+): MeowSuiteValues = with(option, raw as T)
 
 private inline fun <reified E : Enum<E>> parseEnum(
     name: String,

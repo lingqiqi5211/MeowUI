@@ -40,8 +40,8 @@
 
 | 契约 | 源码 | 手册 |
 | --- | --- | --- |
-| `MeowPreferenceSection(modifier, title, content)`：`content` 是普通 builder，不是 Composable | [`MeowPreferences.kt:220`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowPreferences.kt) | [设置分组](../components.md#设置分组) |
-| `item` / `preference` / `info` / `action` / `switch` / `checkbox` / `slider` / `choice` / `textInput` 的行助手 | [`MeowPreferenceSectionScope.kt:30`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowPreferenceSectionScope.kt) | [行助手](../components.md#行助手) |
+| `MeowPreferenceSection(modifier, title, content)`：`content` 是普通 builder，不是 Composable | [`MeowPreferenceSection.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/preference/MeowPreferenceSection.kt) | [设置分组](../components.md#设置分组) |
+| `item` / `preference` / `info` / `action` / `switch` / `checkbox` / `slider` / `choice` / `multiChoice` / `textInput` 的行助手 | [`MeowPreferenceSection.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/preference/MeowPreferenceSection.kt) | [行助手](../components.md#行助手) |
 
 必须成立：
 
@@ -54,14 +54,15 @@
 
 | 功能族 | 绑定 key 的实现 | 受控实现 | 手册 |
 | --- | --- | --- | --- |
-| Switch | [`MeowStoredPreferences.kt:20`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowStoredPreferences.kt) | [`MeowPreferences.kt:395`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowPreferences.kt) | [Switch](../components.md#switch) |
-| Checkbox | [`MeowStoredPreferences.kt:49`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowStoredPreferences.kt) | [`MeowPreferences.kt:431`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowPreferences.kt) | [Checkbox](../components.md#checkbox) |
-| Slider | [`MeowStoredPreferences.kt:78`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowStoredPreferences.kt) | [`MeowPreferences.kt:468`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowPreferences.kt) | [Slider](../components.md#slider) |
-| Popup / 单选 | [`MeowStoredPreferences.kt:143`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowStoredPreferences.kt) | [`MeowPreferences.kt:639`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowPreferences.kt) | [Popup / Dropdown / Spinner](../components.md#popup--dropdown--spinner) |
-| Text input | [`MeowStoredPreferences.kt:173`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowStoredPreferences.kt) | [`MeowPreferences.kt:694`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowPreferences.kt) | [Text input](../components.md#text-input) |
-| Info | — | [`MeowPreferences.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowPreferences.kt) | [Info](../components.md#info) |
-| Action | — | [`MeowPreferences.kt:341`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowPreferences.kt) | [Action](../components.md#action) |
-| Button | — | [`MeowPreferences.kt:742`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowPreferences.kt) | [Button](../components.md#button) |
+| Switch | [`MeowStoredPreferences.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/preference/MeowStoredPreferences.kt) | [`MeowPreferenceRows.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/preference/MeowPreferenceRows.kt) | [Switch](../components.md#switch) |
+| Checkbox | [`MeowStoredPreferences.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/preference/MeowStoredPreferences.kt) | [`MeowPreferenceRows.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/preference/MeowPreferenceRows.kt) | [Checkbox](../components.md#checkbox) |
+| Slider | [`MeowStoredPreferences.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/preference/MeowStoredPreferences.kt) | [`MeowPreferenceRows.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/preference/MeowPreferenceRows.kt) | [Slider](../components.md#slider) |
+| Popup / 单选 | [`MeowStoredPreferences.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/preference/MeowStoredPreferences.kt) | [`MeowPreferenceRows.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/preference/MeowPreferenceRows.kt) | [Popup / Dropdown / Spinner](../components.md#popup--dropdown--spinner) |
+| MultiChoice | [`MeowStoredPreferences.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/preference/MeowStoredPreferences.kt) | [`MeowPreferenceRows.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/preference/MeowPreferenceRows.kt) | [Popup / Dropdown / Spinner](../components.md#popup--dropdown--spinner) |
+| Text input | [`MeowStoredPreferences.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/preference/MeowStoredPreferences.kt) | [`MeowPreferenceRows.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/preference/MeowPreferenceRows.kt) | [Text input](../components.md#text-input) |
+| Info | — | [`MeowPreferenceRows.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/preference/MeowPreferenceRows.kt) | [Info](../components.md#info) |
+| Action | — | [`MeowPreferenceRows.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/preference/MeowPreferenceRows.kt) | [Action](../components.md#action) |
+| Button | — | [`MeowPreferenceRows.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/preference/MeowPreferenceRows.kt) | [Button](../components.md#button) |
 
 必须成立：
 
@@ -88,16 +89,16 @@
 - 连接状态为 `Connecting`、`Connected`、`Disconnected(cause)`。Provider 在 `Connecting` 时不组合页面；`Disconnected` 时 key 绑定组件自动禁用。内置 DataStore 的底层 `read` 在首次加载前仍可返回默认值，写入等待加载结果；Xposed 没有同样的等待保证，无可用后端时返回 `NotConnected`。Provider 外的直接读取仍须自行判断连接状态。
 - 普通应用的 DataStore 入口是单进程的：同一文件不要再由另一个 DataStore delegate 打开。平台工厂管理实例；直接创建适配器时由应用管理 scope，同一 DataStore 仅一个适配器，所有写入经适配器执行，scope 取消后拒绝写入。
 
-源码：[`PreferenceStore.kt`](../../meowui-core/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/core/preference/PreferenceStore.kt)、[`MeowStoredPreferences.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowStoredPreferences.kt)。手册：[写入结果](../xposed.md#写入结果)、[连接状态](../xposed.md#连接状态)、[Tip](../components.md#tip)。
+源码：[`PreferenceStore.kt`](../../meowui-core/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/core/preference/PreferenceStore.kt)、[`MeowStoredPreferences.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/preference/MeowStoredPreferences.kt)。手册：[写入结果](../xposed.md#写入结果)、[连接状态](../xposed.md#连接状态)、[Tip](../components.md#tip)。
 
 ## 6. 页面与主题
 
 | 契约 | 源码 | 手册 |
 | --- | --- | --- |
-| `MeowTheme(style, darkTheme, dynamicColor, seedColor, paletteStyle, dimensions, content)` | [`MeowTheme.kt:213`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/theme/MeowTheme.kt) | [一次编写，两套 UI](../getting-started.md#一次编写两套-ui) |
-| `MeowTheme(appearance, dimensions, content)` 用统一 `MeowAppearance` | [`MeowTheme.kt:242`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/theme/MeowTheme.kt) | [外观设置页](../components.md#外观设置页) |
-| `MeowPreferencePage(title, …, content)` 顶栏 + 可滚动设置内容 | [`MeowPreferencePage.kt:14`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowPreferencePage.kt) | [Preference page](../components.md#preference-page) |
-| `MeowTip(message, …)` / `MeowTip(…, content)`：支持结构化正文与可选关闭 | [`MeowTip.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowTip.kt) | [Tip](../components.md#tip) |
+| `MeowTheme(appearance, config, dimensions, content)` 主题入口，`config` 必填；另有 `MeowTheme(style = …, config = …)` | [`MeowTheme.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/theme/MeowTheme.kt)、[`MeowThemeSuite.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/spi/MeowThemeSuite.kt) | [外观设置页](../components.md#外观设置页) |
+| `MeowAppearancePage` / `MeowAppearanceContent`：按 `MeowConfig` 自动裁剪能力并渲染套件差异项 | [`MeowAppearancePage.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/appearance/MeowAppearancePage.kt) | [外观设置页](../components.md#外观设置页) |
+| `MeowPreferencePage(title, …, content)` 顶栏 + 可滚动设置内容 | [`MeowPreferencePage.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/preference/MeowPreferencePage.kt) | [Preference page](../components.md#preference-page) |
+| `MeowTip(message, …)` / `MeowTip(…, content)` + `MeowText`：支持结构化正文与可选关闭 | [`MeowTip.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/feedback/MeowTip.kt)、[`MeowText.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/feedback/MeowText.kt) | [Tip](../components.md#tip) |
 
 必须成立：
 
@@ -141,16 +142,17 @@ AI 生成调用侧代码时，交付前应按这个顺序自检：
 
 ## 9. 其他功能族
 
-固定顶层导航可用 [`MeowNavigationScaffold`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowNavigationScaffold.kt) 组合外壳、底栏（或 `navigationRail`）与分页。`items` 非空，页面标题由 `MeowNavigationItem.pageTitle` 覆盖 `label`；`subtitle` 与 `actionItems` 按当前 `page` 动态返回；状态按索引保存，不支持动态重排。`overlayContent` 在分页外只组合一次。页面内容使用外壳间距；`MeowPreferenceScreen` 自动读取，不能再重复添加。需要外部控制页码时继续使用底层 API。
+固定顶层导航可用 [`MeowNavigationScaffold`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/navigation/MeowNavigationScaffold.kt) 组合外壳、底栏（或 `navigationRail`）与分页。`items` 非空，页面标题由 `MeowNavigationItem.pageTitle` 覆盖 `label`；`subtitle` 与 `actionItems` 按当前 `page` 动态返回；状态按索引保存，不支持动态重排。`overlayContent` 在分页外只组合一次。页面内容使用外壳间距；`MeowPreferenceScreen` 自动读取，不能再重复添加。需要外部控制页码时继续使用底层 API。
 
 | 功能族 | 源码 | 手册 |
 | --- | --- | --- |
-| Dialog（Alert / 单选 / 多选 / 文本 / Loading） | [`MeowDialogs.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowDialogs.kt) | [Dialog](../components.md#dialog) |
-| 顶栏与图标菜单 | [`MeowTopBar.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowTopBar.kt) | [顶栏图标与菜单 Popup](../components.md#顶栏图标与菜单-popup) |
-| Tab / 底栏 / 导航分页 | [`MeowNavigation.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowNavigation.kt)、[`MeowNavigationPager.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowNavigationPager.kt) | [Tab](../components.md#tab)、[普通与悬浮底栏](../components.md#普通与悬浮底栏) |
-| 页面栈 | [`MeowNavHost.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowNavHost.kt) | [页面栈](../components.md#页面栈) |
-| 搜索 | [`MeowSearchBar.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowSearchBar.kt) | [搜索框](../components.md#搜索框) |
-| Bottom Sheet / 卡片 / 自适应布局 | [`MeowBottomSheet.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowBottomSheet.kt)、[`MeowCard.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowCard.kt)、[`MeowAdaptiveLayout.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowAdaptiveLayout.kt) | [Bottom Sheet](../components.md#bottom-sheet)、[内容卡片](../components.md#内容卡片)、[自适应布局](../components.md#自适应布局) |
-| Snackbar / 下拉刷新 | [`MeowSnackbar.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowSnackbar.kt)、[`MeowFeedback.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowFeedback.kt) | [Snackbar](../components.md#snackbar)、[下拉刷新](../components.md#下拉刷新) |
+| Dialog（Alert / 单选 / 多选 / 文本 / Loading） | [`MeowDialogs.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/overlay/MeowDialogs.kt) | [Dialog](../components.md#dialog) |
+| 顶栏与图标菜单 | [`MeowTopBar.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/layout/MeowTopBar.kt) | [顶栏图标与菜单 Popup](../components.md#顶栏图标与菜单-popup) |
+| Tab / 底栏 / 导航分页 | [`MeowNavigation.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/navigation/MeowNavigation.kt)、[`MeowNavigationPager.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/navigation/MeowNavigationPager.kt)、[`MeowFloatingBarExtension.kt`](../../meowui-floating-bar/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/floatingbar/MeowFloatingBarExtension.kt) | [Tab](../components.md#tab)、[普通与悬浮底栏](../components.md#普通与悬浮底栏) |
+| 页面栈 | [`MeowNavHost.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/navigation/MeowNavHost.kt) | [页面栈](../components.md#页面栈) |
+| 搜索 | [`MeowSearchBar.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/overlay/MeowSearchBar.kt) | [搜索框](../components.md#搜索框) |
+| Bottom Sheet / 卡片 / 自适应布局 | [`MeowBottomSheet.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/overlay/MeowBottomSheet.kt)、[`MeowCard.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/feedback/MeowCard.kt)、[`MeowAdaptiveLayout.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/layout/MeowAdaptiveLayout.kt) | [Bottom Sheet](../components.md#bottom-sheet)、[内容卡片](../components.md#内容卡片)、[自适应布局](../components.md#自适应布局) |
+| Snackbar / 下拉刷新 / 空状态 | [`MeowSnackbar.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/feedback/MeowSnackbar.kt)、[`MeowPullToRefresh.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/layout/MeowPullToRefresh.kt)、[`MeowEmptyState.kt`](../../meowui/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/feedback/MeowEmptyState.kt) | [Snackbar](../components.md#snackbar)、[下拉刷新](../components.md#下拉刷新) |
+| 取色器与调色盘（可选 `:meowui-color`） | [`MeowColorPicker.kt`](../../meowui-color/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowColorPicker.kt)、[`MeowColorPalette.kt`](../../meowui-color/src/commonMain/kotlin/io/github/lingqiqi5211/meowui/component/MeowColorPalette.kt) | [取色窗口](../components.md#取色窗口)、[调色盘](../components.md#调色盘) |
 
 这一族同样受上面七节约束：稳定 key、单一点击语义、状态由调用侧持有、写入失败可见。
