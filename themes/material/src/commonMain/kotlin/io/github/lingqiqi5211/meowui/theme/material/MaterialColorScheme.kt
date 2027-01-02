@@ -1,16 +1,13 @@
 package io.github.lingqiqi5211.meowui.theme.material
 
 import androidx.compose.material3.ColorScheme
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import io.github.lingqiqi5211.meowui.spi.MeowColorExtension
 import io.github.lingqiqi5211.meowui.spi.MeowMaterialRoles
 import io.github.lingqiqi5211.meowui.theme.MeowColorSpec
 import io.github.lingqiqi5211.meowui.theme.MeowPaletteStyle
 import io.github.lingqiqi5211.meowui.theme.effectiveColorSettings
-import io.github.lingqiqi5211.meowui.theme.rememberMeowColorTransition
 
 /**
  * 解析 Material 3 配色方案：
@@ -110,119 +107,3 @@ internal fun ColorScheme.amoledBackground(amoled: Boolean): ColorScheme =
             surfaceContainer = Color.Black,
         )
     }
-
-/**
- * 对 [ColorScheme] 全部 48 个角色做单进度平滑弹簧过渡，首帧直接取目标值。
- */
-@Composable
-internal fun ColorScheme.animateAsState(): ColorScheme {
-    val animated = rememberMeowColorTransition(remember(this) { toColorList() })
-    return remember(animated) { animated.toColorScheme() }
-}
-
-private fun ColorScheme.toColorList(): List<Color> =
-    listOf(
-        primary,
-        onPrimary,
-        primaryContainer,
-        onPrimaryContainer,
-        inversePrimary,
-        secondary,
-        onSecondary,
-        secondaryContainer,
-        onSecondaryContainer,
-        tertiary,
-        onTertiary,
-        tertiaryContainer,
-        onTertiaryContainer,
-        background,
-        onBackground,
-        surface,
-        onSurface,
-        surfaceVariant,
-        onSurfaceVariant,
-        surfaceTint,
-        inverseSurface,
-        inverseOnSurface,
-        error,
-        onError,
-        errorContainer,
-        onErrorContainer,
-        outline,
-        outlineVariant,
-        scrim,
-        surfaceBright,
-        surfaceDim,
-        surfaceContainer,
-        surfaceContainerHigh,
-        surfaceContainerHighest,
-        surfaceContainerLow,
-        surfaceContainerLowest,
-        primaryFixed,
-        primaryFixedDim,
-        onPrimaryFixed,
-        onPrimaryFixedVariant,
-        secondaryFixed,
-        secondaryFixedDim,
-        onSecondaryFixed,
-        onSecondaryFixedVariant,
-        tertiaryFixed,
-        tertiaryFixedDim,
-        onTertiaryFixed,
-        onTertiaryFixedVariant,
-    )
-
-private fun List<Color>.toColorScheme(): ColorScheme {
-    var index = 0
-    fun next(): Color = this[index++]
-    return ColorScheme(
-        primary = next(),
-        onPrimary = next(),
-        primaryContainer = next(),
-        onPrimaryContainer = next(),
-        inversePrimary = next(),
-        secondary = next(),
-        onSecondary = next(),
-        secondaryContainer = next(),
-        onSecondaryContainer = next(),
-        tertiary = next(),
-        onTertiary = next(),
-        tertiaryContainer = next(),
-        onTertiaryContainer = next(),
-        background = next(),
-        onBackground = next(),
-        surface = next(),
-        onSurface = next(),
-        surfaceVariant = next(),
-        onSurfaceVariant = next(),
-        surfaceTint = next(),
-        inverseSurface = next(),
-        inverseOnSurface = next(),
-        error = next(),
-        onError = next(),
-        errorContainer = next(),
-        onErrorContainer = next(),
-        outline = next(),
-        outlineVariant = next(),
-        scrim = next(),
-        surfaceBright = next(),
-        surfaceDim = next(),
-        surfaceContainer = next(),
-        surfaceContainerHigh = next(),
-        surfaceContainerHighest = next(),
-        surfaceContainerLow = next(),
-        surfaceContainerLowest = next(),
-        primaryFixed = next(),
-        primaryFixedDim = next(),
-        onPrimaryFixed = next(),
-        onPrimaryFixedVariant = next(),
-        secondaryFixed = next(),
-        secondaryFixedDim = next(),
-        onSecondaryFixed = next(),
-        onSecondaryFixedVariant = next(),
-        tertiaryFixed = next(),
-        tertiaryFixedDim = next(),
-        onTertiaryFixed = next(),
-        onTertiaryFixedVariant = next(),
-    )
-}
