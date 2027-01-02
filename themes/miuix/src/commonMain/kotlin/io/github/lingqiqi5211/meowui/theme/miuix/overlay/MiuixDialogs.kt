@@ -190,35 +190,52 @@ internal fun MiuixTextInputDialogContent(
         title = title,
         onDismissRequest = onDismissRequest,
     ) {
+        val glass = currentActiveGlass()
         Column(modifier = Modifier.fillMaxWidth()) {
-            MiuixTextField(
-                value = value,
-                onValueChange = onValueChange,
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .then(fieldModifier),
-                colors =
-                    MiuixTextFieldDefaults.textFieldColors(
-                        labelColor =
-                            if (validationError == null) {
-                                MeowTheme.colors.onSurfaceVariant
-                            } else {
-                                MeowTheme.colors.error
-                            },
-                        borderColor =
-                            if (validationError == null) {
-                                MeowTheme.colors.primary
-                            } else {
-                                MeowTheme.colors.error
-                            },
-                    ),
-                label = placeholder,
-                useLabelAsPlaceholder = true,
-                singleLine = singleLine,
-                minLines = minLines,
-                maxLines = maxLines,
-            )
+            if (glass != null) {
+                glass.TextField(
+                    value = value,
+                    onValueChange = onValueChange,
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .then(fieldModifier),
+                    placeholder = placeholder,
+                    isError = validationError != null,
+                    singleLine = singleLine,
+                    minLines = minLines,
+                    maxLines = maxLines,
+                )
+            } else {
+                MiuixTextField(
+                    value = value,
+                    onValueChange = onValueChange,
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .then(fieldModifier),
+                    colors =
+                        MiuixTextFieldDefaults.textFieldColors(
+                            labelColor =
+                                if (validationError == null) {
+                                    MeowTheme.colors.onSurfaceVariant
+                                } else {
+                                    MeowTheme.colors.error
+                                },
+                            borderColor =
+                                if (validationError == null) {
+                                    MeowTheme.colors.primary
+                                } else {
+                                    MeowTheme.colors.error
+                                },
+                        ),
+                    label = placeholder,
+                    useLabelAsPlaceholder = true,
+                    singleLine = singleLine,
+                    minLines = minLines,
+                    maxLines = maxLines,
+                )
+            }
             validationError?.let {
                 Spacer(Modifier.height(8.dp))
                 MiuixText(

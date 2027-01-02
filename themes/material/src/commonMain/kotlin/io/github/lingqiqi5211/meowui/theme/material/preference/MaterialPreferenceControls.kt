@@ -63,69 +63,72 @@ internal fun MaterialSwitchPreferenceImpl(
 ) {
     val haptics = rememberMeowHaptics()
     val interactionSource = remember { MutableInteractionSource() }
+    val movableLeading = rememberMovableOptionalSlot(leading)
     val updateChecked: (Boolean) -> Unit = { newValue ->
         haptics.toggled(newValue)
         onCheckedChange(newValue)
     }
 
-    MaterialSegmentedListItem(
-        onClick = { updateChecked(!checked) },
-        shapes = materialPreferenceItemShapes(),
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .semantics(mergeDescendants = true) {
-                    role = Role.Switch
-                    toggleableState = if (checked) ToggleableState.On else ToggleableState.Off
-                },
-        enabled = enabled,
-        leadingContent = leading,
-        interactionSource = interactionSource,
-        trailingContent = {
-            MaterialSwitch(
-                checked = checked,
-                onCheckedChange = null,
-                modifier = Modifier.clearAndSetSemantics {},
-                enabled = enabled,
-                interactionSource = interactionSource,
-                colors =
-                    SwitchDefaults.colors(
-                        checkedIconColor = MaterialTheme.colorScheme.primary,
-                        uncheckedIconColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        disabledCheckedThumbColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.38f),
-                        disabledCheckedTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
-                        disabledCheckedIconColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
-                        disabledUncheckedThumbColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.38f),
-                        disabledUncheckedTrackColor =
-                            MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.12f),
-                        disabledUncheckedBorderColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
-                        disabledUncheckedIconColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    ),
-                thumbContent =
-                    if (checked || enabled) {
-                        {
-                            MaterialIcon(
-                                imageVector = if (checked) Icons.Filled.Check else Icons.Filled.Close,
-                                contentDescription = null,
-                                modifier = Modifier.size(SwitchDefaults.IconSize),
-                            )
-                        }
-                    } else {
-                        null
+    MaterialSegmentedThemeSyncScope {
+        MaterialSegmentedListItem(
+            onClick = { updateChecked(!checked) },
+            shapes = materialPreferenceItemShapes(),
+            modifier =
+                modifier
+                    .fillMaxWidth()
+                    .semantics(mergeDescendants = true) {
+                        role = Role.Switch
+                        toggleableState = if (checked) ToggleableState.On else ToggleableState.Off
                     },
-            )
-        },
-        supportingContent =
-            summary?.takeIf(String::isNotBlank)?.let { text ->
-                { MaterialPreferenceSupportingText(text) }
+            enabled = enabled,
+            leadingContent = movableLeading,
+            interactionSource = interactionSource,
+            trailingContent = {
+                MaterialSwitch(
+                    checked = checked,
+                    onCheckedChange = null,
+                    modifier = Modifier.clearAndSetSemantics {},
+                    enabled = enabled,
+                    interactionSource = interactionSource,
+                    colors =
+                        SwitchDefaults.colors(
+                            checkedIconColor = MaterialTheme.colorScheme.primary,
+                            uncheckedIconColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            disabledCheckedThumbColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.38f),
+                            disabledCheckedTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+                            disabledCheckedIconColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+                            disabledUncheckedThumbColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.38f),
+                            disabledUncheckedTrackColor =
+                                MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.12f),
+                            disabledUncheckedBorderColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+                            disabledUncheckedIconColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        ),
+                    thumbContent =
+                        if (checked || enabled) {
+                            {
+                                MaterialIcon(
+                                    imageVector = if (checked) Icons.Filled.Check else Icons.Filled.Close,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize),
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                )
             },
-        verticalAlignment = Alignment.CenterVertically,
-        colors = materialPreferenceItemColors(),
-    ) {
-        MaterialPreferenceHeadline(
-            text = title,
-            hasSupportingContent = !summary.isNullOrBlank(),
-        )
+            supportingContent =
+                summary?.takeIf(String::isNotBlank)?.let { text ->
+                    { MaterialPreferenceSupportingText(text) }
+                },
+            verticalAlignment = Alignment.CenterVertically,
+            colors = materialPreferenceItemColors(),
+        ) {
+            MaterialPreferenceHeadline(
+                text = title,
+                hasSupportingContent = !summary.isNullOrBlank(),
+            )
+        }
     }
 }
 
@@ -141,34 +144,37 @@ internal fun MaterialCheckboxPreferenceImpl(
     leading: (@Composable () -> Unit)?,
 ) {
     val haptics = rememberMeowHaptics()
-    MaterialSegmentedListItem(
-        checked = checked,
-        onCheckedChange = { newValue ->
-            haptics.toggled(newValue)
-            onCheckedChange(newValue)
-        },
-        shapes = materialPreferenceItemShapes(),
-        modifier = modifier.fillMaxWidth(),
-        enabled = enabled,
-        leadingContent = leading,
-        trailingContent = {
-            MaterialCheckbox(
-                checked = checked,
-                onCheckedChange = null,
-                enabled = enabled,
-            )
-        },
-        supportingContent =
-            summary?.takeIf(String::isNotBlank)?.let { text ->
-                { MaterialPreferenceSupportingText(text) }
+    val movableLeading = rememberMovableOptionalSlot(leading)
+    MaterialSegmentedThemeSyncScope {
+        MaterialSegmentedListItem(
+            checked = checked,
+            onCheckedChange = { newValue ->
+                haptics.toggled(newValue)
+                onCheckedChange(newValue)
             },
-        verticalAlignment = Alignment.CenterVertically,
-        colors = materialPreferenceItemColors(),
-    ) {
-        MaterialPreferenceHeadline(
-            text = title,
-            hasSupportingContent = !summary.isNullOrBlank(),
-        )
+            shapes = materialPreferenceItemShapes(),
+            modifier = modifier.fillMaxWidth(),
+            enabled = enabled,
+            leadingContent = movableLeading,
+            trailingContent = {
+                MaterialCheckbox(
+                    checked = checked,
+                    onCheckedChange = null,
+                    enabled = enabled,
+                )
+            },
+            supportingContent =
+                summary?.takeIf(String::isNotBlank)?.let { text ->
+                    { MaterialPreferenceSupportingText(text) }
+                },
+            verticalAlignment = Alignment.CenterVertically,
+            colors = materialPreferenceItemColors(),
+        ) {
+            MaterialPreferenceHeadline(
+                text = title,
+                hasSupportingContent = !summary.isNullOrBlank(),
+            )
+        }
     }
 }
 
@@ -192,6 +198,8 @@ internal fun MaterialSliderPreferenceImpl(
 ) {
     val haptics = rememberMeowHaptics()
     val sliderHaptic = rememberSliderHaptic(value, valueRange)
+    val sliderState = rememberMeowSliderState(value, steps, valueRange)
+    sliderState.value = value
     val snap: (Float) -> Float = { newValue ->
         val span = valueRange.endInclusive - valueRange.start
         if (snapToDefault && defaultValue != null && steps == 0 &&
@@ -225,8 +233,6 @@ internal fun MaterialSliderPreferenceImpl(
                 MaterialPreferenceSupportingText(it, bottomPadding = false)
             }
             Spacer(Modifier.height(12.dp))
-            val sliderState = rememberMeowSliderState(value, steps, valueRange)
-            sliderState.value = value
             MeowMaterialSlider(
                 state = sliderState,
                 onValueChange = { rawValue ->
@@ -289,25 +295,27 @@ internal fun MaterialSliderPreferenceImpl(
             )
         }
     }
-    if (onClick != null) {
-        MaterialSegmentedListItem(
-            onClick = onClick,
-            shapes = materialPreferenceItemShapes(),
-            modifier = modifier.fillMaxWidth(),
-            enabled = enabled,
-            supportingContent = supportingContent,
-            colors = materialPreferenceItemColors(),
-            content = headline,
-        )
-    } else {
-        MaterialSegmentedListItem(
-            shapes = materialPreferenceItemShapes(),
-            modifier = modifier.fillMaxWidth(),
-            enabled = enabled,
-            supportingContent = supportingContent,
-            colors = materialPreferenceItemColors(),
-            content = headline,
-        )
+    MaterialSegmentedThemeSyncScope {
+        if (onClick != null) {
+            MaterialSegmentedListItem(
+                onClick = onClick,
+                shapes = materialPreferenceItemShapes(),
+                modifier = modifier.fillMaxWidth(),
+                enabled = enabled,
+                supportingContent = supportingContent,
+                colors = materialPreferenceItemColors(),
+                content = headline,
+            )
+        } else {
+            MaterialSegmentedListItem(
+                shapes = materialPreferenceItemShapes(),
+                modifier = modifier.fillMaxWidth(),
+                enabled = enabled,
+                supportingContent = supportingContent,
+                colors = materialPreferenceItemColors(),
+                content = headline,
+            )
+        }
     }
 }
 

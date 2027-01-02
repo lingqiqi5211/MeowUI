@@ -1,14 +1,20 @@
 package io.github.lingqiqi5211.meowui.component
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.navigationevent.NavigationEventDispatcher
 import androidx.navigationevent.NavigationEventDispatcherOwner
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import io.github.lingqiqi5211.meowui.spi.LocalMeowOverlayRailHost
+import io.github.lingqiqi5211.meowui.spi.LocalMeowRailPrimaryRoute
 import io.github.lingqiqi5211.meowui.spi.LocalMeowThemeSuite
 import io.github.lingqiqi5211.meowui.theme.MeowTheme
 
@@ -21,12 +27,15 @@ fun <T : Any> MeowNavHost(
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
     predictiveBackEnabled: Boolean = true,
+    instantTransition: Boolean = false,
     content: @Composable (T) -> Unit,
 ) {
     require(backStack.isNotEmpty()) { "backStack must not be empty" }
     val suite = LocalMeowThemeSuite.current
     val pageColor = MeowTheme.colors.page
     val owner = rememberNavHostDispatcherOwner(enabled = onBack != null)
+    val rootRoute = backStack.first()
+    val topRoute = backStack.last()
 
     CompositionLocalProvider(LocalNavigationEventDispatcherOwner provides owner) {
         suite.navigation.NavHostDisplay(
@@ -35,8 +44,32 @@ fun <T : Any> MeowNavHost(
             onBack = onBack,
             predictiveBackEnabled = predictiveBackEnabled,
             pageColor = pageColor,
-            content = content,
-        )
+            instantTransition = instantTransition,
+        ) { route ->
+            val isTopRoute = route == topRoute
+            val isTopRouteState = rememberUpdatedState(isTopRoute)
+            val parentRailHost = LocalMeowOverlayRailHost.current
+            // 非栈顶路由冻结悬浮侧栏边距并移出无障碍树，避免在二级页变形侧栏或滚动时把底层整个分页壳一并重排与排序。
+            val routeRailHost =
+                parentRailHost?.let { host ->
+                    remember(host) { host.whenHidden { !isTopRouteState.value } }
+                }
+            val parentPageVisible = LocalMeowPageVisible.current
+            CompositionLocalProvider(
+                LocalMeowPageVisible provides (parentPageVisible && isTopRoute),
+                LocalMeowRailPrimaryRoute provides (route == rootRoute),
+                LocalMeowOverlayRailHost provides routeRailHost,
+            ) {
+                Box(
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .then(if (!isTopRoute) Modifier.clearAndSetSemantics {} else Modifier),
+                ) {
+                    content(route)
+                }
+            }
+        }
     }
 }
 

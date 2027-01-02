@@ -3,13 +3,26 @@ package io.github.lingqiqi5211.meowui.theme.material
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.captionBar
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SheetValue
+import androidx.compose.material3.Surface as MaterialSurface
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -20,11 +33,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.lingqiqi5211.meowui.component.MeowAlertStyle
+import io.github.lingqiqi5211.meowui.component.rememberMeowHaptics
 import io.github.lingqiqi5211.meowui.spi.MeowOverlayRenderer
 import io.github.lingqiqi5211.meowui.theme.MeowTheme
 import androidx.compose.material3.ModalBottomSheet as MaterialModalBottomSheet
@@ -229,13 +244,16 @@ internal object MaterialOverlayRenderer : MeowOverlayRenderer {
         val sheetState =
             rememberBottomSheetState(
                 initialValue = SheetValue.Hidden,
-                enabledValues =
-                    if (fullHeight) {
-                        setOf(SheetValue.Hidden, SheetValue.Expanded)
-                    } else {
-                        SheetValue.entries.toSet()
-                    },
+                // 对齐上游 Miuix/Glass：打开直接展开至自然高度（最高到顶部安全区），避免大屏被半高截断。
+                enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
             )
+        val scrollState = rememberScrollState()
+        val haptics = rememberMeowHaptics()
+        val scrollEndHaptic = remember(haptics) { MaterialScrollEndHapticConnection(haptics) }
+        val bottomInsets =
+            WindowInsets.navigationBars
+                .union(WindowInsets.captionBar)
+                .only(WindowInsetsSides.Bottom)
         var visible by remember { mutableStateOf(show) }
         LaunchedEffect(show) {
             if (show) {
@@ -250,6 +268,9 @@ internal object MaterialOverlayRenderer : MeowOverlayRenderer {
                 onDismissRequest = onDismissRequest,
                 modifier = modifier,
                 sheetState = sheetState,
+                sheetMaxWidth = BottomSheetDefaults.SheetMaxWidth,
+                dragHandle = { MaterialBottomSheetDragHandle() },
+                contentWindowInsets = { WindowInsets.safeDrawing.only(WindowInsetsSides.Top) },
             ) {
                 MaterialBottomSheetHeader(
                     title = title,
@@ -259,12 +280,19 @@ internal object MaterialOverlayRenderer : MeowOverlayRenderer {
                 Column(
                     modifier =
                         Modifier
-                            .then(if (fullHeight) Modifier.weight(1f) else Modifier)
-                            .padding(
-                                start = MeowTheme.dimensions.pageHorizontalPadding,
-                                end = MeowTheme.dimensions.pageHorizontalPadding,
-                                bottom = MeowTheme.dimensions.pageHorizontalPadding,
-                            ),
+                            .fillMaxWidth()
+                            .then(
+                                if (fullHeight) {
+                                    Modifier.fillMaxHeight()
+                                } else {
+                                    Modifier
+                                        .nestedScroll(scrollEndHaptic)
+                                        .verticalScroll(scrollState)
+                                },
+                            ).padding(horizontal = MeowTheme.dimensions.pageHorizontalPadding)
+                            .windowInsetsPadding(bottomInsets)
+                            .imePadding()
+                            .padding(bottom = BottomSheetBottomPadding),
                     content = content,
                 )
             }
@@ -292,7 +320,6 @@ internal object MaterialOverlayRenderer : MeowOverlayRenderer {
         surfaceAlpha: () -> Float,
         glassProgress: () -> Float,
         glassCancelAlpha: () -> Float,
-        glassCoverAlpha: () -> Float,
         content: @Composable ColumnScope.() -> Unit,
     ) {
         MaterialExpandedSearchOverlay(
@@ -313,43 +340,56 @@ internal object MaterialOverlayRenderer : MeowOverlayRenderer {
 }
 
 @Composable
+private fun MaterialBottomSheetDragHandle() {
+    Box(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        MaterialSurface(
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+            shape = MaterialTheme.shapes.extraLarge,
+        ) {
+            Box(Modifier.size(width = 32.dp, height = 4.dp))
+        }
+    }
+}
+
+@Composable
 private fun MaterialBottomSheetHeader(
     title: String,
     startAction: (@Composable () -> Unit)?,
     endAction: (@Composable () -> Unit)?,
 ) {
     if (title.isBlank() && startAction == null && endAction == null) return
+    val hasActions = startAction != null || endAction != null
 
-    Row(
+    Box(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+                .padding(horizontal = MeowTheme.dimensions.pageHorizontalPadding)
+                .padding(top = 6.dp, bottom = 12.dp),
     ) {
-        Box(
-            modifier = Modifier.weight(1f),
-            contentAlignment = Alignment.CenterStart,
-        ) {
+        Box(modifier = Modifier.align(Alignment.CenterStart)) {
             startAction?.invoke()
         }
-        if (title.isBlank()) {
-            Spacer(Modifier.weight(2f))
-        } else {
+        if (title.isNotBlank()) {
             MaterialText(
                 text = title,
-                modifier = Modifier.weight(2f),
+                modifier =
+                    Modifier
+                        .align(Alignment.Center)
+                        .padding(horizontal = if (hasActions) 48.dp else 0.dp),
                 style = MaterialTheme.typography.titleLarge,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Box(
-            modifier = Modifier.weight(1f),
-            contentAlignment = Alignment.CenterEnd,
-        ) {
+        Box(modifier = Modifier.align(Alignment.CenterEnd)) {
             endAction?.invoke()
         }
     }
 }
+
+private val BottomSheetBottomPadding = 16.dp

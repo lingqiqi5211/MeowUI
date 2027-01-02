@@ -14,6 +14,18 @@ enum class MeowThemeMode {
     Dark,
 }
 
+/** 底部栏 / 侧边栏切换主导航页时的过渡动画。 */
+enum class MeowNavigationTransition {
+    /** 无动画，立即切到目标页（闪现）。 */
+    Instant,
+
+    /** 淡出跳转再淡入（缓变）。 */
+    Fade,
+
+    /** 沿分页轴以弹簧滑过中间页到达目标页（对齐上游 Miuix 经过动画）。 */
+    Slide,
+}
+
 /** 生成主题色时采用的 Material color specification。 */
 enum class MeowColorSpec {
     Spec2021,
@@ -43,6 +55,7 @@ class MeowAppearance internal constructor(
     val floatingNavigationBarEnabled: Boolean,
     val predictiveBackEnabled: Boolean,
     val interfaceScale: Float,
+    val navigationTransition: MeowNavigationTransition,
     val suiteValues: MeowSuiteValues,
 ) {
     constructor(
@@ -59,6 +72,7 @@ class MeowAppearance internal constructor(
         predictiveBackEnabled: Boolean = true,
         interfaceScale: Float = 1f,
         miuixGlassEnabled: Boolean = false,
+        navigationTransition: MeowNavigationTransition = MeowNavigationTransition.Slide,
     ) : this(
         style = style,
         themeMode = themeMode,
@@ -70,6 +84,7 @@ class MeowAppearance internal constructor(
         floatingNavigationBarEnabled = floatingNavigationBarEnabled,
         predictiveBackEnabled = predictiveBackEnabled,
         interfaceScale = interfaceScale,
+        navigationTransition = navigationTransition,
         suiteValues =
             MeowSuiteValues.Empty
                 .with(MeowBuiltInSuiteOptions.MiuixMonetEnabled, miuixMonetEnabled)
@@ -110,6 +125,7 @@ class MeowAppearance internal constructor(
         predictiveBackEnabled: Boolean = this.predictiveBackEnabled,
         interfaceScale: Float = this.interfaceScale,
         miuixGlassEnabled: Boolean = this.miuixGlassEnabled,
+        navigationTransition: MeowNavigationTransition = this.navigationTransition,
         suiteValues: MeowSuiteValues = this.suiteValues,
     ): MeowAppearance {
         var resolvedValues = suiteValues
@@ -133,6 +149,7 @@ class MeowAppearance internal constructor(
             floatingNavigationBarEnabled = floatingNavigationBarEnabled,
             predictiveBackEnabled = predictiveBackEnabled,
             interfaceScale = interfaceScale,
+            navigationTransition = navigationTransition,
             suiteValues = resolvedValues,
         )
     }
@@ -150,6 +167,7 @@ class MeowAppearance internal constructor(
             floatingNavigationBarEnabled == other.floatingNavigationBarEnabled &&
             predictiveBackEnabled == other.predictiveBackEnabled &&
             interfaceScale == other.interfaceScale &&
+            navigationTransition == other.navigationTransition &&
             suiteValues == other.suiteValues
     }
 
@@ -164,6 +182,7 @@ class MeowAppearance internal constructor(
         result = 31 * result + floatingNavigationBarEnabled.hashCode()
         result = 31 * result + predictiveBackEnabled.hashCode()
         result = 31 * result + interfaceScale.hashCode()
+        result = 31 * result + navigationTransition.hashCode()
         result = 31 * result + suiteValues.hashCode()
         return result
     }
@@ -173,7 +192,7 @@ class MeowAppearance internal constructor(
             "seedColor=$seedColor, paletteStyle=$paletteStyle, colorSpec=$colorSpec, " +
             "blurEnabled=$blurEnabled, floatingNavigationBarEnabled=$floatingNavigationBarEnabled, " +
             "predictiveBackEnabled=$predictiveBackEnabled, interfaceScale=$interfaceScale, " +
-            "suiteValues=$suiteValues)"
+            "navigationTransition=$navigationTransition, suiteValues=$suiteValues)"
 }
 
 object MeowAppearanceDefaults {

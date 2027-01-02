@@ -18,10 +18,13 @@ expect fun meowSystemSeedColor(): Color
 @InternalMeowUiApi
 expect val meowPlatformBlurSupported: Boolean
 
-/** 让状态栏与导航栏前景亮暗跟随主题。Desktop 没有系统栏，实现为 no-op。 */
+/** 让状态栏与导航栏前景亮暗及窗口底色跟随主题。Desktop 没有系统栏，实现为 no-op。 */
 @InternalMeowUiApi
 @Composable
-expect fun MeowSystemBarAppearanceEffect(darkTheme: Boolean)
+expect fun MeowSystemBarAppearanceEffect(
+    darkTheme: Boolean,
+    backgroundColor: Color = Color.Unspecified,
+)
 
 /** 预测式返回是否是当前平台的系统特性。Android 14 起有；Desktop 不显示这个开关。 */
 @InternalMeowUiApi

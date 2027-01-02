@@ -49,7 +49,6 @@ import io.github.lingqiqi5211.meowui.theme.miuix.navigation.MiuixNavigationRende
 import io.github.lingqiqi5211.meowui.theme.miuix.overlay.MiuixOverlayRenderer
 import io.github.lingqiqi5211.meowui.theme.miuix.preference.MiuixPreferenceRenderer
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
-import top.yukonga.miuix.kmp.theme.Colors as MiuixColors
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeColorSpec
 import top.yukonga.miuix.kmp.theme.ThemeController
@@ -66,12 +65,16 @@ private val MiuixShapes =
 internal data class MiuixRuntimeState(
     val overscrollBounce: Boolean = true,
     val activeGlass: MiuixGlassHooks? = null,
+    val configuredGlass: MiuixGlassHooks? = null,
 )
 
 internal val LocalMiuixRuntimeState = compositionLocalOf { MiuixRuntimeState() }
 
 @Composable
 internal fun currentActiveGlass(): MiuixGlassHooks? = LocalMiuixRuntimeState.current.activeGlass
+
+@Composable
+internal fun currentConfiguredGlass(): MiuixGlassHooks? = LocalMiuixRuntimeState.current.configuredGlass
 
 @Composable
 @InternalMeowUiApi
@@ -163,12 +166,13 @@ constructor(
             } else {
                 appearance.seedColor
             }
+        // 使用 System/MonetSystem 搭配 isDark 控制深浅色，保持 LocalColorSchemeMode（staticCompositionLocalOf）
+        // 在深浅切换时不变化，避免触发 MiuixTheme 根级全树重组。
         val colorSchemeMode =
-            when {
-                !monetEnabled && darkTheme -> ColorSchemeMode.Dark
-                !monetEnabled -> ColorSchemeMode.Light
-                darkTheme -> ColorSchemeMode.MonetDark
-                else -> ColorSchemeMode.MonetLight
+            if (monetEnabled) {
+                ColorSchemeMode.MonetSystem
+            } else {
+                ColorSchemeMode.System
             }
         val settings = effectiveColorSettings(appearance.paletteStyle, appearance.colorSpec)
         val miuixPaletteStyle = settings.miuixPalette()
@@ -187,17 +191,17 @@ constructor(
         val activeGlass = glass?.takeIf { it.isGlassActive(appearance, blurActive) }
         val overscrollBounce = appearance[MiuixSuiteOptions.OverscrollBounce]
         val runtimeState =
-            remember(overscrollBounce, activeGlass) {
+            remember(overscrollBounce, activeGlass, glass) {
                 MiuixRuntimeState(
                     overscrollBounce = overscrollBounce,
                     activeGlass = activeGlass,
+                    configuredGlass = glass,
                 )
             }
 
         MiuixTheme(controller = controller) {
-            val animatedColors = MiuixTheme.colorScheme.animateAsState()
             MiuixThemeTokensScope(
-                animatedColors = animatedColors,
+                darkTheme = darkTheme,
                 dimensions = dimensions,
                 runtimeState = runtimeState,
                 tokenTransform = tokenTransform,
@@ -289,74 +293,100 @@ constructor(
 
 @Composable
 private fun MiuixThemeTokensScope(
-    animatedColors: MiuixColors,
+    darkTheme: Boolean,
     dimensions: MeowDimensions,
     runtimeState: MiuixRuntimeState,
     tokenTransform: ((MeowColorScheme) -> MeowColorScheme)?,
     content: @Composable () -> Unit,
 ) {
-    MiuixTheme(colors = animatedColors) {
-        val colors = MiuixTheme.colorScheme
-        val status = meowStatusColors(LocalMeowDarkTheme.current)
-        val typography = MiuixTheme.textStyles
-        val meowTypography =
-            remember(
-                typography.title2,
-                typography.subtitle,
-                typography.main,
-                typography.body2,
-                typography.button,
-            ) {
-                MeowTypography(
-                    pageTitle = typography.title2,
-                    sectionTitle = typography.subtitle,
-                    title = typography.main,
-                    summary = typography.body2,
-                    value = typography.body2,
-                    button = typography.button,
-                )
-            }
-        val baseScheme =
-            MeowColorScheme(
-                primary = colors.primary,
-                onPrimary = colors.onPrimary,
-                background = colors.background,
-                onBackground = colors.onBackground,
-                surface = colors.surface,
-                onSurface = colors.onSurface,
-                surfaceVariant = colors.surfaceContainer,
-                onSurfaceVariant = colors.onSurfaceVariantSummary,
-                outline = colors.outline,
-                divider = colors.dividerLine,
-                error = colors.error,
-                onError = colors.onError,
-                primaryContainer = colors.primaryContainer,
-                onPrimaryContainer = colors.onPrimaryContainer,
-                secondaryContainer = colors.secondaryContainer,
-                onSecondaryContainer = colors.onSecondaryContainer,
-                tertiaryContainer = colors.tertiaryContainer,
-                onTertiaryContainer = colors.onTertiaryContainer,
-                errorContainer = colors.errorContainer,
-                onErrorContainer = colors.onErrorContainer,
-                surfaceContainerHighest = colors.surfaceContainerHighest,
-                onSurfaceContainerHighest = colors.onSurfaceContainerHighest,
-                page = colors.surface,
-                successContainer = status.successContainer,
-                onSuccessContainer = status.onSuccessContainer,
-                warningContainer = status.warningContainer,
-                onWarningContainer = status.onWarningContainer,
-            )
-        val resolvedScheme = tokenTransform?.invoke(baseScheme) ?: baseScheme
-
-        CompositionLocalProvider(LocalMiuixRuntimeState provides runtimeState) {
-            ProvideMeowTokens(
-                colors = resolvedScheme,
-                typography = meowTypography,
-                shapes = MiuixShapes,
-                dimensions = dimensions,
-                content = content,
+    val colors = MiuixTheme.colorScheme
+    val status = meowStatusColors(darkTheme)
+    val typography = MiuixTheme.textStyles
+    val meowTypography =
+        remember(
+            typography.title2,
+            typography.subtitle,
+            typography.main,
+            typography.body2,
+            typography.button,
+        ) {
+            MeowTypography(
+                pageTitle = typography.title2,
+                sectionTitle = typography.subtitle,
+                title = typography.main,
+                summary = typography.body2,
+                value = typography.body2,
+                button = typography.button,
             )
         }
+    val resolvedScheme =
+        remember(
+            colors.primary,
+            colors.onPrimary,
+            colors.background,
+            colors.onBackground,
+            colors.surface,
+            colors.onSurface,
+            colors.surfaceContainer,
+            colors.onSurfaceVariantSummary,
+            colors.outline,
+            colors.dividerLine,
+            colors.error,
+            colors.onError,
+            colors.primaryContainer,
+            colors.onPrimaryContainer,
+            colors.secondaryContainer,
+            colors.onSecondaryContainer,
+            colors.tertiaryContainer,
+            colors.onTertiaryContainer,
+            colors.errorContainer,
+            colors.onErrorContainer,
+            colors.surfaceContainerHighest,
+            colors.onSurfaceContainerHighest,
+            status,
+            tokenTransform,
+        ) {
+            val baseScheme =
+                MeowColorScheme(
+                    primary = colors.primary,
+                    onPrimary = colors.onPrimary,
+                    background = colors.background,
+                    onBackground = colors.onBackground,
+                    surface = colors.surface,
+                    onSurface = colors.onSurface,
+                    surfaceVariant = colors.surfaceContainer,
+                    onSurfaceVariant = colors.onSurfaceVariantSummary,
+                    outline = colors.outline,
+                    divider = colors.dividerLine,
+                    error = colors.error,
+                    onError = colors.onError,
+                    primaryContainer = colors.primaryContainer,
+                    onPrimaryContainer = colors.onPrimaryContainer,
+                    secondaryContainer = colors.secondaryContainer,
+                    onSecondaryContainer = colors.onSecondaryContainer,
+                    tertiaryContainer = colors.tertiaryContainer,
+                    onTertiaryContainer = colors.onTertiaryContainer,
+                    errorContainer = colors.errorContainer,
+                    onErrorContainer = colors.onErrorContainer,
+                    surfaceContainerHighest = colors.surfaceContainerHighest,
+                    onSurfaceContainerHighest = colors.onSurfaceContainerHighest,
+                    page = colors.surface,
+                    successContainer = status.successContainer,
+                    onSuccessContainer = status.onSuccessContainer,
+                    warningContainer = status.warningContainer,
+                    onWarningContainer = status.onWarningContainer,
+                )
+            tokenTransform?.invoke(baseScheme) ?: baseScheme
+        }
+
+    CompositionLocalProvider(LocalMiuixRuntimeState provides runtimeState) {
+        ProvideMeowTokens(
+            colors = resolvedScheme,
+            typography = meowTypography,
+            shapes = MiuixShapes,
+            dimensions = dimensions,
+            content = content,
+        )
     }
 }
 

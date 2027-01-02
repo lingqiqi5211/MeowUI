@@ -36,7 +36,10 @@ actual fun MeowPlatformBackHandler(
 
 @InternalMeowUiApi
 @Composable
-actual fun MeowSystemBarAppearanceEffect(darkTheme: Boolean) = Unit
+actual fun MeowSystemBarAppearanceEffect(
+    darkTheme: Boolean,
+    backgroundColor: Color,
+) = Unit
 
 @InternalMeowUiApi
 @Composable

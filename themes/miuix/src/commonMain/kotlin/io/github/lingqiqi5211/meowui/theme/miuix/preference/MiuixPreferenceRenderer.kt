@@ -1,7 +1,5 @@
 package io.github.lingqiqi5211.meowui.theme.miuix.preference
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.VectorConverter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,21 +13,17 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.lingqiqi5211.meowui.component.MeowPreferenceSectionEntry
+import io.github.lingqiqi5211.meowui.component.meowScaffoldScroll
+import io.github.lingqiqi5211.meowui.spi.LocalMeowScrollContext
 import io.github.lingqiqi5211.meowui.spi.MeowPreferenceRenderer
 import io.github.lingqiqi5211.meowui.theme.MeowDimensions
 import io.github.lingqiqi5211.meowui.theme.MeowTheme
@@ -39,13 +33,12 @@ import top.yukonga.miuix.kmp.basic.Button as MiuixButton
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.basic.CardDefaults as MiuixCardDefaults
 import top.yukonga.miuix.kmp.basic.Checkbox as MiuixCheckbox
+import top.yukonga.miuix.kmp.basic.ScrollBehavior as MiuixTopAppBarScrollBehavior
 import top.yukonga.miuix.kmp.basic.SmallTitle as MiuixSmallTitle
 import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
-
-private const val UnmeasuredSectionHeight = -1
 
 private val SectionTitleMargin =
     PaddingValues(
@@ -70,13 +63,34 @@ internal object MiuixPreferenceRenderer : MeowPreferenceRenderer {
     ) {
         val scrollState = rememberScrollState()
         val bounce = currentOverscrollBounce()
+        val scrollBehavior =
+            LocalMeowScrollContext.current.nativeScrollBehavior as? MiuixTopAppBarScrollBehavior
+        val onOverscrollChanged: ((Float) -> Unit)? =
+            remember(scrollBehavior) {
+                scrollBehavior?.let { behavior ->
+                    { offset: Float -> behavior.state.overscrollOffset = offset }
+                }
+            }
         Column(
             modifier =
                 modifier
                     .scrollEndHaptic()
-                    .then(if (bounce) Modifier.overScrollVertical() else Modifier)
+                    .then(
+                        if (bounce) {
+                            Modifier.overScrollVertical(onOffsetChanged = onOverscrollChanged)
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .meowScaffoldScroll()
                     .fillMaxSize()
-                    .verticalScroll(scrollState)
+                    .then(
+                        if (bounce) {
+                            Modifier.verticalScroll(scrollState, overscrollEffect = null)
+                        } else {
+                            Modifier.verticalScroll(scrollState)
+                        },
+                    )
                     .padding(mergedPadding),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             content = content,
@@ -98,10 +112,7 @@ internal object MiuixPreferenceRenderer : MeowPreferenceRenderer {
             }
             val cardColors = MiuixCardDefaults.defaultColors(color = meowMiuixCardContainerColor())
             MiuixCard(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .animateSectionHeight(),
+                modifier = Modifier.fillMaxWidth(),
                 insideMargin = PaddingValues(0.dp),
                 colors = cardColors,
             ) {
@@ -135,12 +146,14 @@ internal object MiuixPreferenceRenderer : MeowPreferenceRenderer {
         val topCorner = if (index == 0) MiuixCardDefaults.CornerRadius else 0.dp
         val bottomCorner = if (index == count - 1) MiuixCardDefaults.CornerRadius else 0.dp
         val shape =
-            RoundedCornerShape(
-                topStart = topCorner,
-                topEnd = topCorner,
-                bottomStart = bottomCorner,
-                bottomEnd = bottomCorner,
-            )
+            remember(topCorner, bottomCorner) {
+                RoundedCornerShape(
+                    topStart = topCorner,
+                    topEnd = topCorner,
+                    bottomStart = bottomCorner,
+                    bottomEnd = bottomCorner,
+                )
+            }
         val backgroundColor = meowMiuixCardContainerColor()
         Box(
             modifier =
@@ -333,28 +346,4 @@ internal object MiuixPreferenceRenderer : MeowPreferenceRenderer {
             )
         }
     }
-}
-
-@Composable
-private fun Modifier.animateSectionHeight(): Modifier {
-    var measured by remember { mutableIntStateOf(UnmeasuredSectionHeight) }
-    val height = remember { Animatable(UnmeasuredSectionHeight, Int.VectorConverter) }
-    LaunchedEffect(measured) {
-        if (measured == UnmeasuredSectionHeight) return@LaunchedEffect
-        if (height.value == UnmeasuredSectionHeight) {
-            height.snapTo(measured)
-        } else {
-            height.animateTo(measured)
-        }
-    }
-    return this
-        .clipToBounds()
-        .layout { measurable, constraints ->
-            val placeable = measurable.measure(constraints)
-            if (measured != placeable.height) measured = placeable.height
-            val resolved =
-                height.value.takeIf { it != UnmeasuredSectionHeight }
-                    ?: placeable.height
-            layout(placeable.width, resolved) { placeable.place(0, 0) }
-        }
 }

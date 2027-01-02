@@ -3,14 +3,8 @@ package io.github.lingqiqi5211.meowui.component
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
@@ -23,8 +17,9 @@ import androidx.compose.ui.layout.positionInWindow
 import io.github.lingqiqi5211.meowui.spi.LocalMeowBackdropHandle
 import io.github.lingqiqi5211.meowui.spi.LocalMeowBottomBarInset
 import io.github.lingqiqi5211.meowui.spi.LocalMeowConfig
-import io.github.lingqiqi5211.meowui.spi.LocalMeowContentBackgroundBackdropHandle
+import io.github.lingqiqi5211.meowui.spi.LocalMeowDeferRailStartInset
 import io.github.lingqiqi5211.meowui.spi.LocalMeowOverlayHost
+import io.github.lingqiqi5211.meowui.spi.LocalMeowOverlayRailHost
 import io.github.lingqiqi5211.meowui.spi.LocalMeowScaffoldContentPadding
 import io.github.lingqiqi5211.meowui.spi.LocalMeowScaffoldEffect
 import io.github.lingqiqi5211.meowui.spi.LocalMeowScrollContext
@@ -33,6 +28,7 @@ import io.github.lingqiqi5211.meowui.spi.MeowBackdropHandle
 import io.github.lingqiqi5211.meowui.spi.MeowBlurExtension
 import io.github.lingqiqi5211.meowui.spi.MeowBottomBarInset
 import io.github.lingqiqi5211.meowui.spi.MeowOverlayHostState
+import io.github.lingqiqi5211.meowui.spi.MeowOverlayRailHostState
 import io.github.lingqiqi5211.meowui.theme.MeowBlur
 import io.github.lingqiqi5211.meowui.theme.MeowTheme
 
@@ -77,27 +73,38 @@ fun MeowScaffold(
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val blurExt = if (MeowBlur.isBlurActive()) LocalMeowConfig.current.blur else null
-    val backdrop = blurExt?.rememberBackdrop()
+    val pageColor = MeowTheme.colors.page
+    val backdrop = blurExt?.rememberBackdrop(pageColor)
     val overlayHost = remember { MeowOverlayHostState() }
     val bottomBarInset = remember { MeowBottomBarInset() }
     val suite = LocalMeowThemeSuite.current
+    val ancestorOverlayRailHost = LocalMeowOverlayRailHost.current
+    val useLocalOverlayRail =
+        navigationRail != null &&
+            ancestorOverlayRailHost == null &&
+            suite.navigation.usesOverlayNavigationRail()
+    val overlayRailHost =
+        ancestorOverlayRailHost
+            ?: if (useLocalOverlayRail) remember { MeowOverlayRailHostState() } else null
 
     CompositionLocalProvider(
         LocalMeowScaffoldEffect provides effect,
         LocalMeowBackdropHandle provides backdrop,
         LocalMeowOverlayHost provides overlayHost,
+        LocalMeowOverlayRailHost provides overlayRailHost,
         LocalMeowBottomBarInset provides bottomBarInset,
     ) {
         Box(
             modifier =
                 modifier
                     .fillMaxSize()
+                    .background(pageColor)
                     .onGloballyPositioned {
                         overlayHost.positionInWindow = it.positionInWindow()
                         overlayHost.widthPx = it.size.width
                     },
         ) {
-            MeowSideRailRow(navigationRail) {
+            val scaffoldBody: @Composable () -> Unit = {
                 suite.layout.Scaffold(
                     title = title,
                     subtitle = subtitle,
@@ -114,15 +121,26 @@ fun MeowScaffold(
                     backContentDescription = backContentDescription,
                     backdrop = backdrop,
                     glassSearchExpanded = overlayHost.glassSearchExpanded,
+                    overlayNavigationRail = if (useLocalOverlayRail) navigationRail else null,
                 ) { paddingValues ->
                     MeowScaffoldContent(
                         paddingValues = paddingValues,
                         backdrop = backdrop,
                         blurExt = blurExt,
                         effect = effect,
+                        overlayRailHost = overlayRailHost,
                         content = content,
                     )
                 }
+            }
+            if (navigationRail != null && !useLocalOverlayRail) {
+                suite.navigation.PersistentRailHost(
+                    rail = navigationRail,
+                    modifier = Modifier.fillMaxSize(),
+                    content = scaffoldBody,
+                )
+            } else {
+                scaffoldBody()
             }
             overlayHost.content?.invoke()
         }
@@ -135,15 +153,10 @@ private fun MeowScaffoldContent(
     backdrop: MeowBackdropHandle?,
     blurExt: MeowBlurExtension?,
     effect: MeowScaffoldEffect,
+    overlayRailHost: MeowOverlayRailHostState?,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val pageColor = MeowTheme.colors.page
-    val contentBackgroundBackdrop =
-        if (backdrop != null && blurExt != null) {
-            blurExt.rememberBackdrop()
-        } else {
-            null
-        }
     Box(
         modifier =
             Modifier
@@ -157,45 +170,24 @@ private fun MeowScaffoldContent(
                 ).background(pageColor)
                 .then(effect.contentModifier),
     ) {
-        if (contentBackgroundBackdrop != null && blurExt != null) {
-            Box(
-                modifier =
-                    blurExt
-                        .captureBackdrop(Modifier.matchParentSize(), contentBackgroundBackdrop)
-                        .background(pageColor),
-            )
-        }
-        CompositionLocalProvider(
-            LocalMeowScaffoldContentPadding provides paddingValues,
-            LocalMeowBackdropHandle provides null,
-            LocalMeowContentBackgroundBackdropHandle provides contentBackgroundBackdrop,
-        ) {
-            content(paddingValues)
-        }
-    }
-}
-
-@Composable
-private fun MeowSideRailRow(
-    navigationRail: (@Composable () -> Unit)?,
-    content: @Composable () -> Unit,
-) {
-    if (navigationRail == null) {
-        content()
-        return
-    }
-    Row(modifier = Modifier.fillMaxSize()) {
-        navigationRail()
         Box(
             modifier =
                 Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .consumeWindowInsets(
-                        WindowInsets.safeDrawing.only(WindowInsetsSides.Start),
+                    .fillMaxSize()
+                    .then(
+                        if (overlayRailHost != null && !LocalMeowDeferRailStartInset.current) {
+                            Modifier.windowInsetsPadding(overlayRailHost.startInsets)
+                        } else {
+                            Modifier
+                        },
                     ),
         ) {
-            content()
+            CompositionLocalProvider(
+                LocalMeowScaffoldContentPadding provides paddingValues,
+                LocalMeowBackdropHandle provides null,
+            ) {
+                content(paddingValues)
+            }
         }
     }
 }

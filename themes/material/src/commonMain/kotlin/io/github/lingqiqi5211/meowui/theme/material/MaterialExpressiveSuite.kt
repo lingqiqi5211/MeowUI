@@ -1,13 +1,21 @@
 package io.github.lingqiqi5211.meowui.theme.material
 
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.snap
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.graphics.Color
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import io.github.lingqiqi5211.meowui.component.MeowAppearanceLabels
 import io.github.lingqiqi5211.meowui.component.MeowAppearanceOptions
 import io.github.lingqiqi5211.meowui.component.MeowPreferenceSectionScope
@@ -104,15 +112,47 @@ class MaterialExpressiveSuite(
                     colorExtension = colorExtension,
                 )
             }
-        val colorScheme = baseColorScheme.animateAsState()
+        // 后台预热相反深浅模式的 MD3 色表（48 个 HCT 对比度色阶），首次切深浅直接命中缓存。
+        if (colorExtension != null) {
+            LaunchedEffect(keyColor, darkTheme, appearance.paletteStyle, appearance.colorSpec, colorExtension) {
+                withContext(Dispatchers.Default) {
+                    resolveMaterial3ColorScheme(
+                        seedColor = keyColor,
+                        isDark = !darkTheme,
+                        paletteStyle = appearance.paletteStyle,
+                        colorSpec = appearance.colorSpec,
+                        isAmoled = false,
+                        colorExtension = colorExtension,
+                    )
+                }
+            }
+        }
         val useExpressiveMotion = appearance[MaterialSuiteOptions.ExpressiveMotion]
         val motionScheme =
             remember(useExpressiveMotion) {
-                if (useExpressiveMotion) MotionScheme.expressive() else MotionScheme.standard()
+                ThemeSwitchSnapMotionScheme(
+                    if (useExpressiveMotion) MotionScheme.expressive() else MotionScheme.standard(),
+                )
             }
+        // Material3 1.5 的 SegmentedListItem、ToggleButton、Checkbox、TopAppBar、NavigationItem 均读取
+        // MotionScheme.defaultEffectsSpec / fastEffectsSpec 过渡色彩；切深浅色或 AMOLED 纯黑时
+        // 在当帧切为 snap()，避免列表落后页面背景一拍，同时保持节点树不拆建、两帧后恢复完整 Expressive 动效。
+        val colorModeKey = (if (darkTheme) 2 else 0) or (if (amoledDark) 1 else 0)
+        val lastColorModeKey = remember { intArrayOf(colorModeKey) }
+        if (lastColorModeKey[0] != colorModeKey) {
+            lastColorModeKey[0] = colorModeKey
+            motionScheme.snapEffects = true
+        }
+        LaunchedEffect(colorModeKey, motionScheme) {
+            if (motionScheme.snapEffects) {
+                withFrameNanos {}
+                withFrameNanos {}
+                motionScheme.snapEffects = false
+            }
+        }
 
         MaterialExpressiveTheme(
-            colorScheme = colorScheme,
+            colorScheme = baseColorScheme,
             motionScheme = motionScheme,
         ) {
             val colors = MaterialTheme.colorScheme
@@ -138,44 +178,49 @@ class MaterialExpressiveSuite(
                         dialog = shapes.extraLarge,
                     )
                 }
-            val baseMeowColors =
-                MeowColorScheme(
-                    primary = colors.primary,
-                    onPrimary = colors.onPrimary,
-                    background = colors.background,
-                    onBackground = colors.onBackground,
-                    surface = colors.surface,
-                    onSurface = colors.onSurface,
-                    surfaceVariant = colors.surfaceContainer,
-                    onSurfaceVariant = colors.onSurfaceVariant,
-                    outline = colors.outline,
-                    divider = colors.outlineVariant,
-                    error = colors.error,
-                    onError = colors.onError,
-                    primaryContainer = colors.primaryContainer,
-                    onPrimaryContainer = colors.onPrimaryContainer,
-                    secondaryContainer = colors.secondaryContainer,
-                    onSecondaryContainer = colors.onSecondaryContainer,
-                    tertiaryContainer = colors.tertiaryContainer,
-                    onTertiaryContainer = colors.onTertiaryContainer,
-                    errorContainer = colors.errorContainer,
-                    onErrorContainer = colors.onErrorContainer,
-                    surfaceContainerHighest = colors.surfaceContainerHighest,
-                    onSurfaceContainerHighest = colors.onSurface,
-                    page = colors.surfaceContainer,
-                    successContainer = status.successContainer,
-                    onSuccessContainer = status.onSuccessContainer,
-                    warningContainer = status.warningContainer,
-                    onWarningContainer = status.onWarningContainer,
+            val resolvedColors =
+                remember(colors, status, tokenTransform) {
+                    val baseMeowColors =
+                        MeowColorScheme(
+                            primary = colors.primary,
+                            onPrimary = colors.onPrimary,
+                            background = colors.background,
+                            onBackground = colors.onBackground,
+                            surface = colors.surface,
+                            onSurface = colors.onSurface,
+                            surfaceVariant = colors.surfaceContainer,
+                            onSurfaceVariant = colors.onSurfaceVariant,
+                            outline = colors.outline,
+                            divider = colors.outlineVariant,
+                            error = colors.error,
+                            onError = colors.onError,
+                            primaryContainer = colors.primaryContainer,
+                            onPrimaryContainer = colors.onPrimaryContainer,
+                            secondaryContainer = colors.secondaryContainer,
+                            onSecondaryContainer = colors.onSecondaryContainer,
+                            tertiaryContainer = colors.tertiaryContainer,
+                            onTertiaryContainer = colors.onTertiaryContainer,
+                            errorContainer = colors.errorContainer,
+                            onErrorContainer = colors.onErrorContainer,
+                            surfaceContainerHighest = colors.surfaceContainerHighest,
+                            onSurfaceContainerHighest = colors.onSurface,
+                            page = colors.surfaceContainer,
+                            successContainer = status.successContainer,
+                            onSuccessContainer = status.onSuccessContainer,
+                            warningContainer = status.warningContainer,
+                            onWarningContainer = status.onWarningContainer,
+                        )
+                    tokenTransform?.invoke(baseMeowColors) ?: baseMeowColors
+                }
+            CompositionLocalProvider(LocalMaterialColorModeKey provides colorModeKey) {
+                ProvideMeowTokens(
+                    colors = resolvedColors,
+                    typography = meowTypography,
+                    shapes = meowShapes,
+                    dimensions = dimensions,
+                    content = content,
                 )
-            val resolvedColors = tokenTransform?.invoke(baseMeowColors) ?: baseMeowColors
-            ProvideMeowTokens(
-                colors = resolvedColors,
-                typography = meowTypography,
-                shapes = meowShapes,
-                dimensions = dimensions,
-                content = content,
-            )
+            }
         }
     }
 
@@ -245,4 +290,29 @@ class MaterialExpressiveSuite(
     }
 
     override fun createSnackbarDriver(): MeowSnackbarDriver = MaterialSnackbarDriver()
+}
+
+internal val LocalMaterialColorModeKey = compositionLocalOf { 0 }
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Stable
+private class ThemeSwitchSnapMotionScheme(
+    private val delegate: MotionScheme,
+) : MotionScheme {
+    var snapEffects: Boolean = false
+
+    override fun <T> defaultSpatialSpec(): FiniteAnimationSpec<T> = delegate.defaultSpatialSpec()
+
+    override fun <T> fastSpatialSpec(): FiniteAnimationSpec<T> = delegate.fastSpatialSpec()
+
+    override fun <T> slowSpatialSpec(): FiniteAnimationSpec<T> = delegate.slowSpatialSpec()
+
+    override fun <T> defaultEffectsSpec(): FiniteAnimationSpec<T> =
+        if (snapEffects) snap() else delegate.defaultEffectsSpec()
+
+    override fun <T> fastEffectsSpec(): FiniteAnimationSpec<T> =
+        if (snapEffects) snap() else delegate.fastEffectsSpec()
+
+    override fun <T> slowEffectsSpec(): FiniteAnimationSpec<T> =
+        if (snapEffects) snap() else delegate.slowEffectsSpec()
 }

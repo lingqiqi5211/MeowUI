@@ -353,6 +353,7 @@ internal abstract class TestThemeSuite(
         backContentDescription: String,
         backdrop: MeowBackdropHandle?,
         glassSearchExpanded: Boolean,
+        overlayNavigationRail: (@Composable () -> Unit)?,
         content: @Composable (PaddingValues) -> Unit,
     ) {
         Column(modifier = Modifier.fillMaxSize().background(MeowTheme.colors.page)) {
@@ -517,6 +518,7 @@ internal abstract class TestThemeSuite(
         onBack: (() -> Unit)?,
         predictiveBackEnabled: Boolean,
         pageColor: Color,
+        instantTransition: Boolean,
         content: @Composable (T) -> Unit,
     ) {
         val stateHolder = rememberSaveableStateHolder()
@@ -601,6 +603,9 @@ internal abstract class TestThemeSuite(
         expandContentDescription: String,
         collapseContentDescription: String,
         header: (@Composable ColumnScope.() -> Unit)?,
+        secondaryItems: List<MeowNavigationItem>,
+        selectedSecondaryIndex: Int,
+        onSelectSecondaryItem: ((Int) -> Unit)?,
     ) {
         val width = if (state?.isExpanded == true) expandedRailWidth else collapsedRailWidth
         Column(modifier = modifier.width(width).background(MeowTheme.colors.surface)) {
@@ -1257,7 +1262,6 @@ internal abstract class TestThemeSuite(
         surfaceAlpha: () -> Float,
         glassProgress: () -> Float,
         glassCancelAlpha: () -> Float,
-        glassCoverAlpha: () -> Float,
         content: @Composable ColumnScope.() -> Unit,
     ) {
         Column(modifier = Modifier.fillMaxSize().background(MeowTheme.colors.page).padding(top = topInset)) {

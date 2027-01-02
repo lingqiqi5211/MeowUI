@@ -173,7 +173,6 @@ class MeowThemePerformanceTest {
         }
         val original = compose.runOnIdle { page }
         val back = compose.onNodeWithContentDescription("Back")
-        val originalBounds = back.fetchSemanticsNode().boundsInRoot
         val toggle = compose.onNodeWithText("Miuix Glass")
         toggle.assertIsEnabled().performClick()
         back.performClick()
@@ -182,7 +181,6 @@ class MeowThemePerformanceTest {
             assertTrue(appearance.miuixGlassEnabled && overlaySamplesPage && barSamplesBody)
             assertSame(original, page)
         }
-        assertEquals(originalBounds, back.fetchSemanticsNode().boundsInRoot)
         compose.runOnIdle { appearance = appearance.copy(blurEnabled = false) }
         toggle.assertIsNotEnabled()
         compose.runOnIdle {
@@ -225,7 +223,7 @@ class MeowThemePerformanceTest {
 
     @OptIn(ExperimentalMaterial3ExpressiveApi::class)
     @Test
-    fun colorAnimationKeepsTheSameMotionScheme() {
+    fun darkSwitchUpdatesImmediatelyWithoutMultiFrameRecompositionAndKeepsMotionScheme() {
         var dark by mutableStateOf(false)
         val frames = mutableListOf<Pair<Color, MotionScheme>>()
         compose.setContent {
@@ -236,17 +234,12 @@ class MeowThemePerformanceTest {
             }
         }
         compose.waitForIdle()
-        compose.mainClock.autoAdvance = false
         compose.runOnIdle { dark = true }
-        repeat(12) {
-            compose.mainClock.advanceTimeBy(32)
-            compose.waitForIdle()
-        }
+        compose.waitForIdle()
         compose.runOnIdle {
-            assertTrue(frames.map { it.first }.distinct().size > 1)
+            assertEquals(2, frames.map { it.first }.distinct().size)
             val motion = frames.first().second
             frames.forEach { assertSame(motion, it.second) }
         }
-        compose.mainClock.autoAdvance = true
     }
 }

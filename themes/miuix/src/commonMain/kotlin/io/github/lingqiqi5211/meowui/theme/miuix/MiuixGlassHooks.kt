@@ -16,6 +16,8 @@ import io.github.lingqiqi5211.meowui.component.MeowAppearanceLabels
 import io.github.lingqiqi5211.meowui.component.MeowAppearanceOptions
 import io.github.lingqiqi5211.meowui.component.MeowHaptics
 import io.github.lingqiqi5211.meowui.component.MeowMenuItem
+import io.github.lingqiqi5211.meowui.component.MeowNavigationItem
+import io.github.lingqiqi5211.meowui.component.MeowNavigationRailState
 import io.github.lingqiqi5211.meowui.component.MeowPreferenceSectionScope
 import io.github.lingqiqi5211.meowui.component.MeowTabRowStyle
 import io.github.lingqiqi5211.meowui.component.MeowTopBarAction
@@ -42,6 +44,8 @@ interface MiuixGlassHooks {
     val blur: MeowBlurExtension
 
     val declaredOptions: List<MeowSuiteOption<*>>
+
+    val expandedRailWidth: Dp
 
     fun isGlassActive(
         appearance: MeowAppearance,
@@ -98,7 +102,16 @@ interface MiuixGlassHooks {
         onTabSelected: (Int) -> Unit,
         modifier: Modifier,
         style: MeowTabRowStyle,
-        contentBackgroundBackdrop: MeowBackdropHandle?,
+    )
+
+    @Composable
+    fun NavigationBar(
+        items: List<MeowNavigationItem>,
+        selectedIndex: Int,
+        onSelectItem: (Int) -> Unit,
+        modifier: Modifier,
+        showLabels: Boolean,
+        backdrop: MeowBackdropHandle?,
     )
 
     @Composable
@@ -107,6 +120,41 @@ interface MiuixGlassHooks {
         backdrop: MeowBackdropHandle?,
         shape: Shape,
     ): Modifier?
+
+    @Composable
+    fun PersistentRailHost(
+        rail: (@Composable () -> Unit)?,
+        glassActive: Boolean,
+        modifier: Modifier,
+        content: @Composable () -> Unit,
+    )
+
+    @Composable
+    fun NavigationRail(
+        items: List<MeowNavigationItem>,
+        selectedIndex: Int,
+        onSelectItem: (Int) -> Unit,
+        modifier: Modifier,
+        state: MeowNavigationRailState?,
+        expandContentDescription: String,
+        collapseContentDescription: String,
+        railBackdrop: MeowBackdropHandle?,
+        secondaryItems: List<MeowNavigationItem> = emptyList(),
+        selectedSecondaryIndex: Int = -1,
+        onSelectSecondaryItem: ((Int) -> Unit)? = null,
+    )
+
+    @Composable
+    fun TextField(
+        value: String,
+        onValueChange: (String) -> Unit,
+        modifier: Modifier,
+        placeholder: String,
+        isError: Boolean,
+        singleLine: Boolean,
+        minLines: Int,
+        maxLines: Int,
+    )
 
     @Composable
     fun sheetCardContainerColor(): Color
@@ -163,7 +211,7 @@ interface MiuixGlassHooks {
         endAction: (@Composable () -> Unit)?,
         fullHeight: Boolean,
         scrollState: ScrollState,
-        overlayBackdrop: MeowBackdropHandle,
+        overlayBackdrop: MeowBackdropHandle?,
         sheetBody: @Composable (PaddingValues) -> Unit,
     )
 
@@ -184,7 +232,6 @@ interface MiuixGlassHooks {
         topInset: Dp,
         glassProgress: () -> Float,
         glassCancelAlpha: () -> Float,
-        glassCoverAlpha: () -> Float,
         content: @Composable ColumnScope.() -> Unit,
     )
 

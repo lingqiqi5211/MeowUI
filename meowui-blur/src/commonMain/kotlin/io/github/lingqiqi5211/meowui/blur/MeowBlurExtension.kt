@@ -16,11 +16,12 @@ import io.github.lingqiqi5211.meowui.spi.MeowBackdropHandle
 import io.github.lingqiqi5211.meowui.spi.MeowBlurExtension
 import io.github.lingqiqi5211.meowui.theme.MeowBlur
 import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.blur.BlendColorEntry
+import top.yukonga.miuix.kmp.blur.BlurColors
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
-import top.yukonga.miuix.kmp.blur.blur
-import top.yukonga.miuix.kmp.blur.drawBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.blur.textureBlur
 
 @Stable
 @InternalMeowUiApi
@@ -77,9 +78,9 @@ private object DefaultMeowBlurExtension : MeowBlurExtension {
         get() = MeowBlur.isSupported
 
     @Composable
-    override fun rememberBackdrop(): MeowBackdropHandle? {
+    override fun rememberBackdrop(backgroundColor: Color): MeowBackdropHandle? {
         if (!isSupported) return null
-        val layer = rememberLayerBackdrop()
+        val layer = rememberLayerBackdrop(backgroundColor = backgroundColor)
         return remember(layer) { MiuixLayerBackdropHandle(layer) }
     }
 
@@ -121,18 +122,19 @@ private object DefaultMeowBlurExtension : MeowBlurExtension {
     ): Modifier {
         if (!isSupported) return modifier
         val backdrop = handle.asMiuixBackdrop() ?: return modifier
-        val drawSurface: (DrawScope.() -> Unit)? =
+        val blurColors =
             if (surfaceAlpha > 0f && surfaceColor != Color.Unspecified) {
-                val tinted = surfaceColor.copy(alpha = surfaceAlpha)
-                ({ drawRect(tinted) })
+                BlurColors(
+                    blendColors = listOf(BlendColorEntry(color = surfaceColor.copy(alpha = surfaceAlpha))),
+                )
             } else {
-                null
+                BlurColors()
             }
-        return modifier.drawBackdrop(
+        return modifier.textureBlur(
             backdrop = backdrop,
-            shape = { shape },
-            effects = { blur(blurRadius.toPx(), blurRadius.toPx()) },
-            onDrawSurface = drawSurface,
+            shape = shape,
+            blurRadius = blurRadius.value,
+            colors = blurColors,
         )
     }
 }

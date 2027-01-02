@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.lingqiqi5211.meowui.platform.MeowSystemBarAppearanceEffect
 import io.github.lingqiqi5211.meowui.spi.InternalMeowUiApi
 
 @Immutable
@@ -130,6 +131,10 @@ val LocalMeowDarkTheme = compositionLocalOf { false }
 @InternalMeowUiApi
 val LocalMeowBlurEnabled = staticCompositionLocalOf { false }
 
+/** 默认的主导航切页过渡方式，由 [MeowTheme] 从 [MeowAppearance.navigationTransition] 注入。 */
+@InternalMeowUiApi
+val LocalMeowNavigationTransition = compositionLocalOf { MeowNavigationTransition.Slide }
+
 /** 跨主题统一的内容前景色，供 [io.github.lingqiqi5211.meowui.component.MeowText] 及自定义槽位读取。 */
 val LocalMeowContentColor = compositionLocalOf { Color.Unspecified }
 
@@ -146,6 +151,10 @@ fun ProvideMeowTokens(
     dimensions: MeowDimensions,
     content: @Composable () -> Unit,
 ) {
+    MeowSystemBarAppearanceEffect(
+        darkTheme = LocalMeowDarkTheme.current,
+        backgroundColor = colors.page,
+    )
     CompositionLocalProvider(
         LocalMeowColors provides colors,
         LocalMeowTypography provides typography,

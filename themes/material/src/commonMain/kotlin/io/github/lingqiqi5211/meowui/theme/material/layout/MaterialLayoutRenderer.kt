@@ -73,6 +73,7 @@ internal object MaterialLayoutRenderer : MeowLayoutRenderer {
         backContentDescription: String,
         backdrop: MeowBackdropHandle?,
         glassSearchExpanded: Boolean,
+        overlayNavigationRail: (@Composable () -> Unit)?,
         content: @Composable (PaddingValues) -> Unit,
     ) {
         val scrollBehavior =

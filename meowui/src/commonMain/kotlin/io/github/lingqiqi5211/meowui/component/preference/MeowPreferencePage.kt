@@ -38,7 +38,7 @@ fun MeowPreferenceScreen(
         )
 
     LocalMeowThemeSuite.current.preference.PreferenceScreen(
-        modifier = modifier.meowScaffoldScroll(),
+        modifier = modifier,
         mergedPadding = mergedPadding,
         content = content,
     )

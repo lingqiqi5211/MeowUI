@@ -10,10 +10,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.captionBar
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -248,6 +255,10 @@ internal object MiuixOverlayRenderer : MeowOverlayRenderer {
         val resolvedEndAction: (@Composable () -> Unit)? = endAction?.let { action -> { action() } }
         val scrollState = rememberScrollState()
         val bounce = currentOverscrollBounce()
+        val bottomInsets =
+            WindowInsets.navigationBars
+                .union(WindowInsets.captionBar)
+                .only(WindowInsetsSides.Bottom)
         val sheetBody: @Composable (PaddingValues) -> Unit = { headerPadding ->
             Column(
                 modifier =
@@ -260,10 +271,16 @@ internal object MiuixOverlayRenderer : MeowOverlayRenderer {
                                 Modifier
                                     .scrollEndHaptic()
                                     .then(if (bounce) Modifier.overScrollVertical() else Modifier)
-                                    .verticalScroll(scrollState)
-                                    .padding(headerPadding)
+                                    .then(
+                                        if (bounce) {
+                                            Modifier.verticalScroll(scrollState, overscrollEffect = null)
+                                        } else {
+                                            Modifier.verticalScroll(scrollState)
+                                        },
+                                    ).padding(headerPadding)
                             },
-                        ).padding(bottom = 16.dp),
+                        ).windowInsetsPadding(bottomInsets)
+                        .padding(bottom = 16.dp),
             ) {
                 CompositionLocalProvider(LocalMeowOnSheet provides true) {
                     content()
@@ -271,7 +288,7 @@ internal object MiuixOverlayRenderer : MeowOverlayRenderer {
             }
         }
 
-        if (glass != null && overlayBackdrop != null && glass.hasOverlayBackdrop(overlayBackdrop)) {
+        if (glass != null) {
             glass.BottomSheet(
                 show = show,
                 onDismissRequest = onDismissRequest,
@@ -281,7 +298,7 @@ internal object MiuixOverlayRenderer : MeowOverlayRenderer {
                 endAction = resolvedEndAction,
                 fullHeight = fullHeight,
                 scrollState = scrollState,
-                overlayBackdrop = overlayBackdrop,
+                overlayBackdrop = overlayBackdrop?.takeIf { glass.hasOverlayBackdrop(it) },
                 sheetBody = sheetBody,
             )
         } else {
@@ -340,7 +357,6 @@ internal object MiuixOverlayRenderer : MeowOverlayRenderer {
         surfaceAlpha: () -> Float,
         glassProgress: () -> Float,
         glassCancelAlpha: () -> Float,
-        glassCoverAlpha: () -> Float,
         content: @Composable ColumnScope.() -> Unit,
     ) {
         val glass = currentActiveGlass()
@@ -358,7 +374,6 @@ internal object MiuixOverlayRenderer : MeowOverlayRenderer {
                 topInset = topInset,
                 glassProgress = glassProgress,
                 glassCancelAlpha = glassCancelAlpha,
-                glassCoverAlpha = glassCoverAlpha,
                 content = content,
             )
             return

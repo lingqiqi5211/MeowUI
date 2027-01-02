@@ -1,59 +1,76 @@
 package io.github.lingqiqi5211.meowui.theme.miuix.glass
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.lingqiqi5211.meowui.blur.asMiuixBackdrop
 import io.github.lingqiqi5211.meowui.blur.asMiuixLayerBackdrop
+import io.github.lingqiqi5211.meowui.component.LocalMeowPageVisible
 import io.github.lingqiqi5211.meowui.component.MeowTopBarAction
 import io.github.lingqiqi5211.meowui.component.rememberMeowHaptics
 import io.github.lingqiqi5211.meowui.component.resolvedGroups
 import io.github.lingqiqi5211.meowui.spi.LocalMeowOverlayBackdropHandle
+import io.github.lingqiqi5211.meowui.spi.LocalMeowOverlayRailHost
+import io.github.lingqiqi5211.meowui.spi.LocalMeowRailPrimaryRoute
+import io.github.lingqiqi5211.meowui.spi.LocalMeowTopLayer
 import io.github.lingqiqi5211.meowui.spi.MeowBackdropHandle
+import io.github.lingqiqi5211.meowui.spi.MeowTopLayer
+import io.github.lingqiqi5211.meowui.spi.rememberMeowOverlayBackdropActive
+import io.github.lingqiqi5211.meowui.theme.LocalMeowDarkTheme
 import io.github.lingqiqi5211.meowui.theme.MeowBlur
 import io.github.lingqiqi5211.meowui.theme.MeowTheme
 import io.github.lingqiqi5211.meowui.theme.miuix.toMiuixDropdownEntries
-import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.DropdownArrowEndAction
 import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.basic.DropdownItem
+import top.yukonga.miuix.kmp.basic.HorizontalDivider as MiuixHorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
-import top.yukonga.miuix.kmp.basic.IconButtonDefaults as MiuixIconButtonDefaults
 import top.yukonga.miuix.kmp.basic.ScrollBehavior as MiuixTopAppBarScrollBehavior
-import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.basic.TextButton as MiuixTextButton
-import top.yukonga.miuix.kmp.basic.TopAppBarDefaults as MiuixTopAppBarDefaults
+import top.yukonga.miuix.kmp.glass.GlassDropdownPopup
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference as MiuixGlassDropdownPreference
 import top.yukonga.miuix.kmp.glass.GlassFloatingActionButton
 import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.GlassIconDropdownMenu
+import top.yukonga.miuix.kmp.glass.GlassPopup
 import top.yukonga.miuix.kmp.glass.GlassPopupDefaults
+import top.yukonga.miuix.kmp.glass.GlassPopupItem
+import top.yukonga.miuix.kmp.glass.GlassSecondaryPopup
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
+import top.yukonga.miuix.kmp.glass.glassPopupAnchor
+import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
 import top.yukonga.miuix.kmp.glass.glassSearchBarTransition
 import top.yukonga.miuix.kmp.glass.glassSurface
+import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
+import top.yukonga.miuix.kmp.material.GlassDefaults
 import top.yukonga.miuix.kmp.overlay.OverlayCascadingListPopup
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -75,6 +92,10 @@ internal fun GlassTopBar(
     backContentDescription: String,
 ) {
     val glass = backdrop.asMiuixLayerBackdrop() ?: return
+    val isDark = LocalMeowDarkTheme.current
+    val railHost = LocalMeowOverlayRailHost.current
+    val hasOverlayRail = railHost != null
+    val isPrimaryRoute = LocalMeowRailPrimaryRoute.current
     val resolvedNavigationIcon: (@Composable () -> Unit)? =
         navigationIcon
             ?: onBackClick?.let { back ->
@@ -92,45 +113,64 @@ internal fun GlassTopBar(
                 }
             }
 
+    val bandBrush = remember(baseColor) { GlassTopAppBarDefaults.bandBrush(baseColor) }
+
     GlassTopAppBar(
         title = title,
         subtitle = subtitle,
         modifier = modifier,
+        expandable = !hasOverlayRail,
+        style = GlassDefaults.style(isDark),
         contentModifier =
             Modifier
                 .glassSearchBarTransition(
                     expanded = glassSearchExpanded,
                     blurEnabled = MeowBlur.isBlurActive(),
                 ) { 1f }
-                .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
-                .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal)),
-        // 默认边距会额外保证 8dp 顶部间距（为对齐玻璃侧栏），无状态栏时会让切换玻璃效果产生位移；
-        // 这里只保留与经典顶栏一致的水平边距，顶部系统栏边距始终由组件自身处理。
-        defaultWindowInsetsPadding = false,
+                .then(
+                    if (railHost != null) {
+                        Modifier.windowInsetsPadding(railHost.startInsets)
+                    } else {
+                        Modifier
+                            .windowInsetsPadding(
+                                WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal),
+                            ).windowInsetsPadding(
+                                WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal),
+                            )
+                    },
+                ),
+        // 有悬浮玻璃侧栏时启用默认窗口边距以对齐侧栏顶部安全区与收起胶囊；
+        // 无侧栏时保持与经典顶栏一致的水平边距，避免无状态栏窗口切换玻璃时发生位移。
+        defaultWindowInsetsPadding = hasOverlayRail,
+        titleAlpha = {
+            if (railHost != null && isPrimaryRoute) railHost.titleAlpha() else 1f
+        },
+        centerObstructionStart =
+            if (railHost != null && !isPrimaryRoute) railHost.collapsedStart() else Dp.Unspecified,
         backdrop = glass,
         progressiveBlur = true,
-        bandBrush = GlassTopAppBarDefaults.bandBrush(baseColor),
-        buttonSize = MiuixIconButtonDefaults.MinWidth,
+        bandBrush = bandBrush,
+        buttonSize = GlassTopAppBarDefaults.ButtonSize,
         scrollBehavior = scrollBehavior,
-        navigationIcon = {
-            if (resolvedNavigationIcon != null) {
-                val inset =
-                    MiuixTopAppBarDefaults.NavigationIconPadding -
-                        GlassTopAppBarDefaults.HorizontalPadding
-                Box(Modifier.padding(start = inset)) {
-                    resolvedNavigationIcon()
-                }
-            }
-        },
+        navigationIcon = { resolvedNavigationIcon?.invoke() },
         actions = {
             if (actionItems.isNotEmpty()) {
-                actionItems.forEach { GlassTopBarAction(it) }
-                Spacer(
-                    Modifier.width(
-                        MiuixTopAppBarDefaults.ActionIconPadding -
-                            GlassTopAppBarDefaults.HorizontalPadding,
-                    ),
-                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    actionItems.forEachIndexed { index, action ->
+                        val actionKey =
+                            when (action) {
+                                is MeowTopBarAction.Icon -> "icon:${action.contentDescription}"
+                                is MeowTopBarAction.Text -> "text:${action.text}"
+                                is MeowTopBarAction.Menu -> "menu:${action.contentDescription}"
+                            }
+                        key(actionKey, index) {
+                            GlassTopBarAction(action)
+                        }
+                    }
+                }
             }
         },
     )
@@ -195,33 +235,80 @@ private fun GlassTopBarAction(action: MeowTopBarAction) {
             var expanded by remember { mutableStateOf(false) }
             val entries = remember(groups, haptics) { groups.toMiuixDropdownEntries(haptics) }
             val overlayBackdrop = LocalMeowOverlayBackdropHandle.current
+            val topLayer = LocalMeowTopLayer.current
+            val pageVisible = LocalMeowPageVisible.current
+            val useGlassTransformMenu = topLayer != null && overlayBackdrop != null
+            val anchor = if (useGlassTransformMenu) rememberGlassPopupAnchor() else null
+            LaunchedEffect(pageVisible) {
+                if (!pageVisible && expanded) expanded = false
+            }
+            rememberMeowOverlayBackdropActive(expanded, exitHoldMillis = 600L)
+
+            val buttonModifier =
+                if (anchor != null) {
+                    action.modifier.glassPopupAnchor(
+                        anchor = anchor,
+                        cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2,
+                        floating = true,
+                    )
+                } else {
+                    action.modifier
+                }
+            val iconTint = MiuixTheme.colorScheme.onBackground
             GlassTopBarIconButton(
                 onClick = {
-                    haptics.menuOpened()
-                    expanded = true
+                    if (!expanded) haptics.menuOpened()
+                    expanded = !expanded
                 },
-                modifier = action.modifier,
+                modifier = buttonModifier,
                 enabled = action.enabled && groups.isNotEmpty(),
             ) {
                 MiuixIcon(
                     imageVector = action.icon,
                     contentDescription = action.contentDescription,
+                    modifier = if (anchor != null) Modifier.glassPopupAnchorContent(anchor) else Modifier,
+                    tint = iconTint,
                 )
-                if (overlayBackdrop != null) {
-                    GlassAnchoredMenu(
-                        expanded = expanded,
-                        onDismissRequest = { expanded = false },
-                        entries = entries,
-                        collapseOnSelection = action.collapseOnSelection,
-                        overlayBackdrop = overlayBackdrop,
-                    )
-                } else {
-                    OverlayCascadingListPopup(
+                if (!useGlassTransformMenu) {
+                    if (overlayBackdrop != null) {
+                        GlassAnchoredMenu(
+                            expanded = expanded,
+                            onDismissRequest = { expanded = false },
+                            entries = entries,
+                            collapseOnSelection = action.collapseOnSelection,
+                            overlayBackdrop = overlayBackdrop,
+                        )
+                    } else {
+                        OverlayCascadingListPopup(
+                            show = expanded,
+                            surface = null,
+                            entries = entries,
+                            onDismissRequest = { expanded = false },
+                            renderInRootScaffold = true,
+                            collapseOnSelection = action.collapseOnSelection,
+                        )
+                    }
+                }
+            }
+            if (useGlassTransformMenu && anchor != null) {
+                val isDark = LocalMeowDarkTheme.current
+                val visuals = GlassPopupDefaults.visuals(style = GlassDefaults.style(isDark))
+                val glassBackdrop = overlayBackdrop.asMiuixBackdrop()
+                MeowTopLayer {
+                    GlassIconDropdownMenu(
                         show = expanded,
-                        surface = null,
-                        entries = entries,
                         onDismissRequest = { expanded = false },
-                        renderInRootScaffold = false,
+                        anchor = anchor,
+                        anchorContent = {
+                            MiuixIcon(
+                                imageVector = action.icon,
+                                contentDescription = null,
+                                tint = iconTint,
+                            )
+                        },
+                        entries = entries,
+                        backdrop = glassBackdrop,
+                        visuals = visuals,
                         collapseOnSelection = action.collapseOnSelection,
                     )
                 }
@@ -238,14 +325,159 @@ internal fun GlassAnchoredMenu(
     collapseOnSelection: Boolean,
     overlayBackdrop: MeowBackdropHandle,
 ) {
+    rememberMeowOverlayBackdropActive(expanded, exitHoldMillis = 600L)
+    val isDark = LocalMeowDarkTheme.current
     val glass = overlayBackdrop.asMiuixBackdrop()
-    OverlayCascadingListPopup(
-        show = expanded,
-        surface = if (glass != null) glassSurface(glass, GlassPopupDefaults.visuals()) else null,
-        entries = entries,
-        onDismissRequest = onDismissRequest,
-        renderInRootScaffold = false,
-        collapseOnSelection = collapseOnSelection,
+    val visuals = GlassPopupDefaults.visuals(style = GlassDefaults.style(isDark))
+    val topLayer = LocalMeowTopLayer.current
+    val groups = remember(entries) { entries.filter { it.items.isNotEmpty() } }
+
+    if (topLayer == null || glass == null) {
+        OverlayCascadingListPopup(
+            show = expanded,
+            surface = if (glass != null) glassSurface(glass, visuals) else null,
+            entries = entries,
+            onDismissRequest = onDismissRequest,
+            renderInRootScaffold = true,
+            collapseOnSelection = collapseOnSelection,
+        )
+        return
+    }
+
+    var anchorBounds by remember { mutableStateOf(Rect.Zero) }
+    Box(
+        modifier =
+            Modifier.onGloballyPositioned { coords ->
+                val target = coords.parentLayoutCoordinates?.takeIf { it.isAttached } ?: coords
+                if (target.isAttached) {
+                    anchorBounds = target.boundsInWindow()
+                }
+            },
+    )
+
+    val hasSubmenus = remember(groups) { groups.any { g -> g.items.any { !it.children.isNullOrEmpty() } } }
+    if (!hasSubmenus) {
+        MeowTopLayer {
+            GlassDropdownPopup(
+                entries = groups,
+                show = expanded,
+                onDismissRequest = onDismissRequest,
+                anchorBounds = anchorBounds,
+                backdrop = glass,
+                visuals = visuals,
+                collapseOnSelection = collapseOnSelection,
+            )
+        }
+        return
+    }
+
+    var submenuPath by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var submenuOpen by remember { mutableStateOf(false) }
+    var submenuAnchor by remember { mutableStateOf(Rect.Zero) }
+    LaunchedEffect(expanded) {
+        if (!expanded) submenuOpen = false
+    }
+    val submenuEntry = submenuPath?.let { groups.getOrNull(it.first) }
+    val submenuItem = submenuPath?.let { submenuEntry?.items?.getOrNull(it.second) }
+    val submenuShown = expanded && submenuOpen && !submenuItem?.children.isNullOrEmpty()
+
+    MeowTopLayer {
+        GlassPopup(
+            show = expanded,
+            onDismissRequest = {
+                submenuOpen = false
+                onDismissRequest()
+            },
+            anchorBounds = anchorBounds,
+            backdrop = glass,
+            visuals = visuals,
+        ) {
+            groups.forEachIndexed { groupIndex, entry ->
+                entry.items.forEachIndexed { itemIndex, item ->
+                    val children = item.children.orEmpty()
+                    val hasChildren = children.isNotEmpty()
+                    val rowBounds = if (hasChildren) remember(groupIndex, itemIndex) { mutableStateOf(Rect.Zero) } else null
+                    GlassPopupItem(
+                        item = item,
+                        showArrow = hasChildren,
+                        enabled = entry.enabled && item.enabled,
+                        modifier =
+                            if (rowBounds != null) {
+                                Modifier.onGloballyPositioned { coords ->
+                                    if (!submenuShown && coords.isAttached) {
+                                        rowBounds.value = coords.boundsInWindow()
+                                    }
+                                }
+                            } else {
+                                Modifier
+                            },
+                        onClick = {
+                            if (hasChildren) {
+                                submenuAnchor = rowBounds?.value ?: anchorBounds
+                                submenuPath = groupIndex to itemIndex
+                                submenuOpen = true
+                            } else {
+                                item.onClick?.invoke()
+                                if (collapseOnSelection) {
+                                    submenuOpen = false
+                                    onDismissRequest()
+                                }
+                            }
+                        },
+                    )
+                }
+                if (groupIndex < groups.lastIndex) {
+                    GlassPopupInsetDivider()
+                }
+            }
+        }
+        if (submenuPath != null && submenuItem != null) {
+            GlassSecondaryPopup(
+                show = submenuShown,
+                onDismissRequest = { submenuOpen = false },
+                anchorBounds = submenuAnchor,
+                backdrop = glass,
+                visuals = visuals,
+                onDismissFinished = {
+                    if (!submenuShown) {
+                        submenuPath = null
+                    }
+                },
+            ) {
+                GlassPopupItem(
+                    item = submenuItem,
+                    showArrow = true,
+                    enabled = true,
+                    onClick = { submenuOpen = false },
+                )
+                GlassPopupInsetDivider()
+                submenuItem.children.orEmpty().forEach { child ->
+                    GlassPopupItem(
+                        item = child,
+                        enabled = submenuEntry?.enabled == true && submenuItem.enabled && child.enabled,
+                        onClick = {
+                            child.onClick?.invoke()
+                            if (collapseOnSelection) {
+                                submenuOpen = false
+                                onDismissRequest()
+                            }
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GlassPopupInsetDivider() {
+    MiuixHorizontalDivider(
+        modifier =
+            Modifier.padding(
+                horizontal = GlassPopupDefaults.DividerPaddingHorizontal,
+                vertical = GlassPopupDefaults.DividerPaddingVertical,
+            ),
+        thickness = GlassPopupDefaults.DividerThickness,
     )
 }
 
@@ -266,6 +498,11 @@ internal fun <T> GlassPopupPreference(
     overlayBackdrop: MeowBackdropHandle,
 ) {
     val glass = overlayBackdrop.asMiuixBackdrop() ?: return
+    val isDark = LocalMeowDarkTheme.current
+    val visuals = GlassPopupDefaults.visuals(style = GlassDefaults.style(isDark))
+    var popupExpanded by remember { mutableStateOf(false) }
+    rememberMeowOverlayBackdropActive(popupExpanded)
+
     val singleGroup = groups.singleOrNull()
     if (
         singleGroup != null &&
@@ -286,14 +523,15 @@ internal fun <T> GlassPopupPreference(
             modifier = modifier,
             enabled = enabled,
             showValue = selectedIndex >= 0,
-            renderInRootScaffold = false,
+            renderInRootScaffold = true,
             summary = summary,
+            visuals = visuals,
+            onExpandedChange = { popupExpanded = it },
         )
         return
     }
 
     val haptics = rememberMeowHaptics()
-    var expanded by remember { mutableStateOf(false) }
     val entries =
         groups.map { group ->
             DropdownEntry(
@@ -318,49 +556,18 @@ internal fun <T> GlassPopupPreference(
                     },
             )
         }
-    val selectedLabel =
-        groups
-            .asSequence()
-            .flatten()
-            .firstOrNull { it == value }
-            ?.let(optionLabel)
-    val actionColor =
-        if (enabled) {
-            MiuixTheme.colorScheme.onSurfaceVariantActions
-        } else {
-            MiuixTheme.colorScheme.disabledOnSecondaryVariant
-        }
-    BasicComponent(
-        modifier = modifier,
+    MiuixGlassDropdownPreference(
+        entries = entries,
         title = title,
-        summary = summary,
+        backdrop = glass,
+        modifier = modifier,
         enabled = enabled,
-        onClick = {
-            haptics.menuOpened()
-            expanded = true
-        },
-        endActions = {
-            if (!selectedLabel.isNullOrBlank()) {
-                MiuixText(
-                    text = selectedLabel,
-                    modifier = Modifier.padding(end = 8.dp).weight(1f, fill = false),
-                    color = actionColor,
-                    style = MeowTheme.typography.value,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.End,
-                )
-            }
-            DropdownArrowEndAction(actionColor = actionColor)
-            OverlayCascadingListPopup(
-                show = expanded,
-                surface = glassSurface(glass, GlassPopupDefaults.visuals()),
-                entries = entries,
-                onDismissRequest = { expanded = false },
-                renderInRootScaffold = false,
-                collapseOnSelection = collapseOnSelection,
-            )
-        },
+        showValue = true,
+        renderInRootScaffold = true,
+        summary = summary,
+        visuals = visuals,
+        collapseOnSelection = collapseOnSelection,
+        onExpandedChange = { popupExpanded = it },
     )
 }
 
@@ -373,10 +580,12 @@ internal fun GlassFab(
     backdrop: MeowBackdropHandle,
 ) {
     val glass = backdrop.asMiuixLayerBackdrop() ?: return
+    val isDark = LocalMeowDarkTheme.current
     GlassFloatingActionButton(
         onClick = onClick,
         modifier = modifier,
         backdrop = glass,
+        style = GlassDefaults.style(isDark),
     ) {
         MiuixIcon(
             imageVector = icon,

@@ -13,6 +13,11 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
+import androidx.compose.runtime.movableContentOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -22,6 +27,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.lingqiqi5211.meowui.component.LocalMeowPageVisible
 import kotlin.math.roundToInt
 import androidx.compose.material3.Icon as MaterialIcon
 import androidx.compose.material3.SegmentedListItem as MaterialSegmentedListItem
@@ -29,6 +35,42 @@ import androidx.compose.material3.Text as MaterialText
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 internal val LocalMaterialPreferenceItemShapes = staticCompositionLocalOf<ListItemShapes?> { null }
+
+/**
+ * Material3 1.5 `SegmentedListItem`（`InteractiveListItem`）内部使用 `Transition.animateColor`，
+ * 在 `InteractiveListColorState` 不变仅色表切换时，Compose `TransitionAnimationState.updateTargetValue`
+ * 不会在首帧同步更新 `value`，且在 `playTimeNanos > 0` 时对 `snap()` 附加 `StartOffset` 延迟，
+ * 导致列表行落后页面背景与普通卡片一拍。
+ *
+ * 仅在当前页面可见（`LocalMeowPageVisible`）且深浅 / AMOLED 模式变化时重置 `SegmentedListItem` key，
+ * 既让可见列表首帧同步切色，又避免后台保活页面在切换帧同时拆建节点。
+ */
+@Composable
+internal fun MaterialSegmentedThemeSyncScope(content: @Composable () -> Unit) {
+    val visible = LocalMeowPageVisible.current
+    val targetKey = LocalMaterialColorModeKey.current
+    val appliedKey = remember { mutableIntStateOf(targetKey) }
+    if (visible && appliedKey.intValue != targetKey) {
+        appliedKey.intValue = targetKey
+    }
+    key(appliedKey.intValue) {
+        content()
+    }
+}
+
+/** 将调用侧传入的可选槽位提升到 [MaterialSegmentedThemeSyncScope] 之外，切深浅色重建列表行时保留其内部 remember 状态。 */
+@Composable
+internal fun rememberMovableOptionalSlot(slot: (@Composable () -> Unit)?): (@Composable () -> Unit)? {
+    val hasSlot = slot != null
+    val latest = rememberUpdatedState(slot)
+    return remember(hasSlot) {
+        if (hasSlot) {
+            movableContentOf { latest.value?.invoke() }
+        } else {
+            null
+        }
+    }
+}
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -43,6 +85,8 @@ internal fun MaterialPreferenceRow(
     trailing: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)?,
 ) {
+    val movableLeading = rememberMovableOptionalSlot(leading)
+    val movableTrailing = rememberMovableOptionalSlot(trailing)
     val supportingContent: (@Composable () -> Unit)? =
         summary?.takeIf(String::isNotBlank)?.let { text ->
             { MaterialPreferenceSupportingText(text) }
@@ -53,32 +97,34 @@ internal fun MaterialPreferenceRow(
             hasSupportingContent = !summary.isNullOrBlank(),
         )
     }
-    val trailingContent = materialTrailingContent(value, trailing, navigation)
-    if (onClick == null) {
-        MaterialSegmentedListItem(
-            shapes = materialPreferenceItemShapes(),
-            modifier = modifier.fillMaxWidth(),
-            enabled = enabled,
-            leadingContent = leading,
-            trailingContent = trailingContent,
-            supportingContent = supportingContent,
-            verticalAlignment = Alignment.CenterVertically,
-            colors = materialPreferenceItemColors(),
-            content = headline,
-        )
-    } else {
-        MaterialSegmentedListItem(
-            onClick = onClick,
-            shapes = materialPreferenceItemShapes(),
-            modifier = modifier.fillMaxWidth(),
-            enabled = enabled,
-            leadingContent = leading,
-            trailingContent = trailingContent,
-            supportingContent = supportingContent,
-            verticalAlignment = Alignment.CenterVertically,
-            colors = materialPreferenceItemColors(),
-            content = headline,
-        )
+    val trailingContent = materialTrailingContent(value, movableTrailing, navigation)
+    MaterialSegmentedThemeSyncScope {
+        if (onClick == null) {
+            MaterialSegmentedListItem(
+                shapes = materialPreferenceItemShapes(),
+                modifier = modifier.fillMaxWidth(),
+                enabled = enabled,
+                leadingContent = movableLeading,
+                trailingContent = trailingContent,
+                supportingContent = supportingContent,
+                verticalAlignment = Alignment.CenterVertically,
+                colors = materialPreferenceItemColors(),
+                content = headline,
+            )
+        } else {
+            MaterialSegmentedListItem(
+                onClick = onClick,
+                shapes = materialPreferenceItemShapes(),
+                modifier = modifier.fillMaxWidth(),
+                enabled = enabled,
+                leadingContent = movableLeading,
+                trailingContent = trailingContent,
+                supportingContent = supportingContent,
+                verticalAlignment = Alignment.CenterVertically,
+                colors = materialPreferenceItemColors(),
+                content = headline,
+            )
+        }
     }
 }
 

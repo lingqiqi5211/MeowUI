@@ -19,6 +19,8 @@ import io.github.lingqiqi5211.meowui.blur.asMiuixBackdrop
 import io.github.lingqiqi5211.meowui.blur.asMiuixLayerBackdrop
 import io.github.lingqiqi5211.meowui.component.MeowAppearanceLabels
 import io.github.lingqiqi5211.meowui.component.MeowAppearanceOptions
+import io.github.lingqiqi5211.meowui.component.MeowNavigationItem
+import io.github.lingqiqi5211.meowui.component.MeowNavigationRailState
 import io.github.lingqiqi5211.meowui.component.MeowPreferenceSectionScope
 import io.github.lingqiqi5211.meowui.component.MeowTabRowStyle
 import io.github.lingqiqi5211.meowui.component.MeowTopBarAction
@@ -35,6 +37,7 @@ import io.github.lingqiqi5211.meowui.theme.miuix.MiuixSuite
 import io.github.lingqiqi5211.meowui.theme.miuix.MiuixSuiteOptions
 import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.basic.ScrollBehavior as MiuixTopAppBarScrollBehavior
+import top.yukonga.miuix.kmp.glass.GlassNavigationRailDefaults
 import top.yukonga.miuix.kmp.glass.rememberGlassSearchBarAlpha
 
 /** Miuix Glass 声明的可持久化差异项。 */
@@ -88,6 +91,9 @@ internal data class DefaultMiuixGlassHooks(
 
     override val declaredOptions: List<MeowSuiteOption<*>> =
         listOf(MiuixGlassOptions.GlassEnabled)
+
+    override val expandedRailWidth: Dp
+        get() = GlassNavigationRailDefaults.ExpandedWidth
 
     override fun isGlassActive(
         appearance: MeowAppearance,
@@ -192,7 +198,6 @@ internal data class DefaultMiuixGlassHooks(
         onTabSelected: (Int) -> Unit,
         modifier: Modifier,
         style: MeowTabRowStyle,
-        contentBackgroundBackdrop: MeowBackdropHandle?,
     ) {
         GlassTabRowContent(
             tabs = tabs,
@@ -200,7 +205,25 @@ internal data class DefaultMiuixGlassHooks(
             onTabSelected = onTabSelected,
             modifier = modifier,
             style = style,
-            contentBackgroundBackdrop = contentBackgroundBackdrop,
+        )
+    }
+
+    @Composable
+    override fun NavigationBar(
+        items: List<MeowNavigationItem>,
+        selectedIndex: Int,
+        onSelectItem: (Int) -> Unit,
+        modifier: Modifier,
+        showLabels: Boolean,
+        backdrop: MeowBackdropHandle?,
+    ) {
+        GlassNavigationBarContent(
+            items = items,
+            selectedIndex = selectedIndex,
+            onSelectItem = onSelectItem,
+            modifier = modifier,
+            showLabels = showLabels,
+            backdrop = backdrop,
         )
     }
 
@@ -214,6 +237,73 @@ internal data class DefaultMiuixGlassHooks(
             modifier = modifier,
             backdrop = backdrop,
         )
+
+    @Composable
+    override fun PersistentRailHost(
+        rail: (@Composable () -> Unit)?,
+        glassActive: Boolean,
+        modifier: Modifier,
+        content: @Composable () -> Unit,
+    ) {
+        GlassPersistentRailHost(
+            rail = rail,
+            glassActive = glassActive,
+            modifier = modifier,
+            content = content,
+        )
+    }
+
+    @Composable
+    override fun NavigationRail(
+        items: List<MeowNavigationItem>,
+        selectedIndex: Int,
+        onSelectItem: (Int) -> Unit,
+        modifier: Modifier,
+        state: MeowNavigationRailState?,
+        expandContentDescription: String,
+        collapseContentDescription: String,
+        railBackdrop: MeowBackdropHandle?,
+        secondaryItems: List<MeowNavigationItem>,
+        selectedSecondaryIndex: Int,
+        onSelectSecondaryItem: ((Int) -> Unit)?,
+    ) {
+        GlassNavigationRailContent(
+            items = items,
+            selectedIndex = selectedIndex,
+            onSelectItem = onSelectItem,
+            modifier = modifier,
+            state = state,
+            expandContentDescription = expandContentDescription,
+            collapseContentDescription = collapseContentDescription,
+            railBackdrop = railBackdrop,
+            secondaryItems = secondaryItems,
+            selectedSecondaryIndex = selectedSecondaryIndex,
+            onSelectSecondaryItem = onSelectSecondaryItem,
+        )
+    }
+
+    @Composable
+    override fun TextField(
+        value: String,
+        onValueChange: (String) -> Unit,
+        modifier: Modifier,
+        placeholder: String,
+        isError: Boolean,
+        singleLine: Boolean,
+        minLines: Int,
+        maxLines: Int,
+    ) {
+        GlassDialogTextField(
+            value = value,
+            onValueChange = onValueChange,
+            modifier = modifier,
+            placeholder = placeholder,
+            isError = isError,
+            singleLine = singleLine,
+            minLines = minLines,
+            maxLines = maxLines,
+        )
+    }
 
     @Composable
     override fun sheetCardContainerColor(): Color = glassSheetCardContainerColor()
@@ -309,7 +399,7 @@ internal data class DefaultMiuixGlassHooks(
         endAction: (@Composable () -> Unit)?,
         fullHeight: Boolean,
         scrollState: ScrollState,
-        overlayBackdrop: MeowBackdropHandle,
+        overlayBackdrop: MeowBackdropHandle?,
         sheetBody: @Composable (PaddingValues) -> Unit,
     ) {
         GlassBottomSheetContent(
@@ -345,7 +435,6 @@ internal data class DefaultMiuixGlassHooks(
         topInset: Dp,
         glassProgress: () -> Float,
         glassCancelAlpha: () -> Float,
-        glassCoverAlpha: () -> Float,
         content: @Composable ColumnScope.() -> Unit,
     ) {
         MiuixGlassSearchOverlay(
@@ -361,7 +450,6 @@ internal data class DefaultMiuixGlassHooks(
             topInset = topInset,
             progress = glassProgress,
             cancelAlpha = glassCancelAlpha,
-            coverAlpha = glassCoverAlpha,
             content = content,
         )
     }

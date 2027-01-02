@@ -20,6 +20,7 @@ import io.github.lingqiqi5211.meowui.core.preference.PreferenceWriteResult
 import io.github.lingqiqi5211.meowui.spi.MeowConfig
 import io.github.lingqiqi5211.meowui.theme.MeowAppearance
 import io.github.lingqiqi5211.meowui.theme.MeowColorSpec
+import io.github.lingqiqi5211.meowui.theme.MeowNavigationTransition
 import io.github.lingqiqi5211.meowui.theme.MeowPaletteStyle
 import io.github.lingqiqi5211.meowui.theme.MeowThemeMode
 
@@ -50,6 +51,8 @@ data class MeowAppearanceKeys(
     val floatingNavigationBarEnabled: PreferenceKey<Boolean>,
     val predictiveBackEnabled: PreferenceKey<Boolean>,
     val interfaceScale: PreferenceKey<Float>,
+    val navigationTransition: PreferenceKey<String> =
+        PreferenceKey("meow_appearance_navigation_transition", MeowNavigationTransition.Slide.name),
 ) {
     companion object {
         /** 默认前缀 `meow_appearance_` 与 [MeowAppearance] 默认值组成的一组 key。 */
@@ -77,6 +80,8 @@ data class MeowAppearanceKeys(
                     PreferenceKey("${prefix}floating_navigation_bar", defaults.floatingNavigationBarEnabled),
                 predictiveBackEnabled = PreferenceKey("${prefix}predictive_back", defaults.predictiveBackEnabled),
                 interfaceScale = PreferenceKey("${prefix}interface_scale", defaults.interfaceScale),
+                navigationTransition =
+                    PreferenceKey("${prefix}navigation_transition", defaults.navigationTransition.name),
             )
     }
 }
@@ -103,6 +108,7 @@ fun rememberMeowAppearanceValue(
     val floatingNavigationBar = rememberMeowPreferenceValue(keys.floatingNavigationBarEnabled, store)
     val predictiveBack = rememberMeowPreferenceValue(keys.predictiveBackEnabled, store)
     val interfaceScale = rememberMeowPreferenceValue(keys.interfaceScale, store)
+    val navigationTransitionName = rememberMeowPreferenceValue(keys.navigationTransition, store)
 
     val extraOptions =
         remember(config) {
@@ -120,6 +126,10 @@ fun rememberMeowAppearanceValue(
     val defaultPaletteStyle =
         remember(keys.paletteStyle) { parseEnum(keys.paletteStyle.defaultValue, MeowPaletteStyle.TonalSpot) }
     val defaultColorSpec = remember(keys.colorSpec) { parseEnum(keys.colorSpec.defaultValue, MeowColorSpec.Spec2025) }
+    val defaultNavigationTransition =
+        remember(keys.navigationTransition) {
+            parseEnum(keys.navigationTransition.defaultValue, MeowNavigationTransition.Slide)
+        }
 
     return remember(
         styleName,
@@ -135,11 +145,13 @@ fun rememberMeowAppearanceValue(
         floatingNavigationBar,
         predictiveBack,
         interfaceScale,
+        navigationTransitionName,
         extraStates,
         defaultStyle,
         defaultThemeMode,
         defaultPaletteStyle,
         defaultColorSpec,
+        defaultNavigationTransition,
     ) {
         derivedStateOf {
             var values =
@@ -161,6 +173,7 @@ fun rememberMeowAppearanceValue(
                 floatingNavigationBarEnabled = floatingNavigationBar.value,
                 predictiveBackEnabled = predictiveBack.value,
                 interfaceScale = interfaceScale.value,
+                navigationTransition = parseEnum(navigationTransitionName.value, defaultNavigationTransition),
                 suiteValues = values,
             )
         }
@@ -192,6 +205,7 @@ fun rememberMeowAppearanceWriter(
         rememberMeowPreferenceWriter(keys.floatingNavigationBarEnabled, store, onWriteResult)
     val writePredictiveBack = rememberMeowPreferenceWriter(keys.predictiveBackEnabled, store, onWriteResult)
     val writeInterfaceScale = rememberMeowPreferenceWriter(keys.interfaceScale, store, onWriteResult)
+    val writeNavigationTransition = rememberMeowPreferenceWriter(keys.navigationTransition, store, onWriteResult)
 
     val extraOptions =
         remember(config) {
@@ -219,6 +233,7 @@ fun rememberMeowAppearanceWriter(
         writeFloatingNavigationBar,
         writePredictiveBack,
         writeInterfaceScale,
+        writeNavigationTransition,
         extraWriters,
     ) {
         { updated ->
@@ -247,6 +262,9 @@ fun rememberMeowAppearanceWriter(
             }
             if (updated.interfaceScale != previous.interfaceScale) {
                 writeInterfaceScale(updated.interfaceScale)
+            }
+            if (updated.navigationTransition != previous.navigationTransition) {
+                writeNavigationTransition(updated.navigationTransition.name)
             }
             for ((option, writeExtra) in extraWriters) {
                 val updatedVal = updated[option]

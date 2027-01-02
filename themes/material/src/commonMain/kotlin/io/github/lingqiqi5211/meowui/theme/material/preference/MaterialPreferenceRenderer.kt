@@ -1,7 +1,5 @@
 package io.github.lingqiqi5211.meowui.theme.material
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.VectorConverter
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,23 +15,18 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import io.github.lingqiqi5211.meowui.component.MeowHaptics
 import io.github.lingqiqi5211.meowui.component.MeowPreferenceSectionEntry
+import io.github.lingqiqi5211.meowui.component.meowScaffoldScroll
 import io.github.lingqiqi5211.meowui.component.rememberMeowHaptics
 import io.github.lingqiqi5211.meowui.spi.MeowPreferenceRenderer
 import io.github.lingqiqi5211.meowui.theme.MeowDimensions
@@ -65,6 +58,7 @@ internal object MaterialPreferenceRenderer : MeowPreferenceRenderer {
         Column(
             modifier =
                 modifier
+                    .meowScaffoldScroll()
                     .nestedScroll(scrollEndHaptic)
                     .fillMaxSize()
                     .verticalScroll(scrollState)
@@ -91,7 +85,6 @@ internal object MaterialPreferenceRenderer : MeowPreferenceRenderer {
                 )
             }
             Column(
-                modifier = Modifier.animateMaterialSectionHeight(),
                 verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
             ) {
                 entries.forEachIndexed { index, entry ->
@@ -332,34 +325,10 @@ internal object MaterialPreferenceRenderer : MeowPreferenceRenderer {
     }
 }
 
-@Composable
-private fun Modifier.animateMaterialSectionHeight(): Modifier {
-    var measured by remember { mutableIntStateOf(UnmeasuredSectionHeight) }
-    val height = remember { Animatable(UnmeasuredSectionHeight, Int.VectorConverter) }
-    LaunchedEffect(measured) {
-        if (measured == UnmeasuredSectionHeight) return@LaunchedEffect
-        if (height.value == UnmeasuredSectionHeight) {
-            height.snapTo(measured)
-        } else {
-            height.animateTo(measured)
-        }
-    }
-    return this
-        .clipToBounds()
-        .layout { measurable, constraints ->
-            val placeable = measurable.measure(constraints)
-            if (measured != placeable.height) measured = placeable.height
-            val resolved =
-                height.value.takeIf { it != UnmeasuredSectionHeight }
-                    ?: placeable.height
-            layout(placeable.width, resolved) { placeable.place(0, 0) }
-        }
-}
-
 /**
  * 纯 Compose 实现的列表惯性滚动到顶/底触觉反馈（零 `miuix-ui` 依赖）。
  */
-private class MaterialScrollEndHapticConnection(
+internal class MaterialScrollEndHapticConnection(
     private val haptics: MeowHaptics,
 ) : NestedScrollConnection {
     private enum class BoundaryState {
@@ -399,7 +368,6 @@ private class MaterialScrollEndHapticConnection(
     }
 }
 
-private const val UnmeasuredSectionHeight = -1
 private const val PreScrollResetThreshold = 1.0f
 private const val PostFlingAvailableVelocityThreshold = 1.0f
 private const val PostFlingConsumedVelocityThreshold = 25.0f

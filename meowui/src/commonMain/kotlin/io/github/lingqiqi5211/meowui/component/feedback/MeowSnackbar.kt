@@ -2,6 +2,7 @@ package io.github.lingqiqi5211.meowui.component
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
@@ -106,7 +107,13 @@ internal fun MeowSnackbarHost(state: MeowSnackbarState) {
     }
 }
 
+private val MeowLoadingIndicatorPlaceholderSize = 40.dp
+
 @Composable
 fun MeowLoadingIndicator(modifier: Modifier = Modifier) {
+    if (!LocalMeowPageVisible.current) {
+        Box(modifier = modifier.size(MeowLoadingIndicatorPlaceholderSize))
+        return
+    }
     LocalMeowThemeSuite.current.feedback.LoadingIndicator(modifier = modifier)
 }

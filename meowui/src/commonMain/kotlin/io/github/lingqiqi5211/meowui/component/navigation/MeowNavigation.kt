@@ -41,6 +41,13 @@ enum class MeowNavigationBarStyle {
     Floating,
 }
 
+/**
+ * 底部导航栏与侧边导航栏的单个导航项。
+ *
+ * Miuix Glass 限制（受上游 `GlassNavigationItem` 契约约束）：
+ * - [enabled] 为 `false` 时点击仍会被拦截不触发切页，但 Glass 外观与无障碍状态不区分禁用态；
+ * - [modifier] 在 Miuix Glass 导航栏与侧栏中不生效。
+ */
 @Immutable
 data class MeowNavigationItem(
     val label: String,
@@ -93,8 +100,9 @@ fun MeowNavigationBar(
     val suite = LocalMeowThemeSuite.current
     val floatingExt = LocalMeowConfig.current.floatingBar
     val hasNativeFloating = suite.navigation.hasNativeFloatingNavigationBar()
+    val forceFloating = suite.navigation.forcesFloatingNavigationBar() && hasNativeFloating
     val effectiveStyle =
-        if (style == MeowNavigationBarStyle.Floating && (hasNativeFloating || floatingExt != null)) {
+        if (forceFloating || (style == MeowNavigationBarStyle.Floating && (hasNativeFloating || floatingExt != null))) {
             MeowNavigationBarStyle.Floating
         } else {
             MeowNavigationBarStyle.Standard
@@ -117,7 +125,7 @@ fun MeowNavigationBar(
 
     NavigationBarStyleSwitch(
         style = effectiveStyle,
-        floatingShadowHeadroom = suite.navigation.floatingBarShadowHeadroom,
+        floatingShadowHeadroom = if (forceFloating) 0.dp else suite.navigation.floatingBarShadowHeadroom,
         standard = {
             suite.navigation.StandardNavigationBar(
                 items = items,
@@ -192,6 +200,13 @@ private fun NavigationBarStyleSwitch(
     }
 }
 
+/**
+ * 宽屏侧边导航栏。
+ *
+ * Miuix Glass 下使用上游悬浮 `GlassNavigationRail`：不支持自定义 [header] 槽位，
+ * 且单条 [MeowNavigationItem.modifier] 与禁用视觉样式受上游 `GlassNavigationItem` 限制不生效
+ * （[MeowNavigationItem.enabled] 为 `false` 时仍会拦截点击）。
+ */
 @Composable
 fun MeowNavigationRail(
     items: List<MeowNavigationItem>,
@@ -202,10 +217,16 @@ fun MeowNavigationRail(
     expandContentDescription: String = MeowNavigationRailDefaults.ExpandContentDescription,
     collapseContentDescription: String = MeowNavigationRailDefaults.CollapseContentDescription,
     header: (@Composable ColumnScope.() -> Unit)? = null,
+    secondaryItems: List<MeowNavigationItem> = emptyList(),
+    selectedSecondaryIndex: Int = -1,
+    onSecondaryItemSelected: ((Int) -> Unit)? = null,
 ) {
     if (items.isEmpty()) return
-    require(selectedIndex in items.indices) {
-        "selectedIndex must point to an item in items"
+    require(selectedIndex == -1 || selectedIndex in items.indices) {
+        "selectedIndex must be -1 or point to an item in items"
+    }
+    require(selectedSecondaryIndex == -1 || selectedSecondaryIndex in secondaryItems.indices) {
+        "selectedSecondaryIndex must be -1 or point to an item in secondaryItems"
     }
 
     val currentItems by rememberUpdatedState(items)
@@ -220,6 +241,22 @@ fun MeowNavigationRail(
                 }
             }
         }
+    val currentSecondaryItems by rememberUpdatedState(secondaryItems)
+    val currentSelectedSecondaryIndex by rememberUpdatedState(selectedSecondaryIndex)
+    val currentOnSecondaryItemSelected by rememberUpdatedState(onSecondaryItemSelected)
+    val selectSecondaryItem: ((Int) -> Unit)? =
+        if (onSecondaryItemSelected != null) {
+            remember {
+                { index: Int ->
+                    val item = currentSecondaryItems.getOrNull(index)
+                    if (item?.enabled == true && index != currentSelectedSecondaryIndex) {
+                        currentOnSecondaryItemSelected?.invoke(index)
+                    }
+                }
+            }
+        } else {
+            null
+        }
 
     LocalMeowThemeSuite.current.navigation.NavigationRail(
         items = items,
@@ -230,6 +267,29 @@ fun MeowNavigationRail(
         expandContentDescription = expandContentDescription,
         collapseContentDescription = collapseContentDescription,
         header = header,
+        secondaryItems = secondaryItems,
+        selectedSecondaryIndex = selectedSecondaryIndex,
+        onSelectSecondaryItem = selectSecondaryItem,
+    )
+}
+
+/**
+ * 宽屏持久导航轨宿主，置于 [MeowNavHost] 外层以跨路由保留导航轨。
+ *
+ * - Material 3 Expressive 与经典 Miuix：侧栏与内容横向排布；
+ * - Miuix Glass：外层录制单份整页 `LayerBackdrop`，上方叠加悬浮 `GlassNavigationRail`（展开为左侧悬浮栏，
+ *   收起为顶部居中文字胶囊），弹窗与菜单统一浮在侧栏之上。
+ */
+@Composable
+fun MeowPersistentRailHost(
+    rail: (@Composable () -> Unit)?,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    LocalMeowThemeSuite.current.navigation.PersistentRailHost(
+        rail = rail,
+        modifier = modifier,
+        content = content,
     )
 }
 
@@ -280,5 +340,5 @@ object MeowNavigationRailDefaults {
         @Composable get() = LocalMeowThemeSuite.current.navigation.collapsedRailWidth
 
     val ExpandedWidth: Dp
-        @Composable get() = LocalMeowThemeSuite.current.navigation.expandedRailWidth
+        @Composable get() = LocalMeowThemeSuite.current.navigation.currentExpandedRailWidth()
 }

@@ -1,8 +1,5 @@
 package io.github.lingqiqi5211.meowui.theme
 
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -16,8 +13,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import io.github.lingqiqi5211.meowui.core.MeowUiStyle
-import io.github.lingqiqi5211.meowui.platform.MeowSystemBarAppearanceEffect
 import io.github.lingqiqi5211.meowui.spi.LocalMeowConfig
+import io.github.lingqiqi5211.meowui.spi.LocalMeowOptionalThemeSuite
 import io.github.lingqiqi5211.meowui.spi.LocalMeowThemeSuite
 import io.github.lingqiqi5211.meowui.spi.MeowConfig
 
@@ -67,22 +64,13 @@ object MeowTheme {
                 MeowThemeMode.Dark -> true
             }
         val baseDensity = LocalDensity.current
-        val targetScale =
+        val interfaceScale =
             appearance.interfaceScale
                 .takeIf(Float::isFinite)
                 ?.coerceIn(
                     MeowAppearanceDefaults.MinInterfaceScale,
                     MeowAppearanceDefaults.MaxInterfaceScale,
                 ) ?: 1f
-        val interfaceScale by animateFloatAsState(
-            targetValue = targetScale,
-            animationSpec =
-                spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMediumLow,
-                ),
-            label = "MeowInterfaceScale",
-        )
         val scaledDensity =
             remember(baseDensity, interfaceScale) {
                 Density(
@@ -91,9 +79,11 @@ object MeowTheme {
                 )
             }
 
-        val resolvedBlurEnabled =
-            appearance.blurEnabled && MeowBlur.isSupported && config.blur?.isSupported == true
         val activeSuite = config.resolveSuite(appearance.style)
+        val resolvedBlurEnabled =
+            appearance.blurEnabled &&
+                MeowBlur.isSupported &&
+                config.blur?.isSupported == true
 
         val latestContent by rememberUpdatedState(content)
         val movableContent =
@@ -101,14 +91,14 @@ object MeowTheme {
                 movableContentOf { latestContent() }
             }
 
-        MeowSystemBarAppearanceEffect(darkTheme = darkTheme)
-
         CompositionLocalProvider(
             LocalDensity provides scaledDensity,
             LocalMeowConfig provides config,
             LocalMeowThemeSuite provides activeSuite,
+            LocalMeowOptionalThemeSuite provides activeSuite,
             LocalMeowDarkTheme provides darkTheme,
             LocalMeowBlurEnabled provides resolvedBlurEnabled,
+            LocalMeowNavigationTransition provides appearance.navigationTransition,
         ) {
             key(activeSuite.style) {
                 activeSuite.ProvideTheme(

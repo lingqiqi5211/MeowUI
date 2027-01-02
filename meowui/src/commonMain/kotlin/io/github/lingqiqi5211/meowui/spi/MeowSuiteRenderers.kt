@@ -1,13 +1,26 @@
 package io.github.lingqiqi5211.meowui.spi
 
+import androidx.compose.foundation.gestures.TargetedFlingBehavior
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.lingqiqi5211.meowui.component.MeowAlertStyle
@@ -22,6 +35,15 @@ import io.github.lingqiqi5211.meowui.component.MeowTabRowStyle
 import io.github.lingqiqi5211.meowui.component.MeowTipStyle
 import io.github.lingqiqi5211.meowui.component.MeowTopBarAction
 import io.github.lingqiqi5211.meowui.theme.MeowDimensions
+
+/** 主导航分页的手势与嵌套滚动配置，供各主题套件接入原生跨轴接管能力。 */
+@Immutable
+@InternalMeowUiApi
+data class MeowPagerGestureConfig(
+    val modifier: Modifier = Modifier,
+    val userScrollEnabled: Boolean = true,
+    val pageNestedScrollConnection: NestedScrollConnection? = null,
+)
 
 /** 页面外壳、顶栏、锚定菜单与下拉刷新渲染契约。 */
 interface MeowLayoutRenderer {
@@ -40,6 +62,7 @@ interface MeowLayoutRenderer {
         backContentDescription: String,
         backdrop: MeowBackdropHandle?,
         glassSearchExpanded: Boolean,
+        overlayNavigationRail: (@Composable () -> Unit)? = null,
         content: @Composable (PaddingValues) -> Unit,
     )
 
@@ -81,6 +104,10 @@ interface MeowNavigationRenderer {
     val collapsedRailWidth: Dp
     val expandedRailWidth: Dp
 
+    /** 运行时实际展开宽度（如 Miuix Glass 展开为 `250.dp`）；默认回退 [expandedRailWidth]。 */
+    @Composable
+    fun currentExpandedRailWidth(): Dp = expandedRailWidth
+
     @Composable
     fun <T : Any> NavHostDisplay(
         backStack: List<T>,
@@ -88,6 +115,7 @@ interface MeowNavigationRenderer {
         onBack: (() -> Unit)?,
         predictiveBackEnabled: Boolean,
         pageColor: Color,
+        instantTransition: Boolean,
         content: @Composable (T) -> Unit,
     )
 
@@ -119,6 +147,13 @@ interface MeowNavigationRenderer {
     @Composable
     fun hasNativeFloatingNavigationBar(): Boolean = false
 
+    /**
+     * 当前风格是否只提供悬浮底栏（如 Miuix Glass 只有 `GlassNavigationBar`）；
+     * 返回 `true` 时忽略 `Standard` 形态并在外观页隐藏「悬浮底栏」开关。
+     */
+    @Composable
+    fun forcesFloatingNavigationBar(): Boolean = false
+
     @Composable
     fun NativeFloatingNavigationBar(
         items: List<MeowNavigationItem>,
@@ -140,6 +175,56 @@ interface MeowNavigationRenderer {
         shape: Shape,
     ): Modifier? = null
 
+    /**
+     * 当前主题的侧边导航栏是否以悬浮覆盖层呈现（如 Miuix Glass 的 `GlassNavigationRail`）。
+     * 返回 `true` 时，`MeowScaffold` 不再把侧栏放进传统横向分栏，而是叠在页面上方并由内容让位。
+     */
+    @Composable
+    fun usesOverlayNavigationRail(): Boolean = false
+
+    /**
+     * 包在页面/导航栈外层的持久侧栏宿主；传统侧栏横向排布，Miuix Glass 在外层 `Scaffold` 上
+     * 录制单层 `railBackdrop` 并叠加悬浮 `GlassNavigationRail`。
+     *
+     * [rail] 在宽屏显示与隐藏之间切换时保持 [content] 处于同一组合槽位，避免触发导航栈重建或跨 `SubcomposeLayout` 移动。
+     */
+    @Composable
+    fun PersistentRailHost(
+        rail: (@Composable () -> Unit)?,
+        modifier: Modifier,
+        content: @Composable () -> Unit,
+    ) {
+        Row(modifier = modifier) {
+            if (rail != null) {
+                rail()
+            }
+            Box(
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .then(
+                            if (rail != null) {
+                                Modifier.consumeWindowInsets(
+                                    WindowInsets.safeDrawing.only(WindowInsetsSides.Start),
+                                )
+                            } else {
+                                Modifier
+                            },
+                        ).clipToBounds(),
+            ) {
+                content()
+            }
+        }
+    }
+
+    @Composable
+    fun navigationPagerGestureConfig(
+        modifier: Modifier,
+        pagerState: PagerState,
+        flingBehavior: TargetedFlingBehavior,
+    ): MeowPagerGestureConfig = MeowPagerGestureConfig(modifier = modifier)
+
     @Composable
     fun NavigationRail(
         items: List<MeowNavigationItem>,
@@ -150,6 +235,9 @@ interface MeowNavigationRenderer {
         expandContentDescription: String,
         collapseContentDescription: String,
         header: (@Composable ColumnScope.() -> Unit)?,
+        secondaryItems: List<MeowNavigationItem>,
+        selectedSecondaryIndex: Int,
+        onSelectSecondaryItem: ((Int) -> Unit)?,
     )
 
     @Composable
@@ -396,7 +484,7 @@ interface MeowOverlayRenderer {
         content: @Composable ColumnScope.() -> Unit,
     )
 
-    /** 是否采用自定义整页过渡搜索面（如 Miuix Glass 的 `GlassSearchOverlay` 动效），且由本套件自行抢焦点。 */
+    /** 是否采用自定义整页过渡搜索面（如 Miuix Glass 的 `GlassSearchOverlay` 动效）。 */
     @Composable
     fun usesGlassSearchTransition(): Boolean = false
 
@@ -423,7 +511,6 @@ interface MeowOverlayRenderer {
         surfaceAlpha: () -> Float,
         glassProgress: () -> Float,
         glassCancelAlpha: () -> Float,
-        glassCoverAlpha: () -> Float,
         content: @Composable ColumnScope.() -> Unit,
     )
 }

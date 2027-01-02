@@ -1,6 +1,5 @@
 package io.github.lingqiqi5211.meowui.theme.material
 
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -21,6 +20,7 @@ import androidx.compose.material.icons.automirrored.rounded.MenuOpen
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ShortNavigationBarDefaults
 import androidx.compose.material3.ToggleButtonDefaults
@@ -32,8 +32,6 @@ import androidx.compose.material3.WideNavigationRailValue
 import androidx.compose.material3.rememberWideNavigationRailState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
@@ -75,6 +73,7 @@ internal object MaterialNavigationRenderer : MeowNavigationRenderer {
         onBack: (() -> Unit)?,
         predictiveBackEnabled: Boolean,
         pageColor: Color,
+        instantTransition: Boolean,
         content: @Composable (T) -> Unit,
     ) {
         MaterialNavHostDisplay(
@@ -83,6 +82,7 @@ internal object MaterialNavigationRenderer : MeowNavigationRenderer {
             onBack = onBack,
             predictiveBackEnabled = predictiveBackEnabled,
             pageColor = pageColor,
+            instantTransition = instantTransition,
             content = content,
         )
     }
@@ -152,7 +152,7 @@ internal object MaterialNavigationRenderer : MeowNavigationRenderer {
                     onClick = { onSelectItem(index) },
                     modifier = item.modifier,
                     enabled = item.enabled,
-                    icon = { MaterialNavigationIcon(item.icon, item.badge, item.label) },
+                    icon = { MaterialNavigationIcon(item.icon, item.badge) },
                     label = { MaterialText(item.label) },
                 )
             }
@@ -170,6 +170,9 @@ internal object MaterialNavigationRenderer : MeowNavigationRenderer {
         expandContentDescription: String,
         collapseContentDescription: String,
         header: (@Composable ColumnScope.() -> Unit)?,
+        secondaryItems: List<MeowNavigationItem>,
+        selectedSecondaryIndex: Int,
+        onSelectSecondaryItem: ((Int) -> Unit)?,
     ) {
         val expanded = state?.isExpanded == true
         val railState =
@@ -183,17 +186,6 @@ internal object MaterialNavigationRenderer : MeowNavigationRenderer {
             )
         val scope = rememberCoroutineScope()
         val showExpanded = railState.targetValue == WideNavigationRailValue.Expanded
-        val motionScheme = MaterialTheme.motionScheme
-        val expandSpec = remember(motionScheme) { motionScheme.defaultSpatialSpec<Float>() }
-        val expandProgress =
-            animateFloatAsState(
-                targetValue = if (showExpanded) 1f else 0f,
-                animationSpec = expandSpec,
-                label = "meowNavigationRailExpand",
-            )
-        val showLabel by remember(expandProgress) {
-            derivedStateOf { expandProgress.value > RailLabelRevealFraction }
-        }
         if (state != null) {
             LaunchedEffect(state, railState) {
                 snapshotFlow { railState.targetValue == WideNavigationRailValue.Expanded }
@@ -254,16 +246,25 @@ internal object MaterialNavigationRenderer : MeowNavigationRenderer {
                     railExpanded = showExpanded,
                     selected = index == selectedIndex,
                     onClick = { onSelectItem(index) },
-                    icon = { MaterialNavigationIcon(item.icon, item.badge, item.label) },
-                    label =
-                        if (showLabel) {
-                            { MaterialText(item.label) }
-                        } else {
-                            null
-                        },
+                    icon = { MaterialNavigationIcon(item.icon, item.badge) },
+                    label = { MaterialText(item.label) },
                     modifier = item.modifier,
                     enabled = item.enabled,
                 )
+            }
+            if (secondaryItems.isNotEmpty()) {
+                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                secondaryItems.forEachIndexed { index, item ->
+                    WideNavigationRailItem(
+                        railExpanded = showExpanded,
+                        selected = index == selectedSecondaryIndex,
+                        onClick = { onSelectSecondaryItem?.invoke(index) },
+                        icon = { MaterialNavigationIcon(item.icon, item.badge) },
+                        label = { MaterialText(item.label) },
+                        modifier = item.modifier,
+                        enabled = item.enabled,
+                    )
+                }
             }
         }
     }
@@ -298,10 +299,10 @@ internal object MaterialNavigationRenderer : MeowNavigationRenderer {
 private fun MaterialNavigationIcon(
     icon: ImageVector,
     badge: String?,
-    description: String?,
 ) {
+    // ShortNavigationBarItem 与 WideNavigationRailItem 始终显示 label 文本，图标不再重复声明同名 contentDescription。
     val content = @Composable {
-        MaterialIcon(imageVector = icon, contentDescription = description)
+        MaterialIcon(imageVector = icon, contentDescription = null)
     }
     if (badge.isNullOrEmpty()) {
         content()
@@ -318,4 +319,3 @@ private fun RailInsets(): WindowInsets =
 
 private val RailVerticalPadding = 20.dp
 private val RailHeaderStartPadding = 24.dp
-private const val RailLabelRevealFraction = 0.6f

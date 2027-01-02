@@ -2,15 +2,19 @@ package io.github.lingqiqi5211.meowui.theme.miuix.layout
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.disabled
@@ -28,15 +32,24 @@ import io.github.lingqiqi5211.meowui.component.rememberMeowHaptics
 import io.github.lingqiqi5211.meowui.component.resolvedGroups
 import io.github.lingqiqi5211.meowui.spi.LocalMeowBackdropHandle
 import io.github.lingqiqi5211.meowui.spi.LocalMeowConfig
+import io.github.lingqiqi5211.meowui.spi.LocalMeowInsidePersistentRailHost
 import io.github.lingqiqi5211.meowui.spi.LocalMeowOverlayBackdropHandle
+import io.github.lingqiqi5211.meowui.spi.LocalMeowOverlayBackdropTracker
+import io.github.lingqiqi5211.meowui.spi.LocalMeowOverlayRailBackdropHandle
 import io.github.lingqiqi5211.meowui.spi.LocalMeowScaffoldEffect
+import io.github.lingqiqi5211.meowui.spi.LocalMeowScaffoldScrollPageKey
 import io.github.lingqiqi5211.meowui.spi.LocalMeowScrollContext
+import io.github.lingqiqi5211.meowui.spi.LocalMeowTopLayer
 import io.github.lingqiqi5211.meowui.spi.MeowBackdropHandle
 import io.github.lingqiqi5211.meowui.spi.MeowLayoutRenderer
+import io.github.lingqiqi5211.meowui.spi.MeowOverlayBackdropTracker
 import io.github.lingqiqi5211.meowui.spi.MeowScrollContext
+import io.github.lingqiqi5211.meowui.spi.MeowTopLayerHost
+import io.github.lingqiqi5211.meowui.spi.MeowTopLayerState
 import io.github.lingqiqi5211.meowui.theme.MeowBlur
 import io.github.lingqiqi5211.meowui.theme.miuix.MiuixIconCatalog
 import io.github.lingqiqi5211.meowui.theme.miuix.currentActiveGlass
+import io.github.lingqiqi5211.meowui.theme.miuix.currentConfiguredGlass
 import io.github.lingqiqi5211.meowui.theme.miuix.toMiuixDropdownEntries
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
@@ -69,77 +82,139 @@ internal object MiuixLayoutRenderer : MeowLayoutRenderer {
         backContentDescription: String,
         backdrop: MeowBackdropHandle?,
         glassSearchExpanded: Boolean,
+        overlayNavigationRail: (@Composable () -> Unit)?,
         content: @Composable (PaddingValues) -> Unit,
     ) {
         val scrollBehavior = MiuixScrollBehavior()
-        val glass = currentActiveGlass()
-        val blurExt = LocalMeowConfig.current.blur
-        var topBarBackdrop: MeowBackdropHandle? = null
-        var bottomBarBackdrop: MeowBackdropHandle? = null
-        val overlayBackdrop =
-            if (glass != null && backdrop != null && blurExt != null) {
-                val topLayer = blurExt.rememberBackdrop()
-                val bottomLayer = blurExt.rememberBackdrop()
-                topBarBackdrop = topLayer
-                bottomBarBackdrop = bottomLayer
-                if (topLayer != null && bottomLayer != null) {
-                    blurExt.rememberPageOverlayBackdrop(backdrop, topLayer, bottomLayer)
-                } else {
-                    null
+        val scrollPageKey = LocalMeowScaffoldScrollPageKey.current
+        // 仅在多页外壳切换稳定页面键（如 Tab 索引）时独立保存与恢复各页滚动偏移；
+        // 普通页面标题动态变化时不触动滚动状态，且避免同名标题串台或 map 无限增长。
+        val scrollOffsetsByPage = remember { mutableMapOf<Any, Pair<Float, Float>>() }
+        var lastScrollPageKey by remember { mutableStateOf(scrollPageKey) }
+        LaunchedEffect(scrollPageKey) {
+            if (lastScrollPageKey != scrollPageKey) {
+                lastScrollPageKey?.let { previous ->
+                    scrollOffsetsByPage[previous] =
+                        scrollBehavior.state.heightOffset to scrollBehavior.state.contentOffset
                 }
+                if (scrollPageKey != null) {
+                    val restored = scrollOffsetsByPage[scrollPageKey]
+                    scrollBehavior.state.heightOffset = restored?.first ?: 0f
+                    scrollBehavior.state.contentOffset = restored?.second ?: 0f
+                    scrollBehavior.state.overscrollOffset = 0f
+                }
+                lastScrollPageKey = scrollPageKey
+            }
+        }
+        val glass = currentActiveGlass()
+        val hasGlassHooks = currentConfiguredGlass() != null
+        val insidePersistentHost = LocalMeowInsidePersistentRailHost.current
+        val blurExt = LocalMeowConfig.current.blur
+        val ancestorRailBackdrop = LocalMeowOverlayRailBackdropHandle.current
+        val hasLocalOverlayRail = overlayNavigationRail != null
+        val surfaceColor = MiuixTheme.colorScheme.surface
+        val needsStandaloneOuterHost = hasGlassHooks && !insidePersistentHost && ancestorRailBackdrop == null
+        val overlayTracker =
+            if (needsStandaloneOuterHost) {
+                remember { MeowOverlayBackdropTracker() }
             } else {
                 null
             }
+        val localTopLayer =
+            if (needsStandaloneOuterHost) {
+                remember { MeowTopLayerState() }
+            } else {
+                null
+            }
+        val localOuterBackdrop =
+            if (glass != null && needsStandaloneOuterHost && blurExt != null) {
+                blurExt.rememberBackdrop(surfaceColor)
+            } else {
+                null
+            }
+        val overlayBackdrop = ancestorRailBackdrop ?: localOuterBackdrop
+        val captureOuterBackdrop =
+            localOuterBackdrop != null &&
+                (hasLocalOverlayRail || overlayTracker?.isActive == true)
 
-        CompositionLocalProvider(
-            LocalMeowOverlayBackdropHandle provides overlayBackdrop,
-            LocalMiuixGlassSearchExpanded provides glassSearchExpanded,
-            LocalMeowScrollContext provides
-                MeowScrollContext(
-                    nestedScrollConnection = scrollBehavior.nestedScrollConnection,
-                    nativeScrollBehavior = scrollBehavior,
-                ),
-        ) {
-            MiuixScaffold(
-                modifier =
-                    if (glass != null) {
-                        glass.searchScaffoldModifier(Modifier, glassSearchExpanded)
-                    } else {
-                        Modifier
+        val innerScaffold: @Composable () -> Unit = {
+            CompositionLocalProvider(
+                LocalMeowOverlayBackdropHandle provides overlayBackdrop,
+                LocalMeowOverlayBackdropTracker provides
+                    (LocalMeowOverlayBackdropTracker.current ?: overlayTracker),
+                LocalMeowTopLayer provides (LocalMeowTopLayer.current ?: localTopLayer),
+                LocalMiuixGlassSearchExpanded provides glassSearchExpanded,
+                LocalMeowScrollContext provides
+                    MeowScrollContext(
+                        nestedScrollConnection = scrollBehavior.nestedScrollConnection,
+                        nativeScrollBehavior = scrollBehavior,
+                    ),
+            ) {
+                MiuixScaffold(
+                    modifier =
+                        if (glass != null) {
+                            glass.searchScaffoldModifier(Modifier, glassSearchExpanded)
+                        } else {
+                            Modifier
+                        },
+                    topBar = {
+                        MeowTopBar(
+                            title = title,
+                            subtitle = subtitle,
+                            onBackClick = onBackClick,
+                            navigationModifier = navigationModifier,
+                            navigationIcon = navigationIcon,
+                            actionItems = actionItems,
+                            backContentDescription = backContentDescription,
+                        )
                     },
-                topBar = {
-                    val topModifier =
-                        if (topBarBackdrop != null && blurExt != null) {
-                            blurExt.captureBackdrop(Modifier, topBarBackdrop)
-                        } else {
-                            Modifier
+                    bottomBar = bottomBar,
+                    floatingActionButton = floatingActionButton,
+                    snackbarHost = snackbarHost,
+                    content = content,
+                )
+            }
+        }
+
+        // 纯经典 Miuix 或已在持久导航轨宿主内（外层已有根 MiuixScaffold 与 railBackdrop）时直接渲染单层 Scaffold；
+        // 配置了 Glass 套件但无外层宿主时保持固定外层壳结构，避免在 Miuix 与 Miuix Glass 之间切换时重建页面内部状态或跨 SubcomposeLayout 移动内容。
+        if (!needsStandaloneOuterHost) {
+            innerScaffold()
+            return
+        }
+
+        // 外层 MiuixScaffold 持有根 OverlayHost，确保 Dialog、BottomSheet 与菜单盖在悬浮玻璃侧栏和顶底栏之上；
+        // 仅在 Glass 激活且存在本地悬浮侧栏或弹窗/菜单实际打开期间才录制单层 outerBackdrop，平时零额外离屏开销。
+        MiuixScaffold(
+            containerColor = Color.Transparent,
+            contentWindowInsets = WindowInsets(0),
+        ) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                Box(
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .then(
+                                if (captureOuterBackdrop && blurExt != null) {
+                                    blurExt.captureBackdrop(Modifier, localOuterBackdrop)
+                                } else {
+                                    Modifier
+                                },
+                            ),
+                ) {
+                    innerScaffold()
+                }
+                if (glass != null && overlayNavigationRail != null) {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        CompositionLocalProvider(LocalMeowOverlayRailBackdropHandle provides localOuterBackdrop) {
+                            overlayNavigationRail()
                         }
-                    MeowTopBar(
-                        title = title,
-                        modifier = topModifier,
-                        subtitle = subtitle,
-                        onBackClick = onBackClick,
-                        navigationModifier = navigationModifier,
-                        navigationIcon = navigationIcon,
-                        actionItems = actionItems,
-                        backContentDescription = backContentDescription,
-                    )
-                },
-                bottomBar = {
-                    val bottomModifier =
-                        if (bottomBarBackdrop != null && blurExt != null) {
-                            blurExt.captureBackdrop(Modifier, bottomBarBackdrop)
-                        } else {
-                            Modifier
-                        }
-                    Box(modifier = bottomModifier) {
-                        bottomBar()
                     }
-                },
-                floatingActionButton = floatingActionButton,
-                snackbarHost = snackbarHost,
-                content = content,
-            )
+                }
+                if (localTopLayer != null) {
+                    MeowTopLayerHost(localTopLayer)
+                }
+            }
         }
     }
 
@@ -259,7 +334,7 @@ internal object MiuixLayoutRenderer : MeowLayoutRenderer {
                 surface = null,
                 entries = entries,
                 onDismissRequest = onDismissRequest,
-                renderInRootScaffold = false,
+                renderInRootScaffold = true,
                 collapseOnSelection = collapseOnSelection,
             )
         }

@@ -6,7 +6,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
@@ -42,8 +41,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -136,7 +137,40 @@ private fun MeowFloatingNavigationBar(
             else -> Modifier.background(containerColor)
         }
 
-    BoxWithConstraints(
+    val density = LocalDensity.current
+    val initialWidthPx = LocalWindowInfo.current.containerSize.width
+    var measuredWidthPx by remember { mutableStateOf<Int?>(null) }
+    val outerHorizontalPx = with(density) { (FloatingNavigationBarOuterHorizontalPadding * 2).toPx() }
+    val maxWidth =
+        with(density) {
+            (measuredWidthPx?.toFloat() ?: (initialWidthPx - outerHorizontalPx).coerceAtLeast(0f)).toDp()
+        }
+    val barWidth =
+        minOf(
+            maxWidth.takeIf { it > 0.dp } ?: 420.dp,
+            420.dp,
+            FloatingNavigationItemWidth * items.size + FloatingNavigationBarPadding * 2,
+        )
+    val tabWidth = (barWidth - FloatingNavigationBarPadding * 2) / items.size
+    val tabWidthPx = with(density) { tabWidth.toPx() }
+    val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
+
+    val animationScope = rememberCoroutineScope()
+    val settleSpec = remember { spring<Float>(dampingRatio = 0.85f, stiffness = 550f) }
+    val indicatorProgress = remember { Animatable(selectedIndex.toFloat()) }
+    var dragProgress by remember { mutableFloatStateOf(selectedIndex.toFloat()) }
+    var dragging by remember { mutableStateOf(false) }
+    val currentSelectedIndex by rememberUpdatedState(selectedIndex)
+    val currentOnSelectItem by rememberUpdatedState(onSelectItem)
+    val currentItems by rememberUpdatedState(items)
+
+    LaunchedEffect(selectedIndex) {
+        if (!dragging) {
+            indicatorProgress.animateTo(selectedIndex.toFloat(), settleSpec)
+        }
+    }
+
+    Box(
         modifier =
             modifier
                 .fillMaxWidth()
@@ -144,34 +178,11 @@ private fun MeowFloatingNavigationBar(
                 .padding(
                     horizontal = FloatingNavigationBarOuterHorizontalPadding,
                     vertical = MeowFloatingNavigationBarOuterPadding,
-                ),
+                ).onSizeChanged { size ->
+                    if (measuredWidthPx != size.width) measuredWidthPx = size.width
+                },
         contentAlignment = Alignment.Center,
     ) {
-        val barWidth =
-            minOf(
-                maxWidth,
-                420.dp,
-                FloatingNavigationItemWidth * items.size + FloatingNavigationBarPadding * 2,
-            )
-        val tabWidth = (barWidth - FloatingNavigationBarPadding * 2) / items.size
-        val tabWidthPx = with(LocalDensity.current) { tabWidth.toPx() }
-        val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
-
-        val animationScope = rememberCoroutineScope()
-        val settleSpec = remember { spring<Float>(dampingRatio = 0.85f, stiffness = 550f) }
-        val indicatorProgress = remember { Animatable(selectedIndex.toFloat()) }
-        var dragProgress by remember { mutableFloatStateOf(selectedIndex.toFloat()) }
-        var dragging by remember { mutableStateOf(false) }
-        val currentSelectedIndex by rememberUpdatedState(selectedIndex)
-        val currentOnSelectItem by rememberUpdatedState(onSelectItem)
-        val currentItems by rememberUpdatedState(items)
-
-        LaunchedEffect(selectedIndex) {
-            if (!dragging) {
-                indicatorProgress.animateTo(selectedIndex.toFloat(), settleSpec)
-            }
-        }
-
         Box(
             modifier =
                 Modifier
@@ -186,7 +197,54 @@ private fun MeowFloatingNavigationBar(
                             ),
                     ).clip(CircleShape)
                     .then(effect.floatingBottomBarModifier)
-                    .then(surfaceModifier),
+                    .then(surfaceModifier)
+                    .pointerInput(items.size, tabWidthPx, isLtr) {
+                        detectHorizontalDragGestures(
+                            onDragStart = {
+                                dragProgress = indicatorProgress.value
+                                dragging = true
+                                animationScope.launch { indicatorProgress.stop() }
+                            },
+                            onDragEnd = {
+                                val releasedProgress = dragProgress
+                                val target =
+                                    releasedProgress
+                                        .roundToInt()
+                                        .coerceIn(0, items.lastIndex)
+                                val resolved =
+                                    if (currentItems.getOrNull(target)?.enabled == true) {
+                                        target
+                                    } else {
+                                        currentSelectedIndex
+                                    }
+                                animationScope.launch {
+                                    indicatorProgress.snapTo(releasedProgress)
+                                    dragging = false
+                                    indicatorProgress.animateTo(resolved.toFloat(), settleSpec)
+                                }
+                                if (resolved != currentSelectedIndex) {
+                                    currentOnSelectItem(resolved)
+                                }
+                            },
+                            onDragCancel = {
+                                animationScope.launch {
+                                    indicatorProgress.snapTo(dragProgress)
+                                    dragging = false
+                                    indicatorProgress.animateTo(
+                                        currentSelectedIndex.toFloat(),
+                                        settleSpec,
+                                    )
+                                }
+                            },
+                        ) { change, dragAmount ->
+                            change.consume()
+                            if (tabWidthPx <= 0f) return@detectHorizontalDragGestures
+                            val deltaTabs = dragAmount / tabWidthPx * if (isLtr) 1f else -1f
+                            dragProgress =
+                                (dragProgress + deltaTabs)
+                                    .coerceIn(0f, items.lastIndex.toFloat())
+                        }
+                    },
             contentAlignment = Alignment.CenterStart,
         ) {
             // 底层：未选中配色的整行，承载点击、无障碍语义与调用侧传入的 item.modifier。
@@ -223,52 +281,6 @@ private fun MeowFloatingNavigationBar(
                             val position = if (dragging) dragProgress else indicatorProgress.value
                             val offset = (position * tabWidthPx).roundToInt().toFloat()
                             translationX = if (isLtr) offset else -offset
-                        }.pointerInput(items.size, tabWidthPx, isLtr) {
-                            detectHorizontalDragGestures(
-                                onDragStart = {
-                                    dragProgress = indicatorProgress.value
-                                    dragging = true
-                                    animationScope.launch { indicatorProgress.stop() }
-                                },
-                                onDragEnd = {
-                                    val releasedProgress = dragProgress
-                                    val target =
-                                        releasedProgress
-                                            .roundToInt()
-                                            .coerceIn(0, items.lastIndex)
-                                    val resolved =
-                                        if (currentItems.getOrNull(target)?.enabled == true) {
-                                            target
-                                        } else {
-                                            currentSelectedIndex
-                                        }
-                                    animationScope.launch {
-                                        indicatorProgress.snapTo(releasedProgress)
-                                        dragging = false
-                                        indicatorProgress.animateTo(resolved.toFloat(), settleSpec)
-                                    }
-                                    if (resolved != currentSelectedIndex) {
-                                        currentOnSelectItem(resolved)
-                                    }
-                                },
-                                onDragCancel = {
-                                    animationScope.launch {
-                                        indicatorProgress.snapTo(dragProgress)
-                                        dragging = false
-                                        indicatorProgress.animateTo(
-                                            currentSelectedIndex.toFloat(),
-                                            settleSpec,
-                                        )
-                                    }
-                                },
-                            ) { change, dragAmount ->
-                                change.consume()
-                                if (tabWidthPx <= 0f) return@detectHorizontalDragGestures
-                                val deltaTabs = dragAmount / tabWidthPx * if (isLtr) 1f else -1f
-                                dragProgress =
-                                    (dragProgress + deltaTabs)
-                                        .coerceIn(0f, items.lastIndex.toFloat())
-                            }
                         }.clip(CircleShape)
                         .background(activeContentColor.copy(alpha = 0.15f))
                         .size(width = tabWidth, height = FloatingNavigationItemHeight),

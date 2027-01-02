@@ -27,7 +27,7 @@ interface MeowBlurExtension {
     val isSupported: Boolean
 
     @Composable
-    fun rememberBackdrop(): MeowBackdropHandle?
+    fun rememberBackdrop(backgroundColor: Color = Color.Unspecified): MeowBackdropHandle?
 
     /** 组合页面正文、顶栏与底栏三层图层快照，供 Glass 弹窗/抽屉采样而不录进弹窗自身。 */
     @Composable

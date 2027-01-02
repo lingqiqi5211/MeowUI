@@ -24,6 +24,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -55,6 +56,7 @@ internal fun <T : Any> MaterialNavHostDisplay(
     onBack: (() -> Unit)?,
     predictiveBackEnabled: Boolean,
     pageColor: Color,
+    instantTransition: Boolean = false,
     content: @Composable (T) -> Unit,
 ) {
     require(backStack.isNotEmpty()) { "backStack must not be empty" }
@@ -78,6 +80,7 @@ internal fun <T : Any> MaterialNavHostDisplay(
     val currentPageColor by rememberUpdatedState(pageColor)
     val currentOnBack by rememberUpdatedState(onBack)
     val currentPredictiveEnabled by rememberUpdatedState(predictiveBackEnabled)
+    val currentInstantTransition by rememberUpdatedState(instantTransition)
 
     val animatedTop = remember { Animatable(backStack.lastIndex.toFloat()) }
     val previousStackRef = remember { NavValueRef(backStack) }
@@ -88,11 +91,16 @@ internal fun <T : Any> MaterialNavHostDisplay(
     val previousStack = previousStackRef.value
     val previousTop = previousStack.lastOrNull()
     val survivingLeaving =
-        retainedLeaving.filter { leaving ->
-            leaving.page !in seenPages && leaving.index >= backStack.size
+        if (instantTransition) {
+            emptyList()
+        } else {
+            retainedLeaving.filter { leaving ->
+                leaving.page !in seenPages && leaving.index >= backStack.size
+            }
         }
     val effectiveLeaving =
-        if (previousTop != null &&
+        if (!instantTransition &&
+            previousTop != null &&
             previousTop !in seenPages &&
             previousStack.size > backStack.size &&
             survivingLeaving.none { it.page == previousTop }
@@ -185,9 +193,14 @@ internal fun <T : Any> MaterialNavHostDisplay(
     }
 
     val targetTop = backStack.lastIndex.toFloat()
-    LaunchedEffect(targetTop) {
+    LaunchedEffect(targetTop, instantTransition) {
         val pendingCommitStart = pendingCommitTopRef.value
         pendingCommitTopRef.value = Float.NaN
+        if (instantTransition) {
+            animatedTop.snapTo(targetTop)
+            retainedLeaving = emptyList()
+            return@LaunchedEffect
+        }
         val fromPredictiveCommit = !pendingCommitStart.isNaN()
         if (fromPredictiveCommit && pendingCommitStart < animatedTop.value && pendingCommitStart >= targetTop) {
             animatedTop.snapTo(pendingCommitStart)
@@ -208,17 +221,21 @@ internal fun <T : Any> MaterialNavHostDisplay(
     val readVisualTop: () -> Float =
         remember(navEventState, animatedTop) {
             {
-                val ts = navEventState.transitionState
-                if (currentPredictiveEnabled &&
-                    canHandleBackState &&
-                    ts is NavigationEventTransitionState.InProgress &&
-                    ts.direction == NavigationEventTransitionState.TRANSITIONING_BACK
-                ) {
-                    val progress = ts.latestEvent.progress.coerceIn(0f, MaxPredictiveFingerProgress)
-                    lastGestureProgressRef.value = progress
-                    (topIndexState.toFloat() - progress).coerceAtLeast(0f)
+                if (currentInstantTransition) {
+                    topIndexState.toFloat()
                 } else {
-                    animatedTop.value
+                    val ts = navEventState.transitionState
+                    if (currentPredictiveEnabled &&
+                        canHandleBackState &&
+                        ts is NavigationEventTransitionState.InProgress &&
+                        ts.direction == NavigationEventTransitionState.TRANSITIONING_BACK
+                    ) {
+                        val progress = ts.latestEvent.progress.coerceIn(0f, MaxPredictiveFingerProgress)
+                        lastGestureProgressRef.value = progress
+                        (topIndexState.toFloat() - progress).coerceAtLeast(0f)
+                    } else {
+                        animatedTop.value
+                    }
                 }
             }
         }
@@ -278,7 +295,7 @@ internal fun <T : Any> MaterialNavHostDisplay(
     val layoutDirection = LocalLayoutDirection.current
     val parentDispatcher = LocalNavigationEventDispatcherOwner.current?.navigationEventDispatcher
 
-    Box(modifier = modifier) {
+    Box(modifier = modifier.clipToBounds()) {
         visibleEntries.forEach { entry ->
             key(entry.saveableKey) {
                 val entryOwner =
@@ -301,6 +318,10 @@ internal fun <T : Any> MaterialNavHostDisplay(
                                 if (depth <= 0f) {
                                     translationX = (if (rtl) -1f else 1f) * (-depth).coerceIn(0f, 1f) * width
                                     alpha = 1f
+                                } else if (depth >= 1f) {
+                                    // 完全被顶页覆盖且无返回手势时隐去底层，避免多余重绘与离屏模糊采样。
+                                    translationX = 0f
+                                    alpha = 0f
                                 } else {
                                     val covered = depth.coerceIn(0f, 1f)
                                     translationX =
