@@ -3,6 +3,7 @@ package io.github.lingqiqi5211.meowui.component
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
@@ -13,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import io.github.lingqiqi5211.meowui.core.MeowUiStyle
 import io.github.lingqiqi5211.meowui.spi.InternalMeowUiApi
 import io.github.lingqiqi5211.meowui.spi.LocalMeowBottomBarInset
+import io.github.lingqiqi5211.meowui.spi.LocalMeowOverlayRailHost
 import io.github.lingqiqi5211.meowui.spi.LocalMeowThemeSuite
 import io.github.lingqiqi5211.meowui.spi.MeowSnackbarDriver
 import io.github.lingqiqi5211.meowui.spi.MeowSnackbarGap
@@ -102,7 +104,12 @@ internal fun MeowSnackbarHost(state: MeowSnackbarState) {
     val deadSpace = LocalMeowBottomBarInset.current?.deadSpaceTop ?: 0.dp
     val shift = (deadSpace - MeowSnackbarGap).coerceAtLeast(0.dp)
 
-    Box(modifier = Modifier.offset { IntOffset(x = 0, y = shift.roundToPx()) }) {
+    // 悬浮玻璃侧栏叠在页面之上，消息与正文一样避开侧栏占用的起始边，否则会被侧栏盖住。
+    val railHost = LocalMeowOverlayRailHost.current
+    val railInsetModifier =
+        if (railHost != null) Modifier.windowInsetsPadding(railHost.startInsets) else Modifier
+
+    Box(modifier = railInsetModifier.offset { IntOffset(x = 0, y = shift.roundToPx()) }) {
         suite.feedback.SnackbarHost(driver)
     }
 }

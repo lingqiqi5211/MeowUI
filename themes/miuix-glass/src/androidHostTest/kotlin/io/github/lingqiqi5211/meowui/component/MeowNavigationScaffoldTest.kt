@@ -1,5 +1,7 @@
 package io.github.lingqiqi5211.meowui.component
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
@@ -7,17 +9,21 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -27,12 +33,16 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.lingqiqi5211.meowui.core.MeowUiStyle
 import io.github.lingqiqi5211.meowui.spi.LocalMeowScrollContext
 import io.github.lingqiqi5211.meowui.theme.MeowAppearance
 import io.github.lingqiqi5211.meowui.theme.MeowNavigationTransition
 import io.github.lingqiqi5211.meowui.theme.MeowTheme
+import io.github.lingqiqi5211.meowui.theme.MeowThemeMode
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -315,6 +325,61 @@ class MeowNavigationScaffoldTest {
             keepPagesAlive = true
         }
         compose.runOnIdle { assertEquals(listOf(0, 1), composed.sorted()) }
+    }
+
+    @Test
+    @Config(sdk = [33], qualifiers = "w1164dp-h777dp")
+    fun snackbarStaysInsideContentAreaBesideExpandedRailAcrossAllStyles() {
+        val classic = MeowAppearance(style = MeowUiStyle.Miuix, themeMode = MeowThemeMode.Light, dynamicColor = false)
+        val cases =
+            listOf(
+                classic.copy(style = MeowUiStyle.MaterialExpressive) to LayoutDirection.Ltr,
+                classic to LayoutDirection.Ltr,
+                classic.copy(blurEnabled = true, miuixGlassEnabled = true) to LayoutDirection.Ltr,
+                classic.copy(blurEnabled = true, miuixGlassEnabled = true) to LayoutDirection.Rtl,
+            )
+        var current by mutableIntStateOf(0)
+        lateinit var showMessage: (String) -> Unit
+        val items = listOf(MeowNavigationItem("Home", Icons.Rounded.Settings))
+        compose.setContent {
+            val (appearance, direction) = cases[current]
+            MeowTheme(config = TestFullMeowConfig, appearance = appearance) {
+                CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                    val snackbarState = rememberMeowSnackbarState()
+                    val scope = rememberCoroutineScope()
+                    SideEffect { showMessage = { scope.launch { snackbarState.show(it) } } }
+                    MeowPersistentRailHost(
+                        rail = {
+                            MeowNavigationRail(
+                                items = items,
+                                selectedIndex = 0,
+                                onItemSelected = {},
+                                state = rememberMeowNavigationRailState(initiallyExpanded = true),
+                            )
+                        },
+                        modifier = Modifier.fillMaxSize().testTag("host"),
+                    ) {
+                        MeowScaffold(title = "Title", snackbarState = snackbarState) {
+                            Box(Modifier.fillMaxSize().testTag("body"))
+                        }
+                    }
+                }
+            }
+        }
+
+        for (index in cases.indices) {
+            compose.runOnIdle { current = index }
+            compose.runOnIdle { showMessage("Saved $index") }
+            compose.mainClock.advanceTimeBy(1_000)
+            val body = compose.onNodeWithTag("body").getUnclippedBoundsInRoot()
+            val message = compose.onNodeWithText("Saved $index", useUnmergedTree = true).getUnclippedBoundsInRoot()
+            val detail = "case $index body=$body message=$message"
+            // 先确认侧栏确实占用了空间，否则下面的断言没有意义。
+            assertTrue(detail, body.right - body.left < 1100.dp)
+            assertTrue(detail, message.left >= body.left && message.right <= body.right)
+            // 等当前消息自动消失，避免下一条仍在队列里等待。
+            compose.mainClock.advanceTimeBy(8_000)
+        }
     }
 
     private fun checkSelectionAndRestoration(style: MeowUiStyle) {
