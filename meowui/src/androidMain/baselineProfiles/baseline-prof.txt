@@ -1,0 +1,6 @@
+HSPLio/github/lingqiqi5211/meowui/theme/**->**(**)**
+HSPLio/github/lingqiqi5211/meowui/component/**->**(**)**
+HSPLio/github/lingqiqi5211/meowui/spi/**->**(**)**
+HSPLio/github/lingqiqi5211/meowui/platform/**->**(**)**
+HSPLio/github/lingqiqi5211/meowui/preference/**->**(**)**
+SPLio/github/lingqiqi5211/meowui/*->**(**)**

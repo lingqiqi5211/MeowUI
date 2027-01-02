@@ -9,6 +9,7 @@ targetSdk = "37"
 androidx-core = "1.19.1"
 activity-compose = "1.13.0"
 lifecycle = "2.11.0"
+profileinstaller = "1.4.1"
 compose = "1.12.1"
 # Compose Multiplatform 插件与 Material3：meowui 已改为 KMP。CMP 1.13.0 的 Compose 访问器在
 # Android 上映射到 androidx 1.13.0（需 compileSdk 37.1+），CMP Material3 1.13.0-alpha01
@@ -34,6 +35,7 @@ espresso = "3.7.0"
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "androidx-core" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity-compose" }
 androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
+androidx-profileinstaller = { module = "androidx.profileinstaller:profileinstaller", version.ref = "profileinstaller" }
 
 compose-runtime = { module = "androidx.compose.runtime:runtime", version.ref = "compose" }
 compose-ui = { module = "androidx.compose.ui:ui", version.ref = "compose" }

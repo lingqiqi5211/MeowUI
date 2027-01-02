@@ -1,0 +1,6 @@
+HSPLio/github/lingqiqi5211/meowui/color/**->**(**)**
+HSPLio/github/lingqiqi5211/meowui/component/**->**(**)**
+SPLcom/materialkolor/dynamiccolor/**->**(**)**
+SPLcom/materialkolor/hct/**->**(**)**
+SPLcom/materialkolor/palettes/**->**(**)**
+SPLcom/materialkolor/scheme/**->**(**)**

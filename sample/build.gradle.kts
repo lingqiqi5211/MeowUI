@@ -31,6 +31,17 @@ android {
         versionName = project.version.toString()
     }
 
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
@@ -51,6 +62,7 @@ dependencies {
     implementation(project(":themes:meowui-miuix-glass"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.profileinstaller)
     implementation(libs.compose.runtime)
     implementation(libs.compose.ui)
     implementation(libs.compose.material.icons.extended)
