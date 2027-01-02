@@ -8,7 +8,7 @@ MeowUI 是一套 **双风格 Compose UI 库**：业务层只编写一份页面�
 
 - **一份业务页面，三种主题组合**：可选 MD3E + Miuix、MD3E + Glass、MD3E + Miuix + Glass，用类型固定的 `MeowConfig` 声明。调用侧只依赖 `:meowui` 公共 API，不接触 Material 或 Miuix 私有类型。
 - **能力插件化拆解**：HCT 色彩引擎与调色盘（`:meowui-color`）、实时背景磨砂（`:meowui-blur`）、跨风格滑动胶囊悬浮底栏（`:meowui-floating-bar`）与 Miuix 玻璃材质（`:themes:meowui-miuix-glass`）全部独立成模块，未引入时自动优雅回退。
-- **自适应便捷外观页 + 每套主题独立开放定制**：内置 `MeowAppearancePage` 会根据 `MeowConfig` 实际注册的能力自动隐藏未安装的功能项（如未装 `:meowui-color` 时隐藏取色器、未启用模糊时隐藏模糊开关）；同时每套主题通过开放的 `MeowSuiteOption<T>` 声明并贡献各自专属的可调项（如 Material 的 AMOLED 纯黑与 Expressive 动效开关、Miuix 的 Monet 取色、回弹阻尼与 Glass 开关），开发者可按 `exposedOptions` 决定向用户开放哪些差异项。
+- **自适应便捷外观页 + 每套主题独立开放定制**：内置 `MeowAppearancePage` 会根据 `MeowConfig` 实际注册的能力自动隐藏未安装的功能项（如未装 `:meowui-color` 时隐藏取色器、未启用模糊时隐藏模糊开关）；同时每套主题通过开放的 `MeowSuiteOption<T>` 声明并贡献各自专属的可调项（如 Material 的 AMOLED 纯黑与 Expressive 动效开关、Miuix 的 Monet 取色与回弹阻尼），开发者可按 `exposedOptions` 决定向用户开放哪些差异项。
 - **设置项直接绑定 `PreferenceKey`**：常用组件只需传入 `title`、`key` 和必要选项，自动读取、观察并差量写回；写入结果通过 `PreferenceWriteResult` 统一暴露，同时保留全部受控重载。
 - **各自遵循原生设计体系**：Material 分支使用 Material 3 Expressive 组件、segmented 圆角与 `MotionScheme`；Miuix 分支使用 Miuix 官方组件、squircle、滚动反馈与可选上游 `miuix-glass` 材质。
 
@@ -38,9 +38,9 @@ MeowUI 是一套 **双风格 Compose UI 库**：业务层只编写一份页面�
 | --- | --- | --- | --- |
 | MD3E + Miuix | `meowui-material`、`meowui-miuix` | `MiuixSuite()` | Material 3 Expressive / Miuix |
 | MD3E + Glass | `meowui-material`、`meowui-miuix-glass` | `GlassSuite()` | Material 3 Expressive / Miuix Glass |
-| MD3E + Miuix + Glass | `meowui-material`、`meowui-miuix-glass` | `MiuixGlassSuite()` | Material 3 Expressive / Miuix，选中 Miuix 后可开关 Glass |
+| MD3E + Miuix + Glass | `meowui-material`、`meowui-miuix-glass` | `MiuixGlassSuite()` | Material 3 Expressive / Miuix / Miuix Glass |
 
-设备不支持模糊或用户关闭模糊时，Glass 自动显示为经典 Miuix 表面。
+设备不支持模糊时，Glass 自动显示为经典 Miuix 表面（启用 Glass 时所需模糊由主题自动绑定，不受外观页独立模糊开关限制）。
 
 依赖示例（MD3E + Miuix + Glass，启用全部可选能力）：
 

@@ -36,7 +36,7 @@ includeBuild("../MeowUI")
 | --- | --- | --- | --- |
 | MD3E + Miuix | `meowui-material`、`meowui-miuix` | `MiuixSuite()` | Material 3 Expressive / Miuix |
 | MD3E + Glass | `meowui-material`、`meowui-miuix-glass` | `GlassSuite()` | Material 3 Expressive / Miuix Glass |
-| MD3E + Miuix + Glass | `meowui-material`、`meowui-miuix-glass` | `MiuixGlassSuite()` | Material 3 Expressive / Miuix，选中 Miuix 后可开关 Glass |
+| MD3E + Miuix + Glass | `meowui-material`、`meowui-miuix-glass` | `MiuixGlassSuite()` | Material 3 Expressive / Miuix / Miuix Glass |
 
 以 MD3E + Miuix + Glass 为例，依赖如下：
 
@@ -70,7 +70,7 @@ val AppMeowConfig = MeowConfig(
 )
 ```
 
-Glass 依赖背景模糊，Android 13 起可用。设备不支持或用户关闭模糊时，两种 Glass 组合都显示为经典 Miuix 表面。底层 `miuix-blur-android` 声明 minSdk 33，`meowui-blur` 与 `meowui-miuix-glass` 的 Manifest 携带针对它的 `tools:overrideLibrary`，Android 低版本运行时自动关闭模糊。低于 33 的宿主若在清单合并时报这一库的 minSdk 冲突，可在应用主 Manifest 明确写入同一覆盖：
+Glass 依赖背景模糊，Android 13 起可用。设备不支持模糊时，两种 Glass 组合都显示为经典 Miuix 表面；支持模糊时 Glass 会自动启用所需模糊，不受外观页独立的「背景模糊」开关影响。底层 `miuix-blur-android` 声明 minSdk 33，`meowui-blur` 与 `meowui-miuix-glass` 的 Manifest 携带针对它的 `tools:overrideLibrary`，Android 低版本运行时自动关闭模糊。低于 33 的宿主若在清单合并时报这一库的 minSdk 冲突，可在应用主 Manifest 明确写入同一覆盖：
 
 ```xml
 <manifest xmlns:tools="http://schemas.android.com/tools">

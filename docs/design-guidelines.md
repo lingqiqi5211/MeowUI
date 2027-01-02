@@ -188,7 +188,7 @@ Material 分支优先使用 `ListItemDefaults.segmentedShapes(index, count)`。�
 
 ### Blur
 
-- Glass 作为 Miuix 的材质提供，三种主题组合决定 Miuix 侧不用、固定使用或可开关 Glass，配色和选中态始终跟随 Miuix。顶栏、悬浮底栏、FAB、锚定菜单、Popup 设置项、Dialog 和 Bottom Sheet 共用 Scaffold 的页面背景；正文里的 `MeowTabRow`（`Standard` 用 `GlassTabRow`，`Contour` 用 `GlassSegmentedTabRow`）与折叠态 `MeowSearchBar` 采样独立的页面底色背景层以避免采样环；`MeowSearchBar` 在 Glass 下结合行内原位平滑飞升与上游 `GlassSearchOverlay` 过渡：隐藏原位框，同一个 44dp Glass 药丸输入条从行内原位飞至状态栏下方并让出 54dp（收起时原路飞回），同时底页 150ms 淡出、顶栏内容 400ms 缩到 0.9 并模糊，右侧 44dp 圆形 Glass 关闭按钮滑入、缩放，材质延迟 100ms 淡入去模糊；经典 Miuix 仍是上游 `InputField` 飞到顶部、文字取消按钮滑入。采样层包含正文底色，浮层及其遮罩绘制在采样层外。
+- Glass 作为 Miuix 的材质提供，三种主题组合决定 Miuix 侧不用、固定使用或可切换 Glass，配色和选中态始终跟随 Miuix；激活 Glass 时背景模糊与悬浮底栏（原生 `GlassNavigationBar`）一体化生效，外观页自动隐藏「背景模糊」与「悬浮底栏」开关。顶栏（`44.dp` 按钮）、底栏、FAB 采样正文 `LayerBackdrop`；Dialog、Bottom Sheet、下拉与菜单（分组与摘要直接走原生 `GlassDropdownPreference(entries)`，输入弹窗走 `GlassTextField`）由外层 `MiuixScaffold` 渲染，仅在浮层显示/退场窗口内按需录制单层 `pageBackdrop`，正常滚动零额外离屏开销。宽屏持久导航轨使用 `MeowPersistentRailHost` 包在 `MeowNavHost` 外层，Miuix Glass 启用原生悬浮 `GlassNavigationRail`（展开 `250.dp` 含 `secondaryItems`，收起为顶部居中文字胶囊，主 Tab 淡出标题、子页避让胶囊、搜索自动避让 `searchTop`）；正文纯色背景上的 `MeowTabRow(Standard)` 传 `backdrop = null` 走纯色填充不跑无意义的纯色模糊，`Contour` 保留纯色外框；搜索区分顶栏按钮 `MeowSearchOverlay` 与页内 `MeowSearchBar`，深色切换和搜索转场由 `MeowScaffold` 外层与窗口底色兜底防闪白，主题深浅切换单帧生效不跑逐帧配色动画。
 - Blur 激活时前景栏使用适合 Miuix texture blur 的透明表面；回退时恢复 Miuix 正确表面色。
 - backdrop 为 `null` 是正常情况，不能因此改变布局或禁用基础导航。
 

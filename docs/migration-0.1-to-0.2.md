@@ -27,7 +27,7 @@
 | --- | --- | --- | --- |
 | MD3E + Miuix | `meowui-material`、`meowui-miuix` | `MiuixSuite()` | Material 3 Expressive / Miuix |
 | MD3E + Glass | `meowui-material`、`meowui-miuix-glass` | `GlassSuite()` | Material 3 Expressive / Miuix Glass |
-| MD3E + Miuix + Glass | `meowui-material`、`meowui-miuix-glass` | `MiuixGlassSuite()` | Material 3 Expressive / Miuix，选中 Miuix 后可开关 Glass |
+| MD3E + Miuix + Glass | `meowui-material`、`meowui-miuix-glass` | `MiuixGlassSuite()` | Material 3 Expressive / Miuix / Miuix Glass |
 
 其余模块按需添加：
 
@@ -162,7 +162,8 @@ MeowPreferenceSection(title = "功能") {
 - `MeowAppearancePage` 与 `MeowAppearanceContent` 删除了 `showPreview`，改用 `options = MeowAppearanceOptions(preview = false)`。`options` 也能隐藏其他内置选项。
 - `MeowAppearancePreview` 需要传入当前的 `appearance`。
 - `colorItems` 与 `interfaceItems` 可以向内置分组追加设置行，写法与设置分组相同。
-- 外观页新增悬浮底栏、背景模糊和 Glass 开关，只在 `MeowConfig` 启用了对应能力时显示。
+- 外观页新增悬浮底栏、背景模糊开关，以及「界面风格」中的 Miuix Glass 选项，只在 `MeowConfig` 启用了对应能力时显示。
+- **Miuix Glass 与模糊解耦**：在 `MiuixGlassSuite()` 或 `GlassSuite()` 下，选中或固定使用 Miuix Glass 时，只要设备支持模糊就会自动启用 Glass 所需模糊，不再受独立的 `blurEnabled` 开关限制。若用户旧版本持久化数据里开启了 `miuixGlassEnabled` 但关闭了 `blurEnabled`，升级后在支持模糊的设备上会直接显示 Glass（且不覆盖其原本保存的 `blurEnabled` 值，切回经典 Miuix 或 Material 时仍沿用原值）。
 
 自行保存外观的代码可以继续使用。想省去逐项读写，可以改用 `rememberMeowAppearanceState(config, keys)`。已有的设置键名通过 `MeowAppearanceKeys` 传入，类型不变时原来的值可以继续读取。枚举项按名称保存，例如 `Miuix`；以前用其他格式保存的应用需要自行转换。
 
@@ -190,7 +191,7 @@ MeowNavigationItem(label = "文件", icon = Icons.Rounded.Folder)
 
 `MeowPreferenceProvider` 在存储 `Connecting` 时只显示 `loadingContent`（默认为空），已保存值就绪后才组合页面，避免主题与选中态从默认值闪到保存值。需要加载提示时将其放入 `loadingContent`，不要放在被等待的页面内。断连后仍显示页面并禁用 key 绑定写入（`XposedServicePreferenceStore` 在未绑定 service 时同步进入 `Disconnected`，不会阻塞在空白页）。
 
-少量固定 Tab 可用 `MeowNavigationScaffold` 替换手工拼接的 Scaffold、底栏（或 `navigationRail`）、Pager 和选中索引同步；自定义页面标题放在 `MeowNavigationItem.pageTitle`，按页变化的副标题与顶栏动作分别通过 `subtitle: (Int) -> String`、`actionItems: (Int) -> List<MeowTopBarAction>` 提供，Bottom Sheet 放入 `overlayContent`。它复用现有分页与状态保存，不适用于动态重排；需要外部控制页面时继续组合底层组件。详见[底部导航页面外壳](components.md#底部导航页面外壳)。
+少量固定 Tab 可用 `MeowNavigationScaffold` 替换手工拼接的 Scaffold、底栏（或 `navigationRail`）、Pager 和选中索引同步；自定义页面标题放在 `MeowNavigationItem.pageTitle`，按页变化的副标题与顶栏动作分别通过 `subtitle: (Int) -> String`、`actionItems: (Int) -> List<MeowTopBarAction>` 提供，Bottom Sheet 放入 `overlayContent`。`MeowNavigationPager` / `MeowNavigationScaffold` 的 `keepPagesAlive = true` 已从保活全部页面调整为仅保活当前页与左右相邻各一页（`beyondViewportPageCount = 1`），较远页面在离开相邻区后释放组合并由 `rememberSaveable` 恢复状态；不适用于动态重排，需要外部控制页面时继续组合底层组件。详见[底部导航页面外壳](components.md#底部导航页面外壳)。
 
 ## 参与本仓库开发
 
