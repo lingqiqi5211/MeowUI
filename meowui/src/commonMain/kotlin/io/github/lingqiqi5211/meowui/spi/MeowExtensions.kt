@@ -118,7 +118,7 @@ data class MeowMaterialRoles(
     val onTertiaryFixedVariant: Color,
 )
 
-/** 色票预览所需的 5 个色角色，由当前激活主题套件按其真实映射规则给出。 */
+/** 色票预览所需的色角色，由当前激活主题套件按其真实映射规则给出。 */
 @Immutable
 data class MeowSwatchColors(
     val surfaceContainer: Color,
@@ -126,12 +126,13 @@ data class MeowSwatchColors(
     val tertiaryContainer: Color,
     val primary: Color,
     val onPrimary: Color,
+    val secondaryContainer: Color = primaryContainer,
 )
 
 /**
  * 可选色彩与取色盘扩展协议（由 `:meowui-color` 实现）。
  *
- * 未引入 `:meowui-color` 时，各主题退回自带浅/深配色或系统原生动态色，外观页自动收起取色卡与调色板项。
+ * 未引入 `:meowui-color` 时，各主题退回自带浅/深配色或系统原生动态色，外观页自动收起色票与调色板项。
  */
 interface MeowColorExtension {
     fun resolveTonalPalettes(
@@ -141,11 +142,19 @@ interface MeowColorExtension {
         colorSpec: MeowColorSpec?,
     ): MeowTonalPalettes
 
+    /** 外观页「颜色」分组中的色票行。 */
     @Composable
     fun RenderAppearanceColorPicker(
         appearance: MeowAppearance,
         onAppearanceChange: (MeowAppearance) -> Unit,
-        customColorTitle: String,
+    )
+
+    /** 外观页「颜色」分组中的自定义颜色行，点击后打开取色弹窗。 */
+    @Composable
+    fun RenderAppearanceCustomColor(
+        appearance: MeowAppearance,
+        onAppearanceChange: (MeowAppearance) -> Unit,
+        title: String,
         confirmText: String,
         cancelText: String,
     )

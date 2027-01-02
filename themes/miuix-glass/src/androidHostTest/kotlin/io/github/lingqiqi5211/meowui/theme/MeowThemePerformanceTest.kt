@@ -15,9 +15,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -165,7 +164,7 @@ class MeowThemePerformanceTest {
                         MeowAppearanceContent(
                             appearance = appearance,
                             onAppearanceChange = { appearance = it },
-                            options = MeowAppearanceOptions.None.copy(blur = true, miuixGlass = true),
+                            options = MeowAppearanceOptions.None.copy(interfaceStyle = true, blur = true, miuixGlass = true),
                         )
                     }
                 }
@@ -173,27 +172,26 @@ class MeowThemePerformanceTest {
         }
         val original = compose.runOnIdle { page }
         val back = compose.onNodeWithContentDescription("Back")
-        val toggle = compose.onNodeWithText("Miuix Glass")
-        toggle.assertIsEnabled().performClick()
+        compose.onNodeWithText("Interface style").performClick()
+        compose.onNodeWithText("Miuix Glass").performClick()
+        compose.waitForIdle()
         back.performClick()
         compose.runOnIdle {
             assertEquals(1, backClicks)
             assertTrue(appearance.miuixGlassEnabled && overlaySamplesPage && barSamplesBody)
             assertSame(original, page)
         }
-        compose.runOnIdle { appearance = appearance.copy(blurEnabled = false) }
-        toggle.assertIsNotEnabled()
-        compose.runOnIdle {
-            assertTrue(appearance.miuixGlassEnabled && !overlaySamplesPage && !barSamplesBody)
-            assertSame(original, page)
-            appearance = appearance.copy(blurEnabled = true)
-        }
-        toggle.assertIsEnabled().performClick()
+        // Miuix Glass 绑定背景模糊，隐藏独立的模糊开关，避免出现「选着 Glass 却关掉模糊」的矛盾态。
+        assertEquals(0, compose.onAllNodesWithText("Background blur").fetchSemanticsNodes().size)
+        compose.onNodeWithText("Interface style").performClick()
+        compose.onNodeWithText("Miuix").performClick()
+        compose.waitForIdle()
         compose.runOnIdle {
             assertTrue(!appearance.miuixGlassEnabled && !overlaySamplesPage && !barSamplesBody)
             appearance = appearance.copy(style = MeowUiStyle.MaterialExpressive, miuixGlassEnabled = true)
         }
-        toggle.assertDoesNotExist()
+        compose.waitForIdle()
+        assertEquals(0, compose.onAllNodesWithText("Miuix Glass").fetchSemanticsNodes().size)
         compose.runOnIdle { assertTrue(!overlaySamplesPage && !barSamplesBody) }
     }
 
@@ -210,7 +208,7 @@ class MeowThemePerformanceTest {
                         MeowAppearanceContent(
                             appearance = appearance,
                             onAppearanceChange = {},
-                            options = MeowAppearanceOptions.None.copy(miuixGlass = true),
+                            options = MeowAppearanceOptions.None.copy(interfaceStyle = true, miuixGlass = true),
                         )
                     }
                 }

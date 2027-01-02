@@ -1,9 +1,21 @@
 package io.github.lingqiqi5211.meowui.color
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.unit.dp
 import com.materialkolor.dynamiccolor.ColorSpec
 import com.materialkolor.dynamiccolor.DynamicScheme
 import com.materialkolor.hct.Hct
@@ -17,14 +29,19 @@ import com.materialkolor.scheme.SchemeNeutral
 import com.materialkolor.scheme.SchemeRainbow
 import com.materialkolor.scheme.SchemeTonalSpot
 import com.materialkolor.scheme.SchemeVibrant
-import io.github.lingqiqi5211.meowui.component.MeowColorPicker
+import io.github.lingqiqi5211.meowui.component.ColorSwatchRow
+import io.github.lingqiqi5211.meowui.component.MeowActionPreference
+import io.github.lingqiqi5211.meowui.component.MeowColorPickerDefaults
+import io.github.lingqiqi5211.meowui.component.SeedColorDialog
 import io.github.lingqiqi5211.meowui.platform.MeowBoundedCache
+import io.github.lingqiqi5211.meowui.spi.LocalMeowThemeSuite
 import io.github.lingqiqi5211.meowui.spi.MeowColorExtension
 import io.github.lingqiqi5211.meowui.spi.MeowMaterialRoles
 import io.github.lingqiqi5211.meowui.spi.MeowTonalPalettes
 import io.github.lingqiqi5211.meowui.theme.MeowAppearance
 import io.github.lingqiqi5211.meowui.theme.MeowColorSpec
 import io.github.lingqiqi5211.meowui.theme.MeowPaletteStyle
+import io.github.lingqiqi5211.meowui.theme.MeowTheme
 import io.github.lingqiqi5211.meowui.theme.effectiveColorSettings
 
 /**
@@ -58,7 +75,6 @@ private object DefaultMeowColorExtension : MeowColorExtension {
             )
         return DynamicSchemeTonalPalettes(
             scheme = scheme,
-            materialRoles = scheme.toMeowMaterialRoles(),
         ).also { tonalPalettesCache.put(key, it) }
     }
 
@@ -66,18 +82,14 @@ private object DefaultMeowColorExtension : MeowColorExtension {
     override fun RenderAppearanceColorPicker(
         appearance: MeowAppearance,
         onAppearanceChange: (MeowAppearance) -> Unit,
-        customColorTitle: String,
-        confirmText: String,
-        cancelText: String,
     ) {
-        MeowColorPicker(
+        val layout = LocalMeowThemeSuite.current.appearancePage.swatchLayout
+        ColorSwatchRow(
             dynamicColor = appearance.dynamicColor,
             seedColor = appearance.seedColor,
             paletteStyle = appearance.paletteStyle,
             colorSpec = appearance.colorSpec,
-            customColorTitle = customColorTitle,
-            confirmText = confirmText,
-            cancelText = cancelText,
+            modifier = Modifier.padding(top = layout.topPadding, bottom = layout.bottomPadding),
             onDynamicColorChange = { enabled ->
                 if (appearance.dynamicColor != enabled) {
                     onAppearanceChange(appearance.copy(dynamicColor = enabled))
@@ -93,6 +105,49 @@ private object DefaultMeowColorExtension : MeowColorExtension {
             },
         )
     }
+
+    @Composable
+    override fun RenderAppearanceCustomColor(
+        appearance: MeowAppearance,
+        onAppearanceChange: (MeowAppearance) -> Unit,
+        title: String,
+        confirmText: String,
+        cancelText: String,
+    ) {
+        var showDialog by remember { mutableStateOf(false) }
+        val isCustom = !appearance.dynamicColor && appearance.seedColor !in MeowColorPickerDefaults.PresetColors
+        val outlineColor = MeowTheme.colors.outline.copy(alpha = 0.24f)
+        MeowActionPreference(
+            title = title,
+            navigation = true,
+            trailing =
+                if (isCustom) {
+                    {
+                        Box(
+                            Modifier
+                                .size(22.dp)
+                                .background(appearance.seedColor, CircleShape)
+                                .border(1.dp, outlineColor, CircleShape),
+                        )
+                    }
+                } else {
+                    null
+                },
+            onClick = { showDialog = true },
+        )
+        SeedColorDialog(
+            show = showDialog,
+            title = title,
+            confirmText = confirmText,
+            cancelText = cancelText,
+            initialColor = appearance.seedColor,
+            onConfirm = { color ->
+                showDialog = false
+                onAppearanceChange(appearance.copy(dynamicColor = false, seedColor = color))
+            },
+            onDismissRequest = { showDialog = false },
+        )
+    }
 }
 
 private data class TonalPalettesCacheKey(
@@ -106,8 +161,11 @@ private val tonalPalettesCache = MeowBoundedCache<MeowTonalPalettes>(128)
 
 private class DynamicSchemeTonalPalettes(
     private val scheme: DynamicScheme,
-    override val materialRoles: MeowMaterialRoles,
 ) : MeowTonalPalettes {
+    override val materialRoles: MeowMaterialRoles by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        scheme.toMeowMaterialRoles()
+    }
+
     override fun primary(tone: Int): Color = Color(scheme.primaryPalette.tone(tone))
 
     override fun secondary(tone: Int): Color = Color(scheme.secondaryPalette.tone(tone))

@@ -81,7 +81,7 @@ object MeowTheme {
 
         val activeSuite = config.resolveSuite(appearance.style)
         val resolvedBlurEnabled =
-            appearance.blurEnabled &&
+            (appearance.blurEnabled || activeSuite.requiresBlur(appearance)) &&
                 MeowBlur.isSupported &&
                 config.blur?.isSupported == true
 

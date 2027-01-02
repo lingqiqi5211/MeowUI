@@ -25,6 +25,7 @@ import io.github.lingqiqi5211.meowui.core.MeowSuiteOption
 import io.github.lingqiqi5211.meowui.spi.InternalMeowUiApi
 import io.github.lingqiqi5211.meowui.spi.MeowBackdropHandle
 import io.github.lingqiqi5211.meowui.spi.MeowBlurExtension
+import io.github.lingqiqi5211.meowui.spi.MeowStyleChoice
 import io.github.lingqiqi5211.meowui.theme.MeowAppearance
 import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.basic.DropdownItem
@@ -47,10 +48,19 @@ interface MiuixGlassHooks {
 
     val expandedRailWidth: Dp
 
+    fun requiresBlur(appearance: MeowAppearance): Boolean
+
     fun isGlassActive(
         appearance: MeowAppearance,
         blurActive: Boolean,
     ): Boolean
+
+    fun styleChoices(
+        suiteDisplayName: String,
+        appearance: MeowAppearance,
+        labels: MeowAppearanceLabels,
+        options: MeowAppearanceOptions,
+    ): List<MeowStyleChoice>? = null
 
     fun contributeInterfaceOptions(
         scope: MeowPreferenceSectionScope,

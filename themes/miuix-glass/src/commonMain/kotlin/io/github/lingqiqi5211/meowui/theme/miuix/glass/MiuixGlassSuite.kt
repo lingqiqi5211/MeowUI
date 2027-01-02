@@ -26,8 +26,10 @@ import io.github.lingqiqi5211.meowui.component.MeowTabRowStyle
 import io.github.lingqiqi5211.meowui.component.MeowTopBarAction
 import io.github.lingqiqi5211.meowui.core.MeowBuiltInSuiteOptions
 import io.github.lingqiqi5211.meowui.core.MeowSuiteOption
+import io.github.lingqiqi5211.meowui.core.MeowUiStyle
 import io.github.lingqiqi5211.meowui.spi.MeowBackdropHandle
 import io.github.lingqiqi5211.meowui.spi.MeowBlurExtension
+import io.github.lingqiqi5211.meowui.spi.MeowStyleChoice
 import io.github.lingqiqi5211.meowui.theme.MeowAppearance
 import io.github.lingqiqi5211.meowui.theme.MeowBlur
 import io.github.lingqiqi5211.meowui.theme.MeowColorScheme
@@ -48,7 +50,7 @@ object MiuixGlassOptions {
 /**
  * 固定使用 Glass 的 Miuix 套件，传给 `MeowConfig.miuix` 即为 MD3E + Glass 组合，外观页不显示 Glass 开关。
  *
- * 所需的背景模糊已自带。设备不支持或用户关闭模糊时显示为经典 Miuix 表面。
+ * 所需的背景模糊已自带；设备不支持模糊时显示为经典 Miuix 表面。
  */
 fun GlassSuite(
     displayName: String = "Miuix Glass",
@@ -67,7 +69,8 @@ fun GlassSuite(
 /**
  * 可在经典 Miuix 与 Glass 之间切换的套件，传给 `MeowConfig.miuix` 即为 MD3E + Miuix + Glass 组合。
  *
- * 外观页提供 Glass 开关，默认关闭。所需的背景模糊已自带，设备不支持或用户关闭模糊时显示为经典 Miuix 表面。
+ * 外观页「界面风格」提供经典 Miuix 与 Glass 两个选项，默认经典 Miuix。所需的背景模糊已自带，
+ * 设备不支持模糊时显示为经典 Miuix 表面。
  */
 fun MiuixGlassSuite(
     displayName: String = "Miuix",
@@ -95,10 +98,56 @@ internal data class DefaultMiuixGlassHooks(
     override val expandedRailWidth: Dp
         get() = GlassNavigationRailDefaults.ExpandedWidth
 
+    override fun requiresBlur(appearance: MeowAppearance): Boolean =
+        appearance.style == MeowUiStyle.Miuix &&
+            (alwaysOn || appearance[MiuixGlassOptions.GlassEnabled])
+
     override fun isGlassActive(
         appearance: MeowAppearance,
         blurActive: Boolean,
     ): Boolean = blurActive && (alwaysOn || appearance[MiuixGlassOptions.GlassEnabled])
+
+    override fun styleChoices(
+        suiteDisplayName: String,
+        appearance: MeowAppearance,
+        labels: MeowAppearanceLabels,
+        options: MeowAppearanceOptions,
+    ): List<MeowStyleChoice>? {
+        if (alwaysOn) return null
+        val showGlass = options.miuixGlass && MeowBlur.isSupported
+        val glassSelected =
+            showGlass &&
+                appearance.style == MeowUiStyle.Miuix &&
+                appearance[MiuixGlassOptions.GlassEnabled]
+        return buildList {
+            add(
+                MeowStyleChoice(
+                    id = MeowUiStyle.Miuix.name,
+                    label = suiteDisplayName,
+                    selected = appearance.style == MeowUiStyle.Miuix && !glassSelected,
+                    onSelect = { current ->
+                        current
+                            .copy(style = MeowUiStyle.Miuix)
+                            .withOption(MiuixGlassOptions.GlassEnabled, false)
+                    },
+                ),
+            )
+            if (showGlass) {
+                add(
+                    MeowStyleChoice(
+                        id = "MiuixGlass",
+                        label = labels.miuixGlass,
+                        selected = glassSelected,
+                        onSelect = { current ->
+                            current
+                                .copy(style = MeowUiStyle.Miuix)
+                                .withOption(MiuixGlassOptions.GlassEnabled, true)
+                        },
+                    ),
+                )
+            }
+        }
+    }
 
     override fun contributeInterfaceOptions(
         scope: MeowPreferenceSectionScope,
@@ -106,25 +155,7 @@ internal data class DefaultMiuixGlassHooks(
         onAppearanceChange: (MeowAppearance) -> Unit,
         labels: MeowAppearanceLabels,
         options: MeowAppearanceOptions,
-    ) {
-        val showGlass =
-            !alwaysOn &&
-                options.miuixGlass &&
-                MeowBlur.isSupported &&
-                (options.blur || appearance.blurEnabled)
-        if (showGlass) {
-            scope.switch(
-                id = "miuixGlass",
-                title = labels.miuixGlass,
-                summary = labels.miuixGlassSummary,
-                checked = appearance[MiuixGlassOptions.GlassEnabled],
-                enabled = appearance.blurEnabled,
-                onCheckedChange = { enabled ->
-                    onAppearanceChange(appearance.withOption(MiuixGlassOptions.GlassEnabled, enabled))
-                },
-            )
-        }
-    }
+    ) = Unit
 
     override fun hasLayerBackdrop(backdrop: MeowBackdropHandle?): Boolean =
         backdrop.asMiuixLayerBackdrop() != null

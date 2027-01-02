@@ -41,6 +41,23 @@ import io.github.lingqiqi5211.meowui.theme.MeowPaletteStyle
 import kotlinx.coroutines.delay
 
 /**
+ * 外观页「界面风格」下拉中的一个可选项。
+ *
+ * 按 [id] 判等，保证重组后弹窗内的选中匹配稳定。
+ */
+@Stable
+class MeowStyleChoice(
+    val id: String,
+    val label: String,
+    val selected: Boolean,
+    val onSelect: (MeowAppearance) -> MeowAppearance,
+) {
+    override fun equals(other: Any?): Boolean = other is MeowStyleChoice && id == other.id
+
+    override fun hashCode(): Int = id.hashCode()
+}
+
+/**
  * 一套主题的完整实现契约。应用通过 [MeowMaterialSuite] 与 [MeowMiuixSuite] 两个位置接入，不直接实现本接口。
  */
 @Stable
@@ -60,6 +77,7 @@ interface MeowThemeSuite {
     val preference: MeowPreferenceRenderer
     val overlay: MeowOverlayRenderer
     val feedback: MeowFeedbackRenderer
+    val appearancePage: MeowAppearanceRenderer
 
     /** 应用本套主题的底层配色、排版、形状与动效，并通过 `ProvideMeowTokens(...)` 注入统一 MeowToken。 */
     @Composable
@@ -74,7 +92,13 @@ interface MeowThemeSuite {
     /** 当前配置下种子色与调色板是否可调（如 Miuix 关闭 Monet 时返回 `false`）。 */
     fun isSeedColorCustomizable(appearance: MeowAppearance): Boolean = true
 
-    /** 按本主题真实的色彩派生规则返回色票预览 5 色，保证外观页色票与实际主题一致。 */
+    /**
+     * 当前风格是否内置绑定背景模糊（如 Miuix Glass）。
+     * 返回 `true` 时，系统支持模糊即自动启用，且外观页隐藏独立的「背景模糊」开关避免状态冲突。
+     */
+    fun requiresBlur(appearance: MeowAppearance): Boolean = false
+
+    /** 按本主题真实的色彩派生规则返回色票预览配色，保证外观页色票与实际主题一致。 */
     fun previewSwatchColors(
         seedColor: Color,
         isDark: Boolean,
@@ -83,8 +107,32 @@ interface MeowThemeSuite {
         colorExtension: MeowColorExtension?,
     ): MeowSwatchColors
 
-    /** 向内置外观页「颜色」分组贡献本主题专属的可调项（如 Material 的 AMOLED 纯黑、Miuix 的 Monet 开关）。 */
+    /** 向外观页「界面风格」下拉提供本套件的可选风格；默认以 [displayName] 提供单一选项。 */
+    fun styleChoices(
+        appearance: MeowAppearance,
+        labels: MeowAppearanceLabels,
+        options: MeowAppearanceOptions,
+    ): List<MeowStyleChoice> =
+        listOf(
+            MeowStyleChoice(
+                id = style.name,
+                label = displayName,
+                selected = appearance.style == style,
+                onSelect = { it.copy(style = style) },
+            ),
+        )
+
+    /** 向内置外观页「颜色」分组贡献本主题专属的可调项（如 Miuix 的 Monet 开关）。 */
     fun contributeColorOptions(
+        scope: MeowPreferenceSectionScope,
+        appearance: MeowAppearance,
+        onAppearanceChange: (MeowAppearance) -> Unit,
+        labels: MeowAppearanceLabels,
+        options: MeowAppearanceOptions,
+    ) {}
+
+    /** 与 [contributeColorOptions] 相同，但排在色票、色彩风格与色彩标准之后（如 Material 的 AMOLED 纯黑）。 */
+    fun contributeTrailingColorOptions(
         scope: MeowPreferenceSectionScope,
         appearance: MeowAppearance,
         onAppearanceChange: (MeowAppearance) -> Unit,

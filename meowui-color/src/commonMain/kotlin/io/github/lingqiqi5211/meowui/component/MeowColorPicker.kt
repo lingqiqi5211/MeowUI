@@ -1,17 +1,7 @@
 package io.github.lingqiqi5211.meowui.component
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
@@ -20,27 +10,27 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -53,6 +43,8 @@ import io.github.lingqiqi5211.meowui.platform.meowHasSystemSeedColor
 import io.github.lingqiqi5211.meowui.platform.meowSystemSeedColor
 import io.github.lingqiqi5211.meowui.spi.LocalMeowConfig
 import io.github.lingqiqi5211.meowui.spi.LocalMeowThemeSuite
+import io.github.lingqiqi5211.meowui.spi.MeowColorSwatch
+import io.github.lingqiqi5211.meowui.spi.MeowColorSwatchKind
 import io.github.lingqiqi5211.meowui.spi.MeowSwatchColors
 import io.github.lingqiqi5211.meowui.theme.LocalMeowDarkTheme
 import io.github.lingqiqi5211.meowui.theme.MeowColorSpec
@@ -60,6 +52,7 @@ import io.github.lingqiqi5211.meowui.theme.MeowPaletteStyle
 import io.github.lingqiqi5211.meowui.theme.MeowTheme
 import io.github.lingqiqi5211.meowui.theme.effectiveColorSettings
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 /** [MeowColorPickerDialog] 的默认值。 */
@@ -84,7 +77,7 @@ object MeowColorPickerDefaults {
 
 /**
  * 统一取色窗口：第一个色块表示跟随壁纸（系统动态取色，Android 12+ 显示），其余为自定义种子色；
- * 每个色块按当前激活主题套件真实的色阶绘制双色圆弧预览。
+ * 色票外观由当前主题绘制。
  *
  * 选择立即通过回调生效，窗口用确认按钮关闭。
  *
@@ -133,7 +126,7 @@ fun MeowColorPickerDialog(
 /**
  * 可直接放进页面的横向主题色选择器。
  *
- * 色票会按当前主题套件以及 [paletteStyle] 与 [colorSpec] 生成真实色阶预览；Android 12 以上额外显示
+ * 色票外观由当前主题绘制，配色按 [paletteStyle] 与 [colorSpec] 生成；Android 12 以上额外显示
  * 跟随壁纸选项。选择自定义色时会先回调 `onDynamicColorChange(false)`，再回调 [onSeedColorChange]。
  */
 @Composable
@@ -179,21 +172,8 @@ private fun ColorPickerContent(
     confirmText: String = "Done",
     cancelText: String = "Cancel",
 ) {
-    val supportsDynamic = meowHasSystemSeedColor
-    val distinctPresets = remember(presetColors) { presetColors.distinct() }
-    val cells =
-        remember(supportsDynamic, distinctPresets) {
-            buildList {
-                if (supportsDynamic) add(ColorPickerCell.FollowWallpaper)
-                distinctPresets.forEach { add(ColorPickerCell.Preset(it)) }
-                add(ColorPickerCell.Custom)
-            }
-        }
-    val customSelected = !dynamicColor && distinctPresets.none { it == seedColor }
     var showCustomDialog by remember { mutableStateOf(false) }
-    val haptics = rememberMeowHaptics()
-
-    MeowColorPaletteDialog(
+    SeedColorDialog(
         show = showCustomDialog,
         title = customColorTitle,
         confirmText = confirmText,
@@ -206,21 +186,186 @@ private fun ColorPickerContent(
         },
         onDismissRequest = { showCustomDialog = false },
     )
+    ColorSwatchRow(
+        dynamicColor = dynamicColor,
+        seedColor = seedColor,
+        presetColors = presetColors,
+        paletteStyle = paletteStyle,
+        colorSpec = colorSpec,
+        onDynamicColorChange = onDynamicColorChange,
+        onSeedColorChange = onSeedColorChange,
+        modifier = modifier,
+        customColorTitle = customColorTitle,
+        onCustomClick = { showCustomDialog = true },
+    )
+}
 
-    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
-        // 色块尺寸按可用宽度反推：恰好显示 4 个半，露出的半个提示可以左右滑动。
-        val swatchSize =
-            (
-                (maxWidth - SwatchContentPadding - SwatchSpacing * 4) / 4.5f
-            ).coerceIn(44.dp, 72.dp)
+/**
+ * 自定义种子色弹窗：颜色预览、色块网格与透明度，正文由当前主题提供。
+ *
+ * 种子色必须不透明，确认时按透明度与当前表面色混合，结果与弹窗内的预览一致。
+ */
+@Composable
+internal fun SeedColorDialog(
+    show: Boolean,
+    title: String,
+    confirmText: String,
+    cancelText: String,
+    initialColor: Color,
+    onConfirm: (Color) -> Unit,
+    onDismissRequest: () -> Unit,
+) {
+    var draft by remember(show) { mutableStateOf(initialColor) }
+    val displayDraft = rememberDialogValue(show, initialColor) { draft }
+    val surface = MeowTheme.colors.surface
+    val onDraftChange: (Color) -> Unit = { if (show) draft = it }
 
+    MeowCustomDialog(
+        show = show,
+        title = title,
+        confirmText = confirmText,
+        cancelText = cancelText,
+        onConfirm = { onConfirm(draft.compositeOver(surface)) },
+        onCancel = onDismissRequest,
+        onDismissRequest = onDismissRequest,
+    ) {
+        LocalMeowThemeSuite.current.appearancePage.SeedColorEditor(
+            color = displayDraft,
+            onColorChange = onDraftChange,
+            modifier = Modifier.fillMaxWidth(),
+            fallback = {
+                MeowColorPalette(
+                    color = displayDraft,
+                    onColorChanged = onDraftChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    mode = MeowColorPaletteMode.Grid,
+                    showAlpha = true,
+                )
+            },
+        )
+    }
+}
+
+/** 横向色票行，色票外观由当前主题绘制；[onCustomClick] 为 null 时不显示自定义色票。 */
+@Composable
+internal fun ColorSwatchRow(
+    dynamicColor: Boolean,
+    seedColor: Color,
+    paletteStyle: MeowPaletteStyle,
+    colorSpec: MeowColorSpec?,
+    onDynamicColorChange: (Boolean) -> Unit,
+    onSeedColorChange: (Color) -> Unit,
+    modifier: Modifier = Modifier,
+    presetColors: List<Color> = MeowColorPickerDefaults.PresetColors,
+    customColorTitle: String = "",
+    onCustomClick: (() -> Unit)? = null,
+) {
+    val supportsDynamic = meowHasSystemSeedColor
+    val distinctPresets = remember(presetColors) { presetColors.distinct() }
+    val showCustom = onCustomClick != null
+    val cells =
+        remember(supportsDynamic, distinctPresets, showCustom) {
+            buildList {
+                if (supportsDynamic) add(ColorPickerCell.FollowWallpaper)
+                distinctPresets.forEach { add(ColorPickerCell.Preset(it)) }
+                if (showCustom) add(ColorPickerCell.Custom)
+            }
+        }
+    val haptics = rememberMeowHaptics()
+    val suite = LocalMeowThemeSuite.current
+    val layout = suite.appearancePage.swatchLayout
+    val isDark = LocalMeowDarkTheme.current
+    val systemSeed = if (supportsDynamic) meowSystemSeedColor() else seedColor
+    val colorExt = LocalMeowConfig.current.color ?: MeowColorExtension()
+    var batchWarmVersion by remember { mutableIntStateOf(0) }
+    if (suite.appearancePage.requiresSwatchScheme) {
+        // 一次性在后台计算当前深浅色的全部色票后再统一刷新，并顺手预热另一深浅模式，
+        // 避免 MD3E 切换深浅时 13 个色票逐个闪回占位色。
+        LaunchedEffect(suite, colorExt, distinctPresets, systemSeed, supportsDynamic, isDark, paletteStyle, colorSpec) {
+            val seeds =
+                buildList {
+                    if (supportsDynamic) add(systemSeed)
+                    addAll(distinctPresets)
+                }
+            val settings = effectiveColorSettings(paletteStyle, colorSpec)
+            withContext(Dispatchers.Default) {
+                for (s in seeds) {
+                    val key =
+                        SwatchSchemeKey(
+                            style = suite.style,
+                            seedArgb = s.toArgb(),
+                            isDark = isDark,
+                            paletteStyle = settings.palette,
+                            colorSpec = settings.spec,
+                        )
+                    if (swatchSchemeCache.get(key) == null) {
+                        swatchSchemeCache.put(
+                            key,
+                            suite.previewSwatchColors(
+                                seedColor = s,
+                                isDark = isDark,
+                                paletteStyle = paletteStyle,
+                                colorSpec = colorSpec,
+                                colorExtension = colorExt,
+                            ),
+                        )
+                    }
+                }
+            }
+            // 始终递增以触发刷新：旧预热协程可能在首帧后抢先填满缓存，避免色票卡在占位色。
+            batchWarmVersion += 1
+            withContext(Dispatchers.Default) {
+                val oppositeDark = !isDark
+                for (s in seeds) {
+                    kotlin.coroutines.coroutineContext.ensureActive()
+                    val key =
+                        SwatchSchemeKey(
+                            style = suite.style,
+                            seedArgb = s.toArgb(),
+                            isDark = oppositeDark,
+                            paletteStyle = settings.palette,
+                            colorSpec = settings.spec,
+                        )
+                    if (swatchSchemeCache.get(key) == null) {
+                        swatchSchemeCache.put(
+                            key,
+                            suite.previewSwatchColors(
+                                seedColor = s,
+                                isDark = oppositeDark,
+                                paletteStyle = paletteStyle,
+                                colorSpec = colorSpec,
+                                colorExtension = colorExt,
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+    }
+    val density = LocalDensity.current
+    val initialWidthPx = LocalWindowInfo.current.containerSize.width
+    var rowWidthPx by remember { mutableStateOf<Int?>(null) }
+    val resolvedWidth = with(density) { (rowWidthPx ?: initialWidthPx).toDp() }
+    val swatchSize =
+        ((resolvedWidth - layout.horizontalPadding - layout.spacing * layout.visibleCount.toInt()) / layout.visibleCount)
+            .coerceIn(layout.minSize, layout.maxSize)
+
+    Box(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .onSizeChanged { size ->
+                    if (rowWidthPx != size.width) rowWidthPx = size.width
+                },
+    ) {
+        // 按可用宽度反推色票尺寸，让行尾露出半个色票提示可以左右滑动。
         LazyRow(
             modifier =
                 Modifier
                     .fillMaxWidth()
                     .selectableGroup(),
-            contentPadding = PaddingValues(horizontal = SwatchContentPadding),
-            horizontalArrangement = Arrangement.spacedBy(SwatchSpacing),
+            contentPadding = PaddingValues(horizontal = layout.horizontalPadding),
+            horizontalArrangement = Arrangement.spacedBy(layout.spacing),
         ) {
             items(
                 items = cells,
@@ -233,38 +378,40 @@ private fun ColorPickerContent(
                 },
             ) { cell ->
                 when (cell) {
-                    ColorPickerCell.Custom -> {
-                        CustomColorSwatch(
-                            selected = customSelected,
-                            currentColor = seedColor,
+                    ColorPickerCell.Custom ->
+                        SchemeSwatch(
+                            kind = MeowColorSwatchKind.Custom,
+                            seed = seedColor,
+                            selected = !dynamicColor && seedColor !in distinctPresets,
+                            paletteStyle = paletteStyle,
+                            colorSpec = colorSpec,
                             size = swatchSize,
                             contentDescription = customColorTitle,
-                            onClick = { showCustomDialog = true },
+                            batchWarmVersion = batchWarmVersion,
+                            onClick = { onCustomClick?.invoke() },
                         )
-                    }
 
-                    ColorPickerCell.FollowWallpaper -> {
-                        val systemSeed = meowSystemSeedColor()
+                    ColorPickerCell.FollowWallpaper ->
                         SchemeSwatch(
+                            kind = MeowColorSwatchKind.Wallpaper,
                             seed = systemSeed,
                             selected = dynamicColor,
-                            followWallpaper = true,
                             paletteStyle = paletteStyle,
                             colorSpec = colorSpec,
                             size = swatchSize,
                             contentDescription = "Follow wallpaper colors",
+                            batchWarmVersion = batchWarmVersion,
                             onClick = {
                                 haptics.picked()
                                 onDynamicColorChange(true)
                             },
                         )
-                    }
 
-                    is ColorPickerCell.Preset -> {
+                    is ColorPickerCell.Preset ->
                         SchemeSwatch(
+                            kind = MeowColorSwatchKind.Preset,
                             seed = cell.color,
                             selected = !dynamicColor && cell.color == seedColor,
-                            followWallpaper = false,
                             paletteStyle = paletteStyle,
                             colorSpec = colorSpec,
                             size = swatchSize,
@@ -273,21 +420,18 @@ private fun ColorPickerContent(
                                     val rgb = (cell.color.toArgb() and 0xFFFFFF).toString(16).uppercase().padStart(6, '0')
                                     "Theme color #$rgb"
                                 },
+                            batchWarmVersion = batchWarmVersion,
                             onClick = {
                                 haptics.picked()
                                 onDynamicColorChange(false)
                                 onSeedColorChange(cell.color)
                             },
                         )
-                    }
                 }
             }
         }
     }
 }
-
-private val SwatchContentPadding = 16.dp
-private val SwatchSpacing = 14.dp
 
 private sealed interface ColorPickerCell {
     data object FollowWallpaper : ColorPickerCell
@@ -299,214 +443,53 @@ private sealed interface ColorPickerCell {
     data object Custom : ColorPickerCell
 }
 
-/** 配色色块，外层卡片与选中反馈均参与动画；内部图形随 [size] 等比缩放。 */
 @Composable
 private fun SchemeSwatch(
+    kind: MeowColorSwatchKind,
     seed: Color,
     selected: Boolean,
-    followWallpaper: Boolean,
     paletteStyle: MeowPaletteStyle,
     colorSpec: MeowColorSpec?,
     size: Dp,
     contentDescription: String,
+    batchWarmVersion: Int,
     onClick: () -> Unit,
 ) {
-    val suite = LocalMeowThemeSuite.current
+    val appearancePage = LocalMeowThemeSuite.current.appearancePage
     val isDark = LocalMeowDarkTheme.current
-    val scheme =
-        rememberSwatchScheme(
-            seed = seed,
-            isDark = isDark,
-            paletteStyle = paletteStyle,
-            colorSpec = colorSpec,
-        )
-
-    val selectionScale by animateFloatAsState(
-        targetValue = if (selected) 1.1f else 1f,
-        label = "meow_color_swatch_scale",
-    )
-
-    Box(
+    val colors =
+        if (appearancePage.requiresSwatchScheme && kind != MeowColorSwatchKind.Custom) {
+            rememberSwatchScheme(
+                seed = seed,
+                isDark = isDark,
+                paletteStyle = paletteStyle,
+                colorSpec = colorSpec,
+                batchWarmVersion = batchWarmVersion,
+                batchManaged = true,
+            )
+        } else {
+            remember(seed, isDark) { placeholderSwatchScheme(seed, isDark) }
+        }
+    appearancePage.ColorSwatch(
+        swatch =
+            MeowColorSwatch(
+                kind = kind,
+                seed = seed,
+                colors = colors,
+                selected = selected,
+                icon = if (kind == MeowColorSwatchKind.Wallpaper) WallpaperSwatchVector else null,
+            ),
         modifier =
             Modifier
                 .size(size)
-                .clip(RoundedCornerShape(size * 0.28f))
-                .background(scheme.surfaceContainer)
+                .clip(CircleShape)
                 .semantics { this.contentDescription = contentDescription }
                 .selectable(
                     selected = selected,
                     role = Role.RadioButton,
                     onClick = onClick,
                 ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Canvas(modifier = Modifier.size(size * 2f / 3f)) {
-            drawArc(
-                color = scheme.primaryContainer,
-                startAngle = 180f,
-                sweepAngle = 180f,
-                useCenter = true,
-            )
-            drawArc(
-                color = scheme.tertiaryContainer,
-                startAngle = 0f,
-                sweepAngle = 180f,
-                useCenter = true,
-            )
-        }
-
-        Box(
-            modifier =
-                Modifier.graphicsLayer {
-                    scaleX = selectionScale
-                    scaleY = selectionScale
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            AnimatedVisibility(
-                visible = selected,
-                enter = fadeIn() + scaleIn(initialScale = 0.8f),
-                exit = fadeOut() + scaleOut(targetScale = 0.8f),
-            ) {
-                Box(
-                    modifier =
-                        Modifier
-                            .size(size * 0.78f)
-                            .border(2.dp, scheme.primary, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box(
-                        modifier =
-                            Modifier
-                                .size(size / 3f)
-                                .clip(CircleShape)
-                                .background(scheme.primary),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        suite.feedback.Icon(
-                            imageVector = suite.icons.confirm,
-                            contentDescription = null,
-                            modifier = Modifier.size(size * 0.22f),
-                            tint = scheme.onPrimary,
-                        )
-                    }
-                }
-            }
-            AnimatedVisibility(
-                visible = !selected,
-                enter = fadeIn() + scaleIn(initialScale = 0.8f),
-                exit = fadeOut() + scaleOut(targetScale = 0.8f),
-            ) {
-                if (followWallpaper) {
-                    suite.feedback.Icon(
-                        imageVector = WallpaperSwatchVector,
-                        contentDescription = null,
-                        modifier = Modifier.size(size * 0.28f),
-                        tint = scheme.primary,
-                    )
-                } else {
-                    Box(
-                        modifier =
-                            Modifier
-                                .size(size * 0.28f)
-                                .clip(CircleShape)
-                                .background(scheme.primary),
-                    )
-                }
-            }
-        }
-    }
-}
-
-/** 调色盘色块：彩虹渐变圆表示“自选任意颜色”，选中时用当前种子色描边确认。 */
-@Composable
-private fun CustomColorSwatch(
-    selected: Boolean,
-    currentColor: Color,
-    size: Dp,
-    contentDescription: String,
-    onClick: () -> Unit,
-) {
-    val suite = LocalMeowThemeSuite.current
-    val selectionScale by animateFloatAsState(
-        targetValue = if (selected) 1.1f else 1f,
-        label = "meow_color_swatch_scale",
     )
-    val rainbow =
-        remember {
-            Brush.sweepGradient(
-                listOf(
-                    Color(0xFFE57373),
-                    Color(0xFFFFD54F),
-                    Color(0xFF81C784),
-                    Color(0xFF4DD0E1),
-                    Color(0xFF7986CB),
-                    Color(0xFFBA68C8),
-                    Color(0xFFE57373),
-                ),
-            )
-        }
-
-    Box(
-        modifier =
-            Modifier
-                .size(size)
-                .clip(RoundedCornerShape(size * 0.28f))
-                .background(MeowTheme.colors.surfaceVariant)
-                .semantics { this.contentDescription = contentDescription }
-                .selectable(
-                    selected = selected,
-                    role = Role.RadioButton,
-                    onClick = onClick,
-                ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            modifier =
-                Modifier
-                    .size(size * 2f / 3f)
-                    .clip(CircleShape)
-                    .background(rainbow),
-        )
-        Box(
-            modifier =
-                Modifier.graphicsLayer {
-                    scaleX = selectionScale
-                    scaleY = selectionScale
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            AnimatedVisibility(
-                visible = selected,
-                enter = fadeIn() + scaleIn(initialScale = 0.8f),
-                exit = fadeOut() + scaleOut(targetScale = 0.8f),
-            ) {
-                Box(
-                    modifier =
-                        Modifier
-                            .size(size * 0.78f)
-                            .border(2.dp, MeowTheme.colors.onSurface, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box(
-                        modifier =
-                            Modifier
-                                .size(size / 3f)
-                                .clip(CircleShape)
-                                .background(currentColor),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        suite.feedback.Icon(
-                            imageVector = suite.icons.confirm,
-                            contentDescription = null,
-                            modifier = Modifier.size(size * 0.22f),
-                            tint = if (currentColor.luminance() > 0.5f) Color.Black else Color.White,
-                        )
-                    }
-                }
-            }
-        }
-    }
 }
 
 private data class SwatchSchemeKey(
@@ -521,8 +504,7 @@ private data class SwatchSchemeKey(
 private val swatchSchemeCache = MeowBoundedCache<MeowSwatchColors>(128)
 
 /**
- * 色块配色的生成放到后台线程：tonal palette 展开在 13 个色块首帧同步生成会阻塞主线程；
- * 未生成完成前先用种子色混出近似占位色，命中缓存时首帧直接返回准确色阶。
+ * 色块配色的生成放到后台线程：命中缓存时首帧直接返回准确色阶，避免主线程同步展开 tonal palette。
  */
 @Composable
 private fun rememberSwatchScheme(
@@ -530,7 +512,11 @@ private fun rememberSwatchScheme(
     isDark: Boolean,
     paletteStyle: MeowPaletteStyle,
     colorSpec: MeowColorSpec?,
+    batchWarmVersion: Int = 0,
+    batchManaged: Boolean = false,
 ): MeowSwatchColors {
+    @Suppress("UNUSED_EXPRESSION")
+    batchWarmVersion
     val suite = LocalMeowThemeSuite.current
     val colorExt = LocalMeowConfig.current.color ?: MeowColorExtension()
     val settings = effectiveColorSettings(paletteStyle, colorSpec)
@@ -543,6 +529,7 @@ private fun rememberSwatchScheme(
             colorSpec = settings.spec,
         )
     swatchSchemeCache.get(key)?.let { return it }
+    if (batchManaged) return placeholderSwatchScheme(seed, isDark)
 
     var generated by remember(key) { mutableStateOf(swatchSchemeCache.get(key)) }
     LaunchedEffect(key, suite, colorExt) {

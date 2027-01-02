@@ -32,6 +32,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
@@ -77,6 +78,7 @@ enum class MeowColorPaletteSpace {
  * @param mode 滑条式或网格式，见 [MeowColorPaletteMode]。
  * @param colorSpace 滑条式使用的色彩空间，网格式忽略。
  * @param showPreview 是否显示当前颜色顶部预览块。
+ * @param showAlpha 是否显示透明度滑条。
  */
 @Composable
 fun MeowColorPalette(
@@ -86,6 +88,7 @@ fun MeowColorPalette(
     mode: MeowColorPaletteMode = MeowColorPaletteMode.Sliders,
     colorSpace: MeowColorPaletteSpace = MeowColorPaletteSpace.Hsv,
     showPreview: Boolean = true,
+    showAlpha: Boolean = false,
 ) {
     when (mode) {
         MeowColorPaletteMode.Sliders ->
@@ -94,6 +97,7 @@ fun MeowColorPalette(
                 onColorChanged = onColorChanged,
                 colorSpace = colorSpace,
                 showPreview = showPreview,
+                showAlpha = showAlpha,
                 modifier = modifier,
             )
 
@@ -102,6 +106,7 @@ fun MeowColorPalette(
                 color = color,
                 onColorChanged = onColorChanged,
                 showPreview = showPreview,
+                showAlpha = showAlpha,
                 modifier = modifier,
             )
     }
@@ -165,8 +170,10 @@ private fun ColorPreviewBanner(color: Color) {
                 "#${argb.toUInt().toString(16).uppercase().padStart(8, '0')}"
             }
         }
+    val surfaceColor = MeowTheme.colors.surface
+    val renderedColor = color.compositeOver(surfaceColor)
     val textColor =
-        if (color.luminance() > 0.5f) {
+        if (renderedColor.luminance() > 0.5f) {
             Color.Black.copy(alpha = 0.82f)
         } else {
             Color.White.copy(alpha = 0.92f)
@@ -178,7 +185,7 @@ private fun ColorPreviewBanner(color: Color) {
                 .fillMaxWidth()
                 .height(32.dp)
                 .clip(CircleShape)
-                .background(color)
+                .background(renderedColor)
                 .border(1.dp, outlineColor, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
@@ -195,6 +202,7 @@ private fun SlidersColorPalette(
     onColorChanged: (Color) -> Unit,
     colorSpace: MeowColorPaletteSpace,
     showPreview: Boolean,
+    showAlpha: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val currentOnColorChanged by rememberUpdatedState(onColorChanged)
@@ -261,6 +269,15 @@ private fun SlidersColorPalette(
             gradientColors = track2Colors,
             onValueChange = { emitChange(ch0, ch1, it) },
         )
+        if (showAlpha) {
+            PaletteAlphaSlider(
+                color = selectedColor,
+                onAlphaChange = { next ->
+                    alpha = next
+                    emitChange(ch0, ch1, ch2)
+                },
+            )
+        }
     }
 }
 
@@ -270,6 +287,7 @@ private fun PaletteGradientSlider(
     gradientColors: List<Color>,
     onValueChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
+    showCheckerboard: Boolean = false,
 ) {
     val currentOnValueChange by rememberUpdatedState(onValueChange)
     val haptics = rememberMeowHaptics()
@@ -332,6 +350,7 @@ private fun PaletteGradientSlider(
                 endX = (size.width - halfH).coerceAtLeast(halfH + 1f),
                 tileMode = TileMode.Clamp,
             )
+        if (showCheckerboard) drawCheckerboard()
         drawRect(brush = brush)
         drawRoundRect(
             color = borderColor,
@@ -355,6 +374,7 @@ private fun GridColorPalette(
     color: Color,
     onColorChanged: (Color) -> Unit,
     showPreview: Boolean,
+    showAlpha: Boolean,
     modifier: Modifier = Modifier,
     rows: Int = DefaultGridRows,
     hueColumns: Int = DefaultGridHueColumns,
@@ -392,6 +412,7 @@ private fun GridColorPalette(
     SideEffect {
         if (lastSyncedColor == color) return@SideEffect
         lastSyncedColor = color
+        lastEmittedColor = color
         alpha = color.alpha.coerceIn(0f, 1f)
 
         val currentHsv = ColorSpaceMath.srgbToHsv(color.red, color.green, color.blue)
@@ -507,8 +528,51 @@ private fun GridColorPalette(
                 indicatorRadiusPx = GridIndicatorRadius.toPx(),
             )
         }
+
+        if (showAlpha) {
+            PaletteAlphaSlider(
+                color = displayColor.copy(alpha = alpha),
+                onAlphaChange = { next ->
+                    alpha = next
+                    val nextColor = displayColor.copy(alpha = next)
+                    lastEmittedColor = nextColor
+                    currentOnColorChanged(nextColor)
+                },
+            )
+        }
     }
 }
+
+@Composable
+private fun PaletteAlphaSlider(
+    color: Color,
+    onAlphaChange: (Float) -> Unit,
+) {
+    val opaque = color.copy(alpha = 1f)
+    PaletteGradientSlider(
+        value = color.alpha,
+        gradientColors = remember(opaque) { listOf(opaque.copy(alpha = 0f), opaque) },
+        onValueChange = onAlphaChange,
+        showCheckerboard = true,
+    )
+}
+
+private fun DrawScope.drawCheckerboard() {
+    val cell = CheckerboardCell.toPx()
+    drawRect(Color.White)
+    var row = 0
+    while (row * cell < size.height) {
+        var column = row % 2
+        while (column * cell < size.width) {
+            drawRect(CheckerboardColor, topLeft = Offset(column * cell, row * cell), size = Size(cell, cell))
+            column += 2
+        }
+        row++
+    }
+}
+
+private val CheckerboardCell = 6.dp
+private val CheckerboardColor = Color(0xFFD0D0D0)
 
 private fun DrawScope.drawSelectionRing(
     center: Offset,

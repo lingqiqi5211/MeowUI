@@ -22,6 +22,7 @@ import io.github.lingqiqi5211.meowui.component.MeowPreferenceSectionScope
 import io.github.lingqiqi5211.meowui.core.MeowSuiteOption
 import io.github.lingqiqi5211.meowui.platform.meowHasSystemSeedColor
 import io.github.lingqiqi5211.meowui.platform.meowSystemSeedColor
+import io.github.lingqiqi5211.meowui.spi.MeowAppearanceRenderer
 import io.github.lingqiqi5211.meowui.spi.MeowColorExtension
 import io.github.lingqiqi5211.meowui.spi.MeowFeedbackRenderer
 import io.github.lingqiqi5211.meowui.spi.MeowIconCatalog
@@ -40,6 +41,7 @@ import io.github.lingqiqi5211.meowui.theme.MeowPaletteStyle
 import io.github.lingqiqi5211.meowui.theme.MeowShapes
 import io.github.lingqiqi5211.meowui.theme.MeowTypography
 import io.github.lingqiqi5211.meowui.theme.ProvideMeowTokens
+import io.github.lingqiqi5211.meowui.theme.material.appearance.MaterialAppearanceRenderer
 import io.github.lingqiqi5211.meowui.theme.meowStatusColors
 
 /**
@@ -77,6 +79,9 @@ class MaterialExpressiveSuite(
 
     override val feedback: MeowFeedbackRenderer
         get() = MaterialFeedbackRenderer
+
+    override val appearancePage: MeowAppearanceRenderer
+        get() = MaterialAppearanceRenderer
 
     @OptIn(ExperimentalMaterial3ExpressiveApi::class)
     @Composable
@@ -246,10 +251,11 @@ class MaterialExpressiveSuite(
             tertiaryContainer = scheme.tertiaryContainer,
             primary = scheme.primary,
             onPrimary = scheme.onPrimary,
+            secondaryContainer = scheme.secondaryContainer,
         )
     }
 
-    override fun contributeColorOptions(
+    override fun contributeTrailingColorOptions(
         scope: MeowPreferenceSectionScope,
         appearance: MeowAppearance,
         onAppearanceChange: (MeowAppearance) -> Unit,

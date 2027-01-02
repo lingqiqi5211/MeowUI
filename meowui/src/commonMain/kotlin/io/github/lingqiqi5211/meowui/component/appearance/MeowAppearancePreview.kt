@@ -1,35 +1,38 @@
 package io.github.lingqiqi5211.meowui.component
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.lingqiqi5211.meowui.platform.rememberMeowWindowSizeDp
+import io.github.lingqiqi5211.meowui.spi.InternalMeowUiApi
+import io.github.lingqiqi5211.meowui.spi.LocalMeowThemeSuite
+import io.github.lingqiqi5211.meowui.spi.MeowAppearancePreviewState
 import io.github.lingqiqi5211.meowui.theme.MeowAppearance
-import io.github.lingqiqi5211.meowui.theme.MeowTheme
 import kotlin.math.max
 import kotlin.math.min
 
+/**
+ * 随主题实时变化的设备预览。
+ *
+ * 画面由当前主题套件绘制，设备形态取自当前窗口：手机、展开的折叠屏与平板各有对应布局。
+ */
 @Composable
 fun MeowAppearancePreview(
     appearance: MeowAppearance,
@@ -37,241 +40,104 @@ fun MeowAppearancePreview(
     sideNavigationRail: Boolean = true,
 ) {
     val windowSize = rememberMeowWindowSizeDp()
-    val widthDp = windowSize.width.value
-    val heightDp = windowSize.height.value
-    val shortest = min(widthDp, heightDp)
-    val longest = max(widthDp, heightDp)
-    val landscape = widthDp > heightDp
-    val foldable = shortest >= 600f && longest / shortest < 1.25f
-    val floatingBar = appearance.floatingNavigationBarEnabled
-    val rail = sideNavigationRail && !floatingBar && widthDp >= MeowWindowWidth.Medium.value
-    val twoPane =
-        widthDp >= MeowWindowWidth.Expanded.value &&
-            heightDp >= MeowWindowHeight.Medium.value
-
-    Box(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .padding(vertical = 8.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        PreviewFrame(
-            height = if (landscape) LandscapeFrameHeight else PortraitFrameHeight,
-            aspectRatio = if (heightDp > 0f) widthDp / heightDp else 0.46f,
-            foldable = foldable,
-            sideRail = rail,
-            twoPane = twoPane,
-            floatingBar = floatingBar,
+    val state =
+        appearancePreviewState(
+            widthDp = windowSize.width.value,
+            heightDp = windowSize.height.value,
+            sideNavigationRail = sideNavigationRail,
+            floatingBar = appearance.floatingNavigationBarEnabled,
             blur = appearance.blurEnabled,
         )
-    }
+    LocalMeowThemeSuite.current.appearancePage.Preview(
+        state = state,
+        // 预览仅供观看，不应成为读屏焦点。
+        modifier = modifier.fillMaxWidth().clearAndSetSemantics {},
+    )
 }
 
-@Composable
-private fun PreviewFrame(
-    height: Dp,
-    aspectRatio: Float,
-    foldable: Boolean,
-    sideRail: Boolean,
-    twoPane: Boolean,
+internal fun appearancePreviewState(
+    widthDp: Float,
+    heightDp: Float,
+    sideNavigationRail: Boolean,
     floatingBar: Boolean,
     blur: Boolean,
+): MeowAppearancePreviewState {
+    val shortest = min(widthDp, heightDp)
+    val longest = max(widthDp, heightDp)
+    val foldable = shortest >= 600f && longest / shortest < 1.25f
+    val expanded =
+        widthDp >= MeowWindowWidth.Expanded.value &&
+            heightDp >= MeowWindowHeight.Medium.value
+    return MeowAppearancePreviewState(
+        aspectRatio = if (heightDp > 0f) widthDp / heightDp else MinPreviewAspectRatio,
+        sideRail = sideNavigationRail && !floatingBar && widthDp >= MeowWindowWidth.Medium.value,
+        twoPane = expanded || foldable,
+        foldable = foldable,
+        floatingBar = floatingBar,
+        blur = blur,
+    )
+}
+
+/** 预览的机身：负责尺寸、边框与折痕，屏幕内容由各主题绘制。 */
+@Composable
+@InternalMeowUiApi
+fun MeowPreviewDevice(
+    state: MeowAppearancePreviewState,
+    cornerRadius: Dp,
+    screenColor: Color,
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(FrameCorner)
-    Row(
-        modifier =
-            Modifier
-                .height(height)
-                .aspectRatio(aspectRatio.coerceIn(0.46f, 2.0f))
-                .clip(shape)
-                .border(1.dp, MeowTheme.colors.outline.copy(alpha = 0.4f), shape)
-                .background(MeowTheme.colors.background)
-                .padding(FramePadding),
-    ) {
-        if (sideRail) {
-            PreviewRail()
-            Spacer(Modifier.width(FrameGap))
+    val aspectRatio = state.aspectRatio.coerceIn(MinPreviewAspectRatio, MaxPreviewAspectRatio)
+    val targetHeight =
+        when {
+            state.foldable -> FoldableHeight
+            aspectRatio >= LandscapePhoneAspectRatio -> LandscapePhoneHeight
+            aspectRatio > 1f -> TabletHeight
+            else -> PortraitHeight
         }
-        Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
-            if (blur) {
-                PreviewContent(Modifier.fillMaxSize(), twoPane, foldable && !sideRail)
-                PreviewTopBar(Modifier.align(Alignment.TopCenter), translucent = true)
-                if (!sideRail) {
-                    PreviewBottomBar(
-                        modifier =
-                            Modifier
-                                .align(Alignment.BottomCenter)
-                                .then(if (floatingBar) Modifier.padding(bottom = 4.dp) else Modifier),
-                        floating = floatingBar,
-                        translucent = true,
-                    )
-                }
-            } else {
-                Column(modifier = Modifier.fillMaxSize()) {
-                    PreviewTopBar(Modifier, translucent = false)
-                    Spacer(Modifier.height(FrameGap))
-                    PreviewContent(Modifier.weight(1f), twoPane, foldable && !sideRail)
-                    if (!sideRail) {
-                        Spacer(Modifier.height(FrameGap))
-                        PreviewBottomBar(
-                            modifier = Modifier.align(Alignment.CenterHorizontally),
-                            floating = floatingBar,
-                            translucent = false,
-                        )
-                    }
-                }
+    val desiredWidth = targetHeight * aspectRatio
+    Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Box(
+            modifier =
+                Modifier
+                    .widthIn(max = desiredWidth)
+                    .fillMaxWidth()
+                    .aspectRatio(aspectRatio)
+                    .background(
+                        color = if (screenColor.luminance() < 0.5f) DarkBezel else LightBezel,
+                        shape = RoundedCornerShape(cornerRadius),
+                    ).padding(BezelWidth)
+                    .clip(RoundedCornerShape(cornerRadius - BezelWidth))
+                    .background(screenColor),
+        ) {
+            content()
+            if (state.foldable) {
+                Box(
+                    modifier =
+                        Modifier
+                            .align(Alignment.Center)
+                            .width(CreaseWidth)
+                            .fillMaxHeight()
+                            .background(CreaseBrush),
+                )
             }
         }
     }
 }
 
-@Composable
-private fun PreviewContent(
-    modifier: Modifier,
-    twoPane: Boolean,
-    foldable: Boolean,
-) {
-    Row(modifier = modifier) {
-        Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
-            PreviewBlock(
-                modifier = Modifier.weight(1f),
-                color = MeowTheme.colors.primaryContainer,
-            )
-            Spacer(Modifier.height(BlockGap))
-            PreviewBlock(
-                modifier = Modifier.weight(1f),
-                color = MeowTheme.colors.secondaryContainer,
-            )
-        }
-        if (foldable) {
-            Box(
-                modifier =
-                    Modifier
-                        .width(2.dp)
-                        .fillMaxHeight()
-                        .background(MeowTheme.colors.outline.copy(alpha = 0.3f)),
-            )
-        }
-        if (twoPane || foldable) {
-            Spacer(Modifier.width(BlockGap))
-            PreviewBlock(
-                modifier = Modifier.weight(1.4f).fillMaxHeight(),
-                color = MeowTheme.colors.tertiaryContainer,
-            )
-        }
-    }
-}
-
-@Composable
-private fun PreviewRail() {
-    Column(
-        modifier =
-            Modifier
-                .fillMaxHeight()
-                .clip(CircleShape)
-                .background(MeowTheme.colors.surfaceVariant)
-                .padding(horizontal = 4.dp, vertical = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        PreviewDot(MeowTheme.colors.primary)
-        PreviewDot(MeowTheme.colors.onSurfaceVariant.copy(alpha = 0.45f))
-        PreviewDot(MeowTheme.colors.onSurfaceVariant.copy(alpha = 0.45f))
-    }
-}
-
-@Composable
-private fun PreviewTopBar(
-    modifier: Modifier,
-    translucent: Boolean,
-) {
-    Row(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(BlockCorner))
-                .background(MeowTheme.colors.surfaceVariant.copy(alpha = barAlpha(translucent)))
-                .padding(horizontal = 4.dp, vertical = 3.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier =
-                Modifier
-                    .size(DotSize)
-                    .clip(CircleShape)
-                    .background(MeowTheme.colors.primary),
-        )
-        Box(
-            modifier =
-                Modifier
-                    .padding(start = 4.dp)
-                    .size(width = 26.dp, height = 5.dp)
-                    .clip(CircleShape)
-                    .background(MeowTheme.colors.onBackground.copy(alpha = 0.5f)),
-        )
-    }
-}
-
-@Composable
-private fun PreviewBottomBar(
-    modifier: Modifier,
-    floating: Boolean,
-    translucent: Boolean,
-) {
-    Row(
-        modifier =
-            modifier
-                .then(if (floating) Modifier else Modifier.fillMaxWidth())
-                .clip(CircleShape)
-                .background(MeowTheme.colors.surfaceVariant.copy(alpha = barAlpha(translucent)))
-                .padding(horizontal = if (floating) 8.dp else 0.dp, vertical = 4.dp),
-        horizontalArrangement =
-            if (floating) {
-                Arrangement.spacedBy(8.dp)
-            } else {
-                Arrangement.SpaceEvenly
-            },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        PreviewDot(MeowTheme.colors.primary)
-        PreviewDot(MeowTheme.colors.onSurfaceVariant.copy(alpha = 0.45f))
-        PreviewDot(MeowTheme.colors.onSurfaceVariant.copy(alpha = 0.45f))
-    }
-}
-
-private fun barAlpha(translucent: Boolean): Float = if (translucent) 0.55f else 1f
-
-@Composable
-private fun PreviewBlock(
-    modifier: Modifier,
-    color: Color,
-) {
-    Box(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(BlockCorner))
-                .background(color),
+private const val MinPreviewAspectRatio = 0.46f
+private const val MaxPreviewAspectRatio = 2.1f
+private const val LandscapePhoneAspectRatio = 1.8f
+private val PortraitHeight = 224.dp
+private val FoldableHeight = 204.dp
+private val TabletHeight = 184.dp
+private val LandscapePhoneHeight = 140.dp
+private val BezelWidth = 3.dp
+private val CreaseWidth = 7.dp
+private val LightBezel = Color(0xFF26252A)
+private val DarkBezel = Color(0xFF5C5B63)
+private val CreaseBrush =
+    Brush.horizontalGradient(
+        listOf(Color.Transparent, Color.Black.copy(alpha = 0.16f), Color.Transparent),
     )
-}
-
-@Composable
-private fun PreviewDot(color: Color) {
-    Box(
-        modifier =
-            Modifier
-                .size(DotSize)
-                .clip(CircleShape)
-                .background(color),
-    )
-}
-
-private val PortraitFrameHeight = 160.dp
-private val LandscapeFrameHeight = 112.dp
-private val FrameCorner = 14.dp
-private val FramePadding = 6.dp
-private val FrameGap = 4.dp
-private val BlockCorner = 6.dp
-private val BlockGap = 4.dp
-private val DotSize = 6.dp

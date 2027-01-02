@@ -20,6 +20,7 @@ import io.github.lingqiqi5211.meowui.core.preference.PreferenceWriteResult
 import io.github.lingqiqi5211.meowui.spi.MeowConfig
 import io.github.lingqiqi5211.meowui.theme.MeowAppearance
 import io.github.lingqiqi5211.meowui.theme.MeowColorSpec
+import io.github.lingqiqi5211.meowui.theme.MeowNavigationTransition
 import io.github.lingqiqi5211.meowui.theme.MeowPaletteStyle
 import io.github.lingqiqi5211.meowui.theme.MeowTheme
 import io.github.lingqiqi5211.meowui.theme.MeowThemeMode
@@ -188,6 +189,61 @@ class MeowAppearanceBindingTest {
             assertEquals(24, current[radius])
             assertEquals("Miuix", store.read(MeowAppearanceKeys.Default.style))
             assertEquals(24, store.read(radius.key))
+        }
+    }
+
+    @Test
+    fun appearanceStatePersistsNavigationTransitionAndRespectsOptionVisibility() {
+        val backing = InMemoryPreferenceStore()
+        val keys = MeowAppearanceKeys.prefixed(prefix = "nav_")
+        runBlocking {
+            backing.write(keys.navigationTransition, "INVALID_TRANSITION")
+        }
+
+        lateinit var current: MeowAppearance
+        lateinit var update: (MeowAppearance) -> Unit
+        val showOption = androidx.compose.runtime.mutableStateOf(true)
+        compose.setContent {
+            MeowPreferenceProvider(backing) {
+                val (appearance, setAppearance) = rememberMeowAppearanceState(TestMeowConfig, keys)
+                current = appearance
+                update = setAppearance
+                MeowTheme(appearance = appearance, config = TestMeowConfig) {
+                    Column {
+                        MeowAppearanceContent(
+                            appearance = appearance,
+                            onAppearanceChange = setAppearance,
+                            options =
+                                MeowAppearanceOptions(
+                                    preview = false,
+                                    navigationTransition = showOption.value,
+                                ),
+                        )
+                    }
+                }
+            }
+        }
+
+        compose.runOnIdle {
+            assertEquals(MeowNavigationTransition.Slide, current.navigationTransition)
+        }
+        compose.onNodeWithText("Page transition").assertIsDisplayed()
+
+        compose.runOnIdle {
+            update(current.copy(navigationTransition = MeowNavigationTransition.Fade))
+        }
+        compose.runOnIdle {
+            assertEquals(MeowNavigationTransition.Fade, current.navigationTransition)
+            assertEquals(MeowNavigationTransition.Fade.name, backing.read(keys.navigationTransition))
+            update(current.copy(navigationTransition = MeowNavigationTransition.Instant))
+        }
+        compose.runOnIdle {
+            assertEquals(MeowNavigationTransition.Instant, current.navigationTransition)
+            assertEquals(MeowNavigationTransition.Instant.name, backing.read(keys.navigationTransition))
+            showOption.value = false
+        }
+        compose.runOnIdle {
+            assertTrue(compose.onAllNodesWithText("Page transition").fetchSemanticsNodes().isEmpty())
         }
     }
 }

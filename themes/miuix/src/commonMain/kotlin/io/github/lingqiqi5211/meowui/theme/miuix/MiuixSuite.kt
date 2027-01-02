@@ -18,6 +18,7 @@ import io.github.lingqiqi5211.meowui.platform.meowHasSystemSeedColor
 import io.github.lingqiqi5211.meowui.platform.meowSystemSeedColor
 import io.github.lingqiqi5211.meowui.spi.InternalMeowUiApi
 import io.github.lingqiqi5211.meowui.spi.LocalMeowOnSheet
+import io.github.lingqiqi5211.meowui.spi.MeowAppearanceRenderer
 import io.github.lingqiqi5211.meowui.spi.MeowBlurExtension
 import io.github.lingqiqi5211.meowui.spi.MeowColorExtension
 import io.github.lingqiqi5211.meowui.spi.MeowFeedbackRenderer
@@ -28,6 +29,7 @@ import io.github.lingqiqi5211.meowui.spi.MeowNavigationRenderer
 import io.github.lingqiqi5211.meowui.spi.MeowOverlayRenderer
 import io.github.lingqiqi5211.meowui.spi.MeowPreferenceRenderer
 import io.github.lingqiqi5211.meowui.spi.MeowSnackbarDriver
+import io.github.lingqiqi5211.meowui.spi.MeowStyleChoice
 import io.github.lingqiqi5211.meowui.spi.MeowSwatchColors
 import io.github.lingqiqi5211.meowui.theme.LocalMeowBlurEnabled
 import io.github.lingqiqi5211.meowui.theme.LocalMeowDarkTheme
@@ -42,6 +44,7 @@ import io.github.lingqiqi5211.meowui.theme.MeowTypography
 import io.github.lingqiqi5211.meowui.theme.ProvideMeowTokens
 import io.github.lingqiqi5211.meowui.theme.effectiveColorSettings
 import io.github.lingqiqi5211.meowui.theme.meowStatusColors
+import io.github.lingqiqi5211.meowui.theme.miuix.appearance.MiuixAppearanceRenderer
 import io.github.lingqiqi5211.meowui.theme.miuix.feedback.MiuixFeedbackRenderer
 import io.github.lingqiqi5211.meowui.theme.miuix.feedback.MiuixSnackbarDriver
 import io.github.lingqiqi5211.meowui.theme.miuix.layout.MiuixLayoutRenderer
@@ -151,6 +154,9 @@ constructor(
     override val feedback: MeowFeedbackRenderer
         get() = MiuixFeedbackRenderer
 
+    override val appearancePage: MeowAppearanceRenderer
+        get() = MiuixAppearanceRenderer
+
     @Composable
     override fun ProvideTheme(
         appearance: MeowAppearance,
@@ -213,6 +219,9 @@ constructor(
     override fun isSeedColorCustomizable(appearance: MeowAppearance): Boolean =
         appearance[MiuixSuiteOptions.MonetEnabled]
 
+    override fun requiresBlur(appearance: MeowAppearance): Boolean =
+        glass?.requiresBlur(appearance) == true
+
     override fun previewSwatchColors(
         seedColor: Color,
         isDark: Boolean,
@@ -236,10 +245,23 @@ constructor(
                 tertiaryContainer = palettes.tertiary(if (isDark) 29 else 91),
                 primary = palettes.primary(if (isDark) 78 else 42),
                 onPrimary = palettes.primary(if (isDark) 14 else 100),
+                secondaryContainer = palettes.secondary(if (isDark) 29 else 91),
             )
         }
         return approximateMiuixSwatchColors(seedColor = seedColor, isDark = isDark)
     }
+
+    override fun styleChoices(
+        appearance: MeowAppearance,
+        labels: MeowAppearanceLabels,
+        options: MeowAppearanceOptions,
+    ): List<MeowStyleChoice> =
+        glass?.styleChoices(
+            suiteDisplayName = displayName,
+            appearance = appearance,
+            labels = labels,
+            options = options,
+        ) ?: super.styleChoices(appearance, labels, options)
 
     override fun contributeColorOptions(
         scope: MeowPreferenceSectionScope,

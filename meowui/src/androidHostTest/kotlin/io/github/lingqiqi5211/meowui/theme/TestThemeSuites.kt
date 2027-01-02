@@ -67,8 +67,11 @@ import io.github.lingqiqi5211.meowui.core.MeowBuiltInSuiteOptions
 import io.github.lingqiqi5211.meowui.core.MeowSuiteOption
 import io.github.lingqiqi5211.meowui.core.MeowUiStyle
 import io.github.lingqiqi5211.meowui.platform.MeowPlatformBackHandler
+import io.github.lingqiqi5211.meowui.spi.MeowAppearancePreviewState
+import io.github.lingqiqi5211.meowui.spi.MeowAppearanceRenderer
 import io.github.lingqiqi5211.meowui.spi.MeowBackdropHandle
 import io.github.lingqiqi5211.meowui.spi.MeowColorExtension
+import io.github.lingqiqi5211.meowui.spi.MeowColorSwatch
 import io.github.lingqiqi5211.meowui.spi.MeowConfig
 import io.github.lingqiqi5211.meowui.spi.MeowFeedbackRenderer
 import io.github.lingqiqi5211.meowui.spi.MeowIconCatalog
@@ -79,7 +82,9 @@ import io.github.lingqiqi5211.meowui.spi.MeowNavigationRenderer
 import io.github.lingqiqi5211.meowui.spi.MeowOverlayRenderer
 import io.github.lingqiqi5211.meowui.spi.MeowPreferenceRenderer
 import io.github.lingqiqi5211.meowui.spi.MeowSnackbarDriver
+import io.github.lingqiqi5211.meowui.spi.MeowStyleChoice
 import io.github.lingqiqi5211.meowui.spi.MeowSwatchColors
+import io.github.lingqiqi5211.meowui.spi.MeowSwatchLayout
 import io.github.lingqiqi5211.meowui.spi.MeowThemeSuite
 import kotlinx.coroutines.CompletableDeferred
 
@@ -115,6 +120,43 @@ private val PlaceholderVector: ImageVector by lazy {
             lineTo(4f, 20f)
             close()
         }.build()
+}
+
+private object TestAppearanceRenderer : MeowAppearanceRenderer {
+    override val swatchLayout: MeowSwatchLayout =
+        MeowSwatchLayout(48.dp, 48.dp, 8.dp, 16.dp, 0.dp, 0.dp, 5f)
+
+    @Composable
+    override fun Preview(
+        state: MeowAppearancePreviewState,
+        modifier: Modifier,
+    ) = Box(modifier)
+
+    @Composable
+    override fun ThemeModeSelector(
+        selected: MeowThemeMode,
+        label: (MeowThemeMode) -> String,
+        onSelect: (MeowThemeMode) -> Unit,
+        modifier: Modifier,
+    ) = Row(modifier) {
+        MeowThemeMode.entries.forEach { mode ->
+            BasicText(label(mode), Modifier.selectable(selected = mode == selected, onClick = { onSelect(mode) }))
+        }
+    }
+
+    @Composable
+    override fun ColorSwatch(
+        swatch: MeowColorSwatch,
+        modifier: Modifier,
+    ) = Box(modifier)
+
+    @Composable
+    override fun SeedColorEditor(
+        color: Color,
+        onColorChange: (Color) -> Unit,
+        modifier: Modifier,
+        fallback: @Composable () -> Unit,
+    ) = fallback()
 }
 
 private object TestIcons : MeowIconCatalog {
@@ -161,6 +203,7 @@ internal abstract class TestThemeSuite(
     override val preference: MeowPreferenceRenderer get() = this
     override val overlay: MeowOverlayRenderer get() = this
     override val feedback: MeowFeedbackRenderer get() = this
+    override val appearancePage: MeowAppearanceRenderer get() = TestAppearanceRenderer
 
     override val collapsedRailWidth: Dp = 80.dp
     override val expandedRailWidth: Dp = 220.dp
@@ -268,6 +311,15 @@ internal abstract class TestThemeSuite(
                 onCheckedChange = { onAppearanceChange(appearance.copy(miuixMonetEnabled = it)) },
             )
         }
+    }
+
+    override fun contributeTrailingColorOptions(
+        scope: MeowPreferenceSectionScope,
+        appearance: MeowAppearance,
+        onAppearanceChange: (MeowAppearance) -> Unit,
+        labels: MeowAppearanceLabels,
+        options: MeowAppearanceOptions,
+    ) {
         if (style == MeowUiStyle.MaterialExpressive && options.amoledDark) {
             scope.switch(
                 id = "amoledDark",
@@ -279,29 +331,52 @@ internal abstract class TestThemeSuite(
         }
     }
 
+    override fun styleChoices(
+        appearance: MeowAppearance,
+        labels: MeowAppearanceLabels,
+        options: MeowAppearanceOptions,
+    ): List<MeowStyleChoice> {
+        if (style != MeowUiStyle.Miuix) return super.styleChoices(appearance, labels, options)
+        val showGlass =
+            options.miuixGlass &&
+                MeowBlur.isSupported &&
+                (options.blur || appearance.blurEnabled)
+        val glassSelected = showGlass && appearance.style == MeowUiStyle.Miuix && appearance.miuixGlassEnabled
+        return buildList {
+            add(
+                MeowStyleChoice(
+                    id = MeowUiStyle.Miuix.name,
+                    label = displayName,
+                    selected = appearance.style == MeowUiStyle.Miuix && !glassSelected,
+                    onSelect = { it.copy(style = MeowUiStyle.Miuix, miuixGlassEnabled = false) },
+                ),
+            )
+            if (showGlass) {
+                add(
+                    MeowStyleChoice(
+                        id = "MiuixGlass",
+                        label = labels.miuixGlass,
+                        selected = glassSelected,
+                        onSelect = {
+                            it.copy(
+                                style = MeowUiStyle.Miuix,
+                                blurEnabled = if (options.blur) true else it.blurEnabled,
+                                miuixGlassEnabled = true,
+                            )
+                        },
+                    ),
+                )
+            }
+        }
+    }
+
     override fun contributeInterfaceOptions(
         scope: MeowPreferenceSectionScope,
         appearance: MeowAppearance,
         onAppearanceChange: (MeowAppearance) -> Unit,
         labels: MeowAppearanceLabels,
         options: MeowAppearanceOptions,
-    ) {
-        if (
-            style == MeowUiStyle.Miuix &&
-            options.miuixGlass &&
-            MeowBlur.isSupported &&
-            (options.blur || appearance.blurEnabled)
-        ) {
-            scope.switch(
-                id = "miuixGlass",
-                title = labels.miuixGlass,
-                summary = labels.miuixGlassSummary,
-                checked = appearance.miuixGlassEnabled,
-                enabled = appearance.blurEnabled,
-                onCheckedChange = { onAppearanceChange(appearance.copy(miuixGlassEnabled = it)) },
-            )
-        }
-    }
+    ) = Unit
 
     private class TestSnackbarDriver : MeowSnackbarDriver {
         var message by mutableStateOf<String?>(null)

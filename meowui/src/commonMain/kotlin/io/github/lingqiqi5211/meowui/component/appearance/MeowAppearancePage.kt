@@ -1,18 +1,10 @@
 package io.github.lingqiqi5211.meowui.component
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
@@ -20,23 +12,26 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.lingqiqi5211.meowui.platform.meowPredictiveBackSupported
 import io.github.lingqiqi5211.meowui.spi.LocalMeowConfig
 import io.github.lingqiqi5211.meowui.spi.LocalMeowThemeSuite
+import io.github.lingqiqi5211.meowui.spi.MeowStyleChoice
 import io.github.lingqiqi5211.meowui.theme.MeowAppearance
 import io.github.lingqiqi5211.meowui.theme.MeowAppearanceDefaults
 import io.github.lingqiqi5211.meowui.theme.MeowBlur
 import io.github.lingqiqi5211.meowui.theme.MeowColorSpec
+import io.github.lingqiqi5211.meowui.theme.MeowNavigationTransition
 import io.github.lingqiqi5211.meowui.theme.MeowPaletteStyle
-import io.github.lingqiqi5211.meowui.theme.MeowTheme
 import io.github.lingqiqi5211.meowui.theme.MeowThemeMode
 import io.github.lingqiqi5211.meowui.theme.availableColorSpecs
 import io.github.lingqiqi5211.meowui.theme.availablePaletteStyles
 import io.github.lingqiqi5211.meowui.theme.effectiveColorSettings
 import kotlin.math.roundToInt
 
-/** 可替换的外观设置页文字。 */
+/** 可替换的外观设置页文字。[themeColor] 与 [miuixGlassSummary] 为兼容旧调用方保留。 */
 @Immutable
 data class MeowAppearanceLabels(
     val title: String = "Appearance",
@@ -68,6 +63,10 @@ data class MeowAppearanceLabels(
     val dialogCancel: String = "Cancel",
     val miuixGlass: String = "Miuix Glass",
     val miuixGlassSummary: String = "Use glass surfaces for bars and overlays with background blur",
+    val navigationTransition: String = "Page transition",
+    val navigationTransitionInstant: String = "Instant",
+    val navigationTransitionFade: String = "Fade",
+    val navigationTransitionSlide: String = "Slide",
 )
 
 /**
@@ -88,6 +87,7 @@ data class MeowAppearanceOptions(
     val predictiveBack: Boolean = true,
     val interfaceScale: Boolean = true,
     val miuixGlass: Boolean = true,
+    val navigationTransition: Boolean = true,
 ) {
     companion object {
         val All: MeowAppearanceOptions = MeowAppearanceOptions()
@@ -105,6 +105,7 @@ data class MeowAppearanceOptions(
                 predictiveBack = false,
                 interfaceScale = false,
                 miuixGlass = false,
+                navigationTransition = false,
             )
     }
 }
@@ -159,17 +160,21 @@ fun ColumnScope.MeowAppearanceContent(
     val colorCustomizable = activeSuite.isSeedColorCustomizable(appearance)
     val showPalette = options.themeColor && colorCustomizable && colorExtension != null
     val suiteHasNativeFloatingBar = activeSuite.navigation.hasNativeFloatingNavigationBar()
+    val forcesFloatingBar = activeSuite.navigation.forcesFloatingNavigationBar()
     val hasFloatingBarCapability = config.floatingBar != null || suiteHasNativeFloatingBar
+    val showFloatingBarOption = options.floatingNavigationBar && hasFloatingBarCapability && !forcesFloatingBar
     val hasBlurCapability = MeowBlur.isSupported && config.blur?.isSupported == true
-    val showBlur = options.blur && hasBlurCapability
+    val suiteRequiresBlur = activeSuite.requiresBlur(appearance)
+    val showBlur = options.blur && hasBlurCapability && !suiteRequiresBlur
     val showPredictiveBack = options.predictiveBack && meowPredictiveBackSupported
 
     if (options.preview) {
         val effectivePreviewAppearance =
-            remember(appearance, hasFloatingBarCapability, hasBlurCapability) {
+            remember(appearance, hasFloatingBarCapability, forcesFloatingBar, hasBlurCapability, suiteRequiresBlur) {
                 appearance.copy(
-                    floatingNavigationBarEnabled = appearance.floatingNavigationBarEnabled && hasFloatingBarCapability,
-                    blurEnabled = appearance.blurEnabled && hasBlurCapability,
+                    floatingNavigationBarEnabled =
+                        forcesFloatingBar || (appearance.floatingNavigationBarEnabled && hasFloatingBarCapability),
+                    blurEnabled = (appearance.blurEnabled || suiteRequiresBlur) && hasBlurCapability,
                 )
             }
         previewContent?.invoke(effectivePreviewAppearance) ?: MeowAppearancePreview(
@@ -178,37 +183,29 @@ fun ColumnScope.MeowAppearanceContent(
         )
     }
 
-    if (options.themeColor && colorExtension != null) {
-        AnimatedVisibility(
-            visible = colorCustomizable,
-            enter = fadeIn() + expandVertically(),
-            exit = fadeOut() + shrinkVertically(),
-        ) {
-            AppearanceColorCard(title = labels.themeColor) {
-                colorExtension.RenderAppearanceColorPicker(
-                    appearance = appearance,
-                    onAppearanceChange = onAppearanceChange,
-                    customColorTitle = labels.customColor,
-                    confirmText = labels.dialogConfirm,
-                    cancelText = labels.dialogCancel,
-                )
-            }
-        }
-    }
-
     if (options.themeMode) {
-        Column {
-            AppearanceSectionTitle(labels.themeMode)
-            val modes = MeowThemeMode.entries
-            MeowTabRow(
-                tabs = listOf(labels.systemMode, labels.lightMode, labels.darkMode),
-                selectedIndex = modes.indexOf(appearance.themeMode),
-                onTabSelected = { index ->
-                    onAppearanceChange(appearance.copy(themeMode = modes[index]))
+        val themeModeSelector: @Composable () -> Unit = {
+            activeSuite.appearancePage.ThemeModeSelector(
+                selected = appearance.themeMode,
+                label = { mode ->
+                    when (mode) {
+                        MeowThemeMode.System -> labels.systemMode
+                        MeowThemeMode.Light -> labels.lightMode
+                        MeowThemeMode.Dark -> labels.darkMode
+                    }
                 },
-                modifier = Modifier.fillMaxWidth(),
-                style = MeowTabRowStyle.Contour,
+                onSelect = { mode -> onAppearanceChange(appearance.copy(themeMode = mode)) },
+                modifier = Modifier.fillMaxWidth().semantics { contentDescription = labels.themeMode },
             )
+        }
+        // 有预览时分段切换紧贴预览，含义已经明确；没有预览时与分组标题包在同一列内，避免外层间距叠加。
+        if (options.preview) {
+            themeModeSelector()
+        } else {
+            Column(Modifier.fillMaxWidth()) {
+                MeowPreferenceSectionHeader(labels.themeMode)
+                themeModeSelector()
+            }
         }
     }
 
@@ -221,6 +218,21 @@ fun ColumnScope.MeowAppearanceContent(
             options = options,
         )
         if (showPalette) {
+            item(id = "seedColor") {
+                colorExtension.RenderAppearanceColorPicker(
+                    appearance = appearance,
+                    onAppearanceChange = onAppearanceChange,
+                )
+            }
+            preference(id = "customColor") {
+                colorExtension.RenderAppearanceCustomColor(
+                    appearance = appearance,
+                    onAppearanceChange = onAppearanceChange,
+                    title = labels.customColor,
+                    confirmText = labels.dialogConfirm,
+                    cancelText = labels.dialogCancel,
+                )
+            }
             choice(
                 id = "paletteStyle",
                 title = labels.paletteStyle,
@@ -256,23 +268,41 @@ fun ColumnScope.MeowAppearanceContent(
                 },
             )
         }
+        activeSuite.contributeTrailingColorOptions(
+            scope = this,
+            appearance = appearance,
+            onAppearanceChange = onAppearanceChange,
+            labels = labels,
+            options = options,
+        )
         colorItems?.invoke(this)
     }
 
     MeowPreferenceSection(title = labels.interfaceSettings) {
         if (options.interfaceStyle) {
+            val styleChoices =
+                config.suites.flatMap { suite ->
+                    suite.styleChoices(
+                        appearance = appearance,
+                        labels = labels,
+                        options = options,
+                    )
+                }
+            val selectedChoice =
+                styleChoices.firstOrNull { it.selected }
+                    ?: styleChoices.first { it.id == activeSuite.style.name }
             choice(
                 id = "interfaceStyle",
                 title = labels.interfaceStyle,
-                value = activeSuite,
-                options = config.suites,
-                optionLabel = { suite -> suite.displayName },
-                onValueChange = { suite ->
-                    onAppearanceChange(appearance.copy(style = suite.style))
+                value = selectedChoice,
+                options = styleChoices,
+                optionLabel = MeowStyleChoice::label,
+                onValueChange = { picked ->
+                    onAppearanceChange(picked.onSelect(appearance))
                 },
             )
         }
-        if (options.floatingNavigationBar && hasFloatingBarCapability) {
+        if (showFloatingBarOption) {
             switch(
                 id = "floatingNavigationBar",
                 title = labels.floatingNavigationBar,
@@ -309,6 +339,24 @@ fun ColumnScope.MeowAppearanceContent(
                 checked = appearance.predictiveBackEnabled,
                 onCheckedChange = { enabled ->
                     onAppearanceChange(appearance.copy(predictiveBackEnabled = enabled))
+                },
+            )
+        }
+        if (options.navigationTransition) {
+            choice(
+                id = "navigationTransition",
+                title = labels.navigationTransition,
+                value = appearance.navigationTransition,
+                options = MeowNavigationTransition.entries,
+                optionLabel = { mode ->
+                    when (mode) {
+                        MeowNavigationTransition.Instant -> labels.navigationTransitionInstant
+                        MeowNavigationTransition.Fade -> labels.navigationTransitionFade
+                        MeowNavigationTransition.Slide -> labels.navigationTransitionSlide
+                    }
+                },
+                onValueChange = { mode ->
+                    onAppearanceChange(appearance.copy(navigationTransition = mode))
                 },
             )
         }
@@ -357,29 +405,6 @@ private fun InterfaceScaleItem(
         valueText = { "${(it * 100).roundToInt()}%" },
         defaultValue = 1f,
         defaultText = labels.defaultValue,
-    )
-}
-
-@Composable
-private fun AppearanceColorCard(
-    title: String,
-    content: @Composable () -> Unit,
-) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        AppearanceSectionTitle(title)
-        Spacer(Modifier.height(8.dp))
-        MeowCard(contentPadding = PaddingValues(vertical = 16.dp)) {
-            content()
-        }
-    }
-}
-
-@Composable
-private fun AppearanceSectionTitle(text: String) {
-    BasicText(
-        text = text,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-        style = MeowTheme.typography.sectionTitle.copy(color = MeowTheme.colors.primary),
     )
 }
 
