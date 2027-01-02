@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -14,6 +15,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.unit.IntOffset
 import io.github.lingqiqi5211.meowui.spi.LocalMeowBackdropHandle
 import io.github.lingqiqi5211.meowui.spi.LocalMeowBottomBarInset
 import io.github.lingqiqi5211.meowui.spi.LocalMeowConfig
@@ -113,7 +115,16 @@ fun MeowScaffold(
                     navigationIcon = navigationIcon,
                     actionItems = actionItems,
                     bottomBar = bottomBar,
-                    floatingActionButton = floatingActionButton,
+                    floatingActionButton = {
+                        Box(
+                            modifier =
+                                Modifier.offset {
+                                    IntOffset(x = 0, y = bottomBarInset.contentShift.roundToPx())
+                                },
+                        ) {
+                            floatingActionButton()
+                        }
+                    },
                     snackbarHost = {
                         snackbarState?.let { MeowSnackbarHost(it) }
                     },

@@ -382,6 +382,101 @@ class MeowNavigationScaffoldTest {
         }
     }
 
+    @Test
+    fun snackbarStaysAboveFabWithFloatingBarAcrossAllStyles() {
+        val classic = MeowAppearance(style = MeowUiStyle.Miuix, themeMode = MeowThemeMode.Light, dynamicColor = false)
+        val appearances =
+            listOf(
+                classic.copy(style = MeowUiStyle.MaterialExpressive),
+                classic,
+                classic.copy(blurEnabled = true, miuixGlassEnabled = true),
+            )
+        var appearance by mutableStateOf(appearances.first())
+        var barStyle by mutableStateOf(MeowNavigationBarStyle.Standard)
+        var showFab by mutableStateOf(true)
+        lateinit var showMessage: (String) -> Unit
+        val items = listOf(MeowNavigationItem("Home", Icons.Rounded.Settings))
+        compose.setContent {
+            MeowTheme(config = TestFullMeowConfig, appearance = appearance) {
+                val snackbarState = rememberMeowSnackbarState()
+                val scope = rememberCoroutineScope()
+                SideEffect { showMessage = { scope.launch { snackbarState.show(it) } } }
+                MeowScaffold(
+                    title = "Title",
+                    snackbarState = snackbarState,
+                    bottomBar = {
+                        MeowNavigationBar(
+                            items = items,
+                            selectedIndex = 0,
+                            onItemSelected = {},
+                            style = barStyle,
+                        )
+                    },
+                    floatingActionButton = {
+                        if (showFab) {
+                            MeowFab(
+                                icon = Icons.Rounded.Info,
+                                contentDescription = "Add",
+                                onClick = {},
+                                modifier = Modifier.testTag("fab"),
+                            )
+                        }
+                    },
+                ) { padding ->
+                    Box(Modifier.fillMaxSize().padding(padding).testTag("body"))
+                }
+            }
+        }
+
+        var round = 0
+
+        val fabGaps = mutableListOf<Float>()
+
+        // 消息文字底边到悬浮按钮（或无按钮时到底栏）顶边的距离；有按钮时同时记录按钮到底栏的距离。
+        fun messageGap(
+            style: MeowNavigationBarStyle,
+            fab: Boolean,
+        ): Float {
+            compose.runOnIdle {
+                barStyle = style
+                showFab = fab
+            }
+            compose.mainClock.advanceTimeBy(1_000)
+            val text = "Saved ${round++}"
+            compose.runOnIdle { showMessage(text) }
+            compose.mainClock.advanceTimeBy(1_000)
+            val message = compose.onNodeWithText(text, useUnmergedTree = true).getUnclippedBoundsInRoot()
+            val barTop = compose.onNodeWithTag("body").getUnclippedBoundsInRoot().bottom
+            val anchor =
+                if (fab) {
+                    val button = compose.onNodeWithTag("fab").getUnclippedBoundsInRoot()
+                    fabGaps += (barTop - button.bottom).value
+                    button.top
+                } else {
+                    barTop
+                }
+            compose.mainClock.advanceTimeBy(8_000)
+            return (anchor - message.bottom).value
+        }
+
+        appearances.forEach { next ->
+            fabGaps.clear()
+            compose.runOnIdle { appearance = next }
+            val detail = "style=${next.style} glass=${next.miuixGlassEnabled}"
+            val standard = messageGap(MeowNavigationBarStyle.Standard, fab = true)
+            val floating = messageGap(MeowNavigationBarStyle.Floating, fab = true)
+            assertTrue("$detail standard=$standard", standard > 0f)
+            assertEquals(detail, standard, floating, 1f)
+            if (!next.miuixGlassEnabled) {
+                // 悬浮按钮与消息都要下移，贴近悬浮底栏。
+                assertTrue("$detail fab=$fabGaps", fabGaps[1] < fabGaps[0] - 1f)
+                val standardBar = messageGap(MeowNavigationBarStyle.Standard, fab = false)
+                val floatingBar = messageGap(MeowNavigationBarStyle.Floating, fab = false)
+                assertTrue("$detail standard=$standardBar floating=$floatingBar", floatingBar < standardBar - 1f)
+            }
+        }
+    }
+
     private fun checkSelectionAndRestoration(style: MeowUiStyle) {
         val restoration = StateRestorationTester(compose)
         val settled = mutableListOf<Int>()

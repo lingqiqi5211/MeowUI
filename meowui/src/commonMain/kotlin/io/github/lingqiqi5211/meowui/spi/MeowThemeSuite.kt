@@ -475,6 +475,14 @@ val LocalMeowOverlayRailBackdropHandle = compositionLocalOf<MeowBackdropHandle?>
 @InternalMeowUiApi
 class MeowBottomBarInset {
     var deadSpaceTop: Dp by mutableStateOf(0.dp)
+
+    /**
+     * 悬浮按钮与消息为贴近悬浮底栏共同下移的距离。
+     *
+     * 两者必须使用同一个值：消息排在按钮上方，只移动其中一个会互相遮挡。
+     */
+    val contentShift: Dp
+        get() = (deadSpaceTop - MeowSnackbarGap).coerceAtLeast(0.dp)
 }
 
 @InternalMeowUiApi
