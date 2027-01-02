@@ -5,14 +5,17 @@
 
     <application
         android:allowBackup="true"
+        android:enableOnBackInvokedCallback="true"
         android:icon="@drawable/ic_launcher"
         android:roundIcon="@drawable/ic_launcher"
         android:label="MeowUI Sample"
         android:supportsRtl="true"
-        android:theme="@style/Theme.MeowUI.Sample">
+        android:theme="@style/Theme.MeowUI.Sample"
+        tools:ignore="UnusedAttribute">
         <activity
             android:name=".MainActivity"
-            android:exported="true">
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

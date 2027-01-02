@@ -104,6 +104,7 @@ private val RecipeAppearanceOptions =
         floatingNavigationBar = false,
         sideNavigationRail = false,
         predictiveBack = false,
+        navigationTransition = false,
     )
 
 private fun recipeModeLabel(mode: String): String =

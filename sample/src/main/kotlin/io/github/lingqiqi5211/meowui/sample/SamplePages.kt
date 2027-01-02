@@ -1,5 +1,6 @@
 package io.github.lingqiqi5211.meowui.sample
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,6 +20,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import io.github.lingqiqi5211.meowui.component.MeowText
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.FilterList
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,26 +36,33 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.lingqiqi5211.meowui.component.MeowActionPreference
+import io.github.lingqiqi5211.meowui.component.MeowAdaptiveLayout
 import io.github.lingqiqi5211.meowui.component.MeowBreadcrumbBar
 import io.github.lingqiqi5211.meowui.component.MeowBreadcrumbItem
 import io.github.lingqiqi5211.meowui.component.MeowButton
 import io.github.lingqiqi5211.meowui.component.MeowCard
+import io.github.lingqiqi5211.meowui.component.MeowCompactPane
 import io.github.lingqiqi5211.meowui.component.MeowEmptyState
 import io.github.lingqiqi5211.meowui.component.MeowLoadingIndicator
 import io.github.lingqiqi5211.meowui.component.MeowPopupPreference
 import io.github.lingqiqi5211.meowui.component.MeowPreferenceItemContainer
+import io.github.lingqiqi5211.meowui.component.MeowPreferencePage
 import io.github.lingqiqi5211.meowui.component.MeowPreferenceScreen
 import io.github.lingqiqi5211.meowui.component.MeowPreferenceScreenDefaults
 import io.github.lingqiqi5211.meowui.component.MeowPreferenceSection
 import io.github.lingqiqi5211.meowui.component.MeowPreferenceSectionHeader
+import io.github.lingqiqi5211.meowui.component.MeowScaffold
 import io.github.lingqiqi5211.meowui.component.MeowSearchBar
 import io.github.lingqiqi5211.meowui.component.MeowTabRow
 import io.github.lingqiqi5211.meowui.component.MeowTabRowStyle
 import io.github.lingqiqi5211.meowui.component.MeowTip
 import io.github.lingqiqi5211.meowui.component.MeowTipStyle
+import io.github.lingqiqi5211.meowui.component.MeowWindowHeight
+import io.github.lingqiqi5211.meowui.component.MeowWindowWidth
 import io.github.lingqiqi5211.meowui.component.meowScaffoldScroll
 import io.github.lingqiqi5211.meowui.core.MeowUiStyle
 import io.github.lingqiqi5211.meowui.preference.rememberMeowPreferenceValue
+import io.github.lingqiqi5211.meowui.spi.LocalMeowThemeSuite
 import io.github.lingqiqi5211.meowui.theme.MeowAppearance
 import io.github.lingqiqi5211.meowui.theme.MeowBlur
 import io.github.lingqiqi5211.meowui.theme.MeowTheme
@@ -291,6 +300,7 @@ internal fun LazyListTabPage(
     onQueryChange: (String) -> Unit,
     itemCount: Int,
     onClearQuery: () -> Unit,
+    onOpenRule: (Int) -> Unit,
 ) {
     val layoutDirection = LocalLayoutDirection.current
     val basePadding = MeowPreferenceScreenDefaults.contentPadding()
@@ -315,6 +325,7 @@ internal fun LazyListTabPage(
             List(itemCount) { index ->
                 val group = if (index % 3 == 0) "System" else "User"
                 SampleListEntry(
+                    index = index,
                     id = "entry_$index",
                     title = "Rule #${index + 1}",
                     summary = "$group hook target · lazy segmented item",
@@ -339,6 +350,7 @@ internal fun LazyListTabPage(
     LazyColumn(
         modifier = Modifier.fillMaxSize().meowScaffoldScroll(),
         contentPadding = mergedPadding,
+        overscrollEffect = null,
     ) {
         item(key = "search") {
             MeowSearchBar(
@@ -372,7 +384,10 @@ internal fun LazyListTabPage(
                                     title = entry.title,
                                     summary = entry.summary,
                                     value = entry.badge,
-                                    onClick = { searchExpanded = false },
+                                    onClick = {
+                                        searchExpanded = false
+                                        onOpenRule(entry.index)
+                                    },
                                 )
                             }
                         }
@@ -416,6 +431,7 @@ internal fun LazyListTabPage(
                         value = entry.badge,
                         onClick = {
                             if (breadcrumbDepth < allSegments.size) breadcrumbDepth++
+                            onOpenRule(entry.index)
                         },
                     )
                 }
@@ -425,12 +441,169 @@ internal fun LazyListTabPage(
 }
 
 @Composable
+internal fun SampleDualPaneDemoPage(onBackClick: () -> Unit) {
+    var selectedRuleIndex by rememberSaveable { mutableIntStateOf(0) }
+    var compactShowingDetail by rememberSaveable { mutableStateOf(false) }
+
+    MeowAdaptiveLayout(
+        compactPane = if (compactShowingDetail) MeowCompactPane.Detail else MeowCompactPane.List,
+        modifier = Modifier.fillMaxSize(),
+        expandedBreakpoint = MeowWindowWidth.Expanded,
+        expandedMinHeight = MeowWindowHeight.Medium,
+        listPaneWidth = 400.dp,
+        detailPaneMinWidth = 360.dp,
+        listPane = {
+            SampleDualPaneListScaffold(
+                selectedRuleIndex = selectedRuleIndex,
+                onBackClick = onBackClick,
+                onSelectRule = { ruleIdx ->
+                    selectedRuleIndex = ruleIdx
+                    compactShowingDetail = true
+                },
+            )
+        },
+        detailPane = {
+            SampleRuleDetailPage(
+                ruleIndex = selectedRuleIndex,
+                onBackClick = null,
+            )
+        },
+        compactContent = { _ ->
+            BackHandler(enabled = compactShowingDetail) {
+                compactShowingDetail = false
+            }
+            if (compactShowingDetail) {
+                SampleRuleDetailPage(
+                    ruleIndex = selectedRuleIndex,
+                    onBackClick = { compactShowingDetail = false },
+                )
+            } else {
+                SampleDualPaneListScaffold(
+                    selectedRuleIndex = selectedRuleIndex,
+                    onBackClick = onBackClick,
+                    onSelectRule = { ruleIdx ->
+                        selectedRuleIndex = ruleIdx
+                        compactShowingDetail = true
+                    },
+                )
+            }
+        },
+    )
+}
+
+@Composable
+private fun SampleDualPaneListScaffold(
+    selectedRuleIndex: Int,
+    onBackClick: () -> Unit,
+    onSelectRule: (Int) -> Unit,
+) {
+    MeowScaffold(
+        title = "Dual-pane rules",
+        subtitle = "Master-detail layout (MeowAdaptiveLayout)",
+        onBackClick = onBackClick,
+    ) { padding ->
+        val layoutDirection = LocalLayoutDirection.current
+        val basePadding = MeowPreferenceScreenDefaults.contentPadding()
+        val merged =
+            PaddingValues(
+                start = basePadding.calculateStartPadding(layoutDirection) + padding.calculateStartPadding(layoutDirection),
+                top = basePadding.calculateTopPadding() + padding.calculateTopPadding(),
+                end = basePadding.calculateEndPadding(layoutDirection) + padding.calculateEndPadding(layoutDirection),
+                bottom = basePadding.calculateBottomPadding() + padding.calculateBottomPadding(),
+            )
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().meowScaffoldScroll(),
+            contentPadding = merged,
+            overscrollEffect = null,
+        ) {
+            itemsIndexed(List(12) { it }, key = { _, idx -> idx }) { index, ruleIdx ->
+                MeowPreferenceItemContainer(
+                    index = index,
+                    count = 12,
+                    container = false,
+                ) {
+                    MeowActionPreference(
+                        title = "Rule #${ruleIdx + 1}",
+                        summary = if (ruleIdx % 3 == 0) "System hook target" else "User hook target",
+                        value = if (ruleIdx == selectedRuleIndex) "Selected" else if (ruleIdx % 2 == 0) "Active" else "Idle",
+                        onClick = { onSelectRule(ruleIdx) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun SampleRuleDetailPage(
+    ruleIndex: Int,
+    onBackClick: (() -> Unit)?,
+) {
+    val group = if (ruleIndex % 3 == 0) "System" else "User"
+    var enabled by rememberSaveable(ruleIndex) { mutableStateOf(ruleIndex % 2 == 0) }
+    var verbose by rememberSaveable(ruleIndex) { mutableStateOf(false) }
+
+    MeowPreferencePage(
+        title = "Rule #${ruleIndex + 1}",
+        subtitle = "$group hook target",
+        onBackClick = onBackClick,
+    ) {
+        MeowCard(
+            containerColor = MeowTheme.colors.primaryContainer,
+            contentColor = MeowTheme.colors.onPrimaryContainer,
+        ) {
+            BasicText(
+                text = "Rule #${ruleIndex + 1}",
+                style = MeowTheme.typography.title.copy(color = MeowTheme.colors.onPrimaryContainer),
+            )
+            BasicText(
+                text = "$group hook target · Status: ${if (enabled) "Active" else "Idle"}",
+                style =
+                    MeowTheme.typography.summary.copy(
+                        color = MeowTheme.colors.onPrimaryContainer.copy(alpha = 0.85f),
+                    ),
+            )
+        }
+        MeowPreferenceSection(title = "Rule details") {
+            info(
+                id = "ruleId",
+                title = "Identifier",
+                value = "entry_$ruleIndex",
+            )
+            info(
+                id = "ruleScope",
+                title = "Target group",
+                value = group,
+            )
+            switch(
+                id = "ruleEnabled",
+                title = "Enable hook rule",
+                summary = "Applies to target package on next process start",
+                checked = enabled,
+                onCheckedChange = { enabled = it },
+            )
+            switch(
+                id = "ruleVerbose",
+                title = "Trace invocations",
+                summary = "Record hook entry and exit timing in diagnostics",
+                checked = verbose,
+                onCheckedChange = { verbose = it },
+            )
+        }
+    }
+}
+
+@Composable
 internal fun SettingsTabPage(
     appearance: MeowAppearance,
     onAppearanceChange: (MeowAppearance) -> Unit,
     onOpenAppearance: () -> Unit,
+    onOpenDualPaneDemo: () -> Unit,
 ) {
     var tabPreview by rememberSaveable { mutableIntStateOf(0) }
+    val activeSuite = LocalMeowThemeSuite.current
+    val suiteRequiresBlur = activeSuite.requiresBlur(appearance)
+    val suiteForcesFloating = activeSuite.navigation.forcesFloatingNavigationBar()
 
     MeowPreferenceScreen {
         MeowPreferenceSection(title = "Appearance") {
@@ -438,11 +611,23 @@ internal fun SettingsTabPage(
                 id = "openAppearance",
                 title = "Theme & appearance",
                 summary = "Colors, dark mode, UI style, blur, Miuix Glass, and scale",
-                value = if (appearance.style == MeowUiStyle.Miuix) "Miuix" else "Material",
+                value =
+                    when {
+                        appearance.style != MeowUiStyle.Miuix -> "Material"
+                        suiteRequiresBlur -> "Miuix Glass"
+                        else -> "Miuix"
+                    },
                 navigation = true,
                 onClick = onOpenAppearance,
             )
-            if (MeowBlur.isSupported) {
+            action(
+                id = "openDualPane",
+                title = "Dual-pane layout demo",
+                summary = "Standalone master-detail showcase via MeowAdaptiveLayout",
+                navigation = true,
+                onClick = onOpenDualPaneDemo,
+            )
+            if (MeowBlur.isSupported && !suiteRequiresBlur) {
                 switch(
                     id = "quickBlur",
                     title = "Background blur",
@@ -451,13 +636,17 @@ internal fun SettingsTabPage(
                     onCheckedChange = { onAppearanceChange(appearance.copy(blurEnabled = it)) },
                 )
             }
-            switch(
-                id = "quickFloating",
-                title = "Floating bottom bar",
-                summary = "Switch between standard bar and floating pill",
-                checked = appearance.floatingNavigationBarEnabled,
-                onCheckedChange = { onAppearanceChange(appearance.copy(floatingNavigationBarEnabled = it)) },
-            )
+            if (!suiteForcesFloating) {
+                switch(
+                    id = "quickFloating",
+                    title = "Floating bottom bar",
+                    summary = "Switch between standard bar and floating pill",
+                    checked = appearance.floatingNavigationBarEnabled,
+                    onCheckedChange = {
+                        onAppearanceChange(appearance.copy(floatingNavigationBarEnabled = it))
+                    },
+                )
+            }
             switch(
                 key = SamplePreferences.FloatingBarLabels,
                 title = "Floating bar labels",
@@ -508,6 +697,7 @@ internal fun SettingsTabPage(
 }
 
 private data class SampleListEntry(
+    val index: Int,
     val id: String,
     val title: String,
     val summary: String,
