@@ -41,12 +41,12 @@
 
 ```kotlin
 dependencies {
-    implementation("io.github.lingqiqi5211.meowui:meowui:0.2.0-rc01") // Xposed 模块改用 meowui-xposed
-    implementation("io.github.lingqiqi5211.meowui:meowui-material:0.2.0-rc01")
-    implementation("io.github.lingqiqi5211.meowui:meowui-miuix:0.2.0-rc01")
-    implementation("io.github.lingqiqi5211.meowui:meowui-color:0.2.0-rc01")
-    implementation("io.github.lingqiqi5211.meowui:meowui-blur:0.2.0-rc01")
-    implementation("io.github.lingqiqi5211.meowui:meowui-floating-bar:0.2.0-rc01")
+    implementation("io.github.lingqiqi5211.meowui:meowui:0.2.0-rc02") // Xposed 模块改用 meowui-xposed
+    implementation("io.github.lingqiqi5211.meowui:meowui-material:0.2.0-rc02")
+    implementation("io.github.lingqiqi5211.meowui:meowui-miuix:0.2.0-rc02")
+    implementation("io.github.lingqiqi5211.meowui:meowui-color:0.2.0-rc02")
+    implementation("io.github.lingqiqi5211.meowui:meowui-blur:0.2.0-rc02")
+    implementation("io.github.lingqiqi5211.meowui:meowui-floating-bar:0.2.0-rc02")
 }
 ```
 

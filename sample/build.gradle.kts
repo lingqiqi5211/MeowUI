@@ -27,7 +27,7 @@ android {
             libs.versions.targetSdk
                 .get()
                 .toInt()
-        versionCode = 6
+        versionCode = 7
         versionName = project.version.toString()
     }
 

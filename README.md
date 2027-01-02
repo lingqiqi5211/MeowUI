@@ -46,13 +46,13 @@ MeowUI 是一套 **双风格 Compose UI 库**：业务层只编写一份页面�
 
 ```kotlin
 dependencies {
-    implementation("io.github.lingqiqi5211.meowui:meowui:0.2.0-rc01")
-    implementation("io.github.lingqiqi5211.meowui:meowui-material:0.2.0-rc01")
-    implementation("io.github.lingqiqi5211.meowui:meowui-miuix-glass:0.2.0-rc01") // 自动包含 meowui-miuix 与 meowui-blur
-    implementation("io.github.lingqiqi5211.meowui:meowui-color:0.2.0-rc01")
-    implementation("io.github.lingqiqi5211.meowui:meowui-floating-bar:0.2.0-rc01")
+    implementation("io.github.lingqiqi5211.meowui:meowui:0.2.0-rc02")
+    implementation("io.github.lingqiqi5211.meowui:meowui-material:0.2.0-rc02")
+    implementation("io.github.lingqiqi5211.meowui:meowui-miuix-glass:0.2.0-rc02") // 自动包含 meowui-miuix 与 meowui-blur
+    implementation("io.github.lingqiqi5211.meowui:meowui-color:0.2.0-rc02")
+    implementation("io.github.lingqiqi5211.meowui:meowui-floating-bar:0.2.0-rc02")
     // libxposed 模块再加：
-    implementation("io.github.lingqiqi5211.meowui:meowui-xposed:0.2.0-rc01")
+    implementation("io.github.lingqiqi5211.meowui:meowui-xposed:0.2.0-rc02")
 }
 ```
 

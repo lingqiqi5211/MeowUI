@@ -43,19 +43,19 @@ includeBuild("../MeowUI")
 ```kotlin
 dependencies {
     // 1. 组件与公共 API，自动传递 meowui-core
-    implementation("io.github.lingqiqi5211.meowui:meowui:0.2.0-rc01")
+    implementation("io.github.lingqiqi5211.meowui:meowui:0.2.0-rc02")
 
     // 2. 主题。MD3E + Miuix 组合把第二行换成 meowui-miuix
-    implementation("io.github.lingqiqi5211.meowui:meowui-material:0.2.0-rc01")
-    implementation("io.github.lingqiqi5211.meowui:meowui-miuix-glass:0.2.0-rc01") // 自动包含 meowui-miuix 与 meowui-blur
+    implementation("io.github.lingqiqi5211.meowui:meowui-material:0.2.0-rc02")
+    implementation("io.github.lingqiqi5211.meowui:meowui-miuix-glass:0.2.0-rc02") // 自动包含 meowui-miuix 与 meowui-blur
 
     // 3. 可选能力，未引入时外观页隐藏对应选项
-    implementation("io.github.lingqiqi5211.meowui:meowui-color:0.2.0-rc01")        // 10 种 HCT 调色板、2021-2026 标准与调色盘
-    implementation("io.github.lingqiqi5211.meowui:meowui-floating-bar:0.2.0-rc01") // 滑动胶囊悬浮底栏
+    implementation("io.github.lingqiqi5211.meowui:meowui-color:0.2.0-rc02")        // 10 种 HCT 调色板、2021-2026 标准与调色盘
+    implementation("io.github.lingqiqi5211.meowui:meowui-floating-bar:0.2.0-rc02") // 滑动胶囊悬浮底栏
     // MD3E + Miuix 需要顶栏和底栏磨砂时再加 meowui-blur，并传入 blur = MeowBlurExtension()
 
     // 4. libxposed 远程设置集成，仅 Xposed 模块需要
-    implementation("io.github.lingqiqi5211.meowui:meowui-xposed:0.2.0-rc01")
+    implementation("io.github.lingqiqi5211.meowui:meowui-xposed:0.2.0-rc02")
 }
 ```
 
@@ -86,7 +86,7 @@ Glass 依赖背景模糊，Android 13 起可用。设备不支持模糊时，两
 
 ```kotlin
 dependencies {
-    implementation("io.github.lingqiqi5211.meowui:meowui-xposed:0.2.0-rc01")
+    implementation("io.github.lingqiqi5211.meowui:meowui-xposed:0.2.0-rc02")
 }
 ```
 
