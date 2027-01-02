@@ -23,7 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import io.github.lingqiqi5211.meowui.component.MeowTipStyle
@@ -42,7 +42,7 @@ internal fun MaterialTipImpl(
     modifier: Modifier,
     title: String?,
     style: MeowTipStyle,
-    icon: ImageVector?,
+    icon: Painter?,
     actionText: String?,
     onAction: (() -> Unit)?,
     actionModifier: Modifier,
@@ -68,7 +68,7 @@ internal fun MaterialTipImpl(
                     contentAlignment = Alignment.Center,
                 ) {
                     MaterialIcon(
-                        imageVector = it,
+                        painter = it,
                         contentDescription = null,
                         modifier = Modifier.size(TipIconSize),
                         tint = contentColor,

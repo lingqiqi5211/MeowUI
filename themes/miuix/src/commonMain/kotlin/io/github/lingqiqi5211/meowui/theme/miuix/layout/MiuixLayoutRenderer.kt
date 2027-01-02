@@ -29,6 +29,7 @@ import io.github.lingqiqi5211.meowui.component.MeowTopBar
 import io.github.lingqiqi5211.meowui.component.MeowTopBarAction
 import io.github.lingqiqi5211.meowui.component.meowScaffoldScroll
 import io.github.lingqiqi5211.meowui.component.rememberMeowHaptics
+import io.github.lingqiqi5211.meowui.component.resolveCurrentRequired
 import io.github.lingqiqi5211.meowui.component.resolvedGroups
 import io.github.lingqiqi5211.meowui.spi.LocalMeowBackdropHandle
 import io.github.lingqiqi5211.meowui.spi.LocalMeowConfig
@@ -316,8 +317,9 @@ internal object MiuixLayoutRenderer : MeowLayoutRenderer {
         collapseOnSelection: Boolean,
     ) {
         val haptics = rememberMeowHaptics()
-        val entries = remember(groups, haptics) { groups.toMiuixDropdownEntries(haptics) }
         val glass = currentActiveGlass()
+        val isGlass = glass != null
+        val entries = remember(groups, haptics, isGlass) { groups.toMiuixDropdownEntries(haptics, isGlass = isGlass) }
         val overlayBackdrop = LocalMeowOverlayBackdropHandle.current
 
         if (glass != null && overlayBackdrop != null && glass.hasOverlayBackdrop(overlayBackdrop)) {
@@ -407,7 +409,7 @@ private fun ClassicTopBarAction(action: MeowTopBarAction) {
                 enabled = action.enabled,
             ) {
                 MiuixIcon(
-                    imageVector = action.icon,
+                    painter = action.icon.resolveCurrentRequired().rememberPainter(),
                     contentDescription = action.contentDescription,
                 )
             }
@@ -435,7 +437,7 @@ private fun ClassicTopBarAction(action: MeowTopBarAction) {
                 enabled = action.enabled && groups.isNotEmpty(),
             ) {
                 MiuixIcon(
-                    imageVector = action.icon,
+                    painter = action.icon.resolveCurrentRequired().rememberPainter(),
                     contentDescription = action.contentDescription,
                 )
                 MiuixLayoutRenderer.AnchoredMenu(

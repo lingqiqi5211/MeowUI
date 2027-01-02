@@ -18,7 +18,7 @@ kotlin {
             api(project(":meowui"))
             implementation(libs.miuix.ui)
             implementation(libs.miuix.preference)
-            implementation(libs.miuix.icons.symbol)
+            api(libs.miuix.icons.symbol)
             implementation(libs.miuix.nav)
         }
         getByName("androidHostTest").dependencies {

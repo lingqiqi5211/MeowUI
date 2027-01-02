@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
@@ -18,6 +19,7 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.lingqiqi5211.meowui.component.rememberMeowHaptics
+import io.github.lingqiqi5211.meowui.spi.InternalMeowUiApi
 import io.github.lingqiqi5211.meowui.spi.LocalMeowOverlayBackdropHandle
 import io.github.lingqiqi5211.meowui.theme.MeowTheme
 import io.github.lingqiqi5211.meowui.theme.miuix.currentActiveGlass
@@ -29,6 +31,7 @@ import top.yukonga.miuix.kmp.basic.SliderDefaults as MiuixSliderDefaults
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.preference.ArrowPreference as MiuixArrowPreference
 import top.yukonga.miuix.kmp.preference.WindowSpinnerPreference as MiuixWindowSpinnerPreference
+import top.yukonga.miuix.kmp.theme.LocalContentColor as MiuixLocalContentColor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private const val SliderMagnetThreshold = 0.02f
@@ -81,7 +84,7 @@ internal fun MiuixPreferenceRow(
             title = title,
             modifier = rowModifier,
             summary = summary,
-            startAction = miuixStartAction(leading),
+            startAction = miuixStartAction(leading, enabled),
             endActions = { endActions?.invoke(this) },
             onClick = onClick,
             enabled = enabled,
@@ -91,7 +94,7 @@ internal fun MiuixPreferenceRow(
             title = title,
             modifier = rowModifier,
             summary = summary,
-            startAction = miuixStartAction(leading),
+            startAction = miuixStartAction(leading, enabled),
             endActions = endActions,
             onClick = onClick,
             enabled = enabled,
@@ -122,7 +125,7 @@ internal fun MiuixTogglePreferenceRow(
                 if (!enabled) disabled()
             },
         enabled = enabled,
-        startAction = miuixStartAction(leading),
+        startAction = miuixStartAction(leading, enabled),
         endActions = {
             Box(
                 Modifier
@@ -211,6 +214,7 @@ internal fun <T> MiuixPopupPreferenceContent(
     modifier: Modifier,
     summary: String?,
     enabled: Boolean,
+    leading: (@Composable () -> Unit)?,
     optionLabel: (T) -> String,
     optionSummary: ((T) -> String?)?,
     optionEnabled: ((T) -> Boolean)?,
@@ -228,6 +232,7 @@ internal fun <T> MiuixPopupPreferenceContent(
             modifier = modifier,
             summary = summary,
             enabled = enabled,
+            leading = leading,
             optionLabel = optionLabel,
             optionSummary = optionSummary,
             optionEnabled = optionEnabled,
@@ -256,16 +261,29 @@ internal fun <T> MiuixPopupPreferenceContent(
         title = title,
         modifier = modifier,
         summary = summary,
+        startAction = miuixStartAction(leading, enabled),
         enabled = enabled,
         collapseOnSelection = collapseOnSelection,
     )
 }
 
-private fun miuixStartAction(leading: (@Composable () -> Unit)?): (@Composable () -> Unit)? =
+@InternalMeowUiApi
+fun miuixStartAction(
+    leading: (@Composable () -> Unit)?,
+    enabled: Boolean = true,
+): (@Composable () -> Unit)? =
     leading?.let { icon ->
         {
-            Box(modifier = Modifier.padding(end = 6.dp)) {
-                icon()
+            val contentColor =
+                if (enabled) {
+                    MiuixTheme.colorScheme.onSurface
+                } else {
+                    MiuixTheme.colorScheme.disabledOnSecondaryVariant
+                }
+            CompositionLocalProvider(MiuixLocalContentColor provides contentColor) {
+                Box(modifier = Modifier.padding(end = 6.dp)) {
+                    icon()
+                }
             }
         }
     }

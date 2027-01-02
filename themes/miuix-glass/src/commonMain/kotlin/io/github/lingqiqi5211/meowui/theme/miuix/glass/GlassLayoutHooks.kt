@@ -21,7 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.Role
@@ -35,6 +35,7 @@ import io.github.lingqiqi5211.meowui.blur.asMiuixLayerBackdrop
 import io.github.lingqiqi5211.meowui.component.LocalMeowPageVisible
 import io.github.lingqiqi5211.meowui.component.MeowTopBarAction
 import io.github.lingqiqi5211.meowui.component.rememberMeowHaptics
+import io.github.lingqiqi5211.meowui.component.resolveCurrentRequired
 import io.github.lingqiqi5211.meowui.component.resolvedGroups
 import io.github.lingqiqi5211.meowui.spi.LocalMeowOverlayBackdropHandle
 import io.github.lingqiqi5211.meowui.spi.LocalMeowOverlayRailHost
@@ -46,6 +47,7 @@ import io.github.lingqiqi5211.meowui.spi.rememberMeowOverlayBackdropActive
 import io.github.lingqiqi5211.meowui.theme.LocalMeowDarkTheme
 import io.github.lingqiqi5211.meowui.theme.MeowBlur
 import io.github.lingqiqi5211.meowui.theme.MeowTheme
+import io.github.lingqiqi5211.meowui.theme.miuix.preference.miuixStartAction
 import io.github.lingqiqi5211.meowui.theme.miuix.toMiuixDropdownEntries
 import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.basic.DropdownItem
@@ -214,7 +216,7 @@ private fun GlassTopBarAction(action: MeowTopBarAction) {
                 enabled = action.enabled,
             ) {
                 MiuixIcon(
-                    imageVector = action.icon,
+                    painter = action.icon.resolveCurrentRequired().rememberPainter(),
                     contentDescription = action.contentDescription,
                 )
             }
@@ -233,7 +235,8 @@ private fun GlassTopBarAction(action: MeowTopBarAction) {
             val groups = action.resolvedGroups
             val haptics = rememberMeowHaptics()
             var expanded by remember { mutableStateOf(false) }
-            val entries = remember(groups, haptics) { groups.toMiuixDropdownEntries(haptics) }
+            val entries = remember(groups, haptics) { groups.toMiuixDropdownEntries(haptics, isGlass = true) }
+            val iconPainter = action.icon.resolveCurrentRequired().rememberPainter()
             val overlayBackdrop = LocalMeowOverlayBackdropHandle.current
             val topLayer = LocalMeowTopLayer.current
             val pageVisible = LocalMeowPageVisible.current
@@ -264,7 +267,7 @@ private fun GlassTopBarAction(action: MeowTopBarAction) {
                 enabled = action.enabled && groups.isNotEmpty(),
             ) {
                 MiuixIcon(
-                    imageVector = action.icon,
+                    painter = iconPainter,
                     contentDescription = action.contentDescription,
                     modifier = if (anchor != null) Modifier.glassPopupAnchorContent(anchor) else Modifier,
                     tint = iconTint,
@@ -301,7 +304,7 @@ private fun GlassTopBarAction(action: MeowTopBarAction) {
                         anchor = anchor,
                         anchorContent = {
                             MiuixIcon(
-                                imageVector = action.icon,
+                                painter = iconPainter,
                                 contentDescription = null,
                                 tint = iconTint,
                             )
@@ -490,6 +493,7 @@ internal fun <T> GlassPopupPreference(
     modifier: Modifier,
     summary: String?,
     enabled: Boolean,
+    leading: (@Composable () -> Unit)?,
     optionLabel: (T) -> String,
     optionSummary: ((T) -> String?)?,
     optionEnabled: ((T) -> Boolean)?,
@@ -502,6 +506,7 @@ internal fun <T> GlassPopupPreference(
     val visuals = GlassPopupDefaults.visuals(style = GlassDefaults.style(isDark))
     var popupExpanded by remember { mutableStateOf(false) }
     rememberMeowOverlayBackdropActive(popupExpanded)
+    val startAction = miuixStartAction(leading, enabled)
 
     val singleGroup = groups.singleOrNull()
     if (
@@ -525,6 +530,7 @@ internal fun <T> GlassPopupPreference(
             showValue = selectedIndex >= 0,
             renderInRootScaffold = true,
             summary = summary,
+            startAction = startAction,
             visuals = visuals,
             onExpandedChange = { popupExpanded = it },
         )
@@ -565,6 +571,7 @@ internal fun <T> GlassPopupPreference(
         showValue = true,
         renderInRootScaffold = true,
         summary = summary,
+        startAction = startAction,
         visuals = visuals,
         collapseOnSelection = collapseOnSelection,
         onExpandedChange = { popupExpanded = it },
@@ -573,7 +580,7 @@ internal fun <T> GlassPopupPreference(
 
 @Composable
 internal fun GlassFab(
-    icon: ImageVector,
+    icon: Painter,
     contentDescription: String,
     onClick: () -> Unit,
     modifier: Modifier,
@@ -588,7 +595,7 @@ internal fun GlassFab(
         style = GlassDefaults.style(isDark),
     ) {
         MiuixIcon(
-            imageVector = icon,
+            painter = icon,
             contentDescription = contentDescription,
             tint = MeowTheme.colors.onPrimary,
         )

@@ -262,11 +262,12 @@ internal object MiuixNavigationRenderer : MeowNavigationRenderer {
             color = containerColorOverride ?: MiuixTheme.colorScheme.surface,
         ) {
             items.forEachIndexed { index, item ->
+                val isSelected = index == selectedIndex
                 MiuixNavigationBarItem(
-                    selected = index == selectedIndex,
+                    selected = isSelected,
                     onClick = { onSelectItem(index) },
                     modifier = item.modifier,
-                    icon = item.icon,
+                    icon = item.resolveIcon(isSelected).rememberImageVector(),
                     label = item.label,
                     enabled = item.enabled,
                     badge = { MiuixNavigationBadge(item.badge) },
@@ -420,10 +421,11 @@ internal object MiuixNavigationRenderer : MeowNavigationRenderer {
         }
         val railContent: @Composable ColumnScope.() -> Unit = {
             items.forEachIndexed { index, item ->
+                val isSelected = index == selectedIndex
                 MiuixNavigationRailItem(
-                    selected = index == selectedIndex,
+                    selected = isSelected,
                     onClick = { onSelectItem(index) },
-                    icon = item.icon,
+                    icon = item.resolveIcon(isSelected).rememberImageVector(),
                     label = item.label,
                     modifier = item.modifier,
                     enabled = item.enabled,
@@ -433,10 +435,11 @@ internal object MiuixNavigationRenderer : MeowNavigationRenderer {
             if (secondaryItems.isNotEmpty()) {
                 MiuixHorizontalDivider(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
                 secondaryItems.forEachIndexed { index, item ->
+                    val isSelected = index == selectedSecondaryIndex
                     MiuixNavigationRailItem(
-                        selected = index == selectedSecondaryIndex,
+                        selected = isSelected,
                         onClick = { onSelectSecondaryItem?.invoke(index) },
-                        icon = item.icon,
+                        icon = item.resolveIcon(isSelected).rememberImageVector(),
                         label = item.label,
                         modifier = item.modifier,
                         enabled = item.enabled,

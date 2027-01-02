@@ -35,8 +35,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.dropShadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.input.pointer.pointerInput
@@ -163,6 +172,7 @@ private fun MeowFloatingNavigationBar(
     val currentSelectedIndex by rememberUpdatedState(selectedIndex)
     val currentOnSelectItem by rememberUpdatedState(onSelectItem)
     val currentItems by rememberUpdatedState(items)
+    val indicatorPath = remember { Path() }
 
     LaunchedEffect(selectedIndex) {
         if (!dragging) {
@@ -248,11 +258,29 @@ private fun MeowFloatingNavigationBar(
             contentAlignment = Alignment.CenterStart,
         ) {
             // 底层：未选中配色的整行，承载点击、无障碍语义与调用侧传入的 item.modifier。
+            // 胶囊覆盖的区域不绘制底层内容，否则 selectedIcon 与 icon 轮廓不同时会从镂空处透出旧图标。
             Row(
                 modifier =
                     Modifier
                         .fillMaxSize()
                         .padding(FloatingNavigationBarPadding)
+                        .drawWithContent {
+                            val position = if (dragging) dragProgress else indicatorProgress.value
+                            val offset = (position * tabWidthPx).roundToInt().toFloat()
+                            val indicatorHeight = FloatingNavigationItemHeight.toPx()
+                            val indicator =
+                                Rect(
+                                    offset =
+                                        Offset(
+                                            x = if (isLtr) offset else size.width - tabWidthPx - offset,
+                                            y = (size.height - indicatorHeight) / 2f,
+                                        ),
+                                    size = Size(tabWidthPx, indicatorHeight),
+                                )
+                            indicatorPath.rewind()
+                            indicatorPath.addRoundRect(RoundRect(indicator, CornerRadius(indicator.minDimension / 2f)))
+                            clipPath(indicatorPath, ClipOp.Difference) { this@drawWithContent.drawContent() }
+                        }
                         .selectableGroup(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -260,6 +288,7 @@ private fun MeowFloatingNavigationBar(
                     MeowFloatingNavigationItem(
                         item = item,
                         selected = index == selectedIndex,
+                        useSelectedIcon = false,
                         onClick = { onSelectItem(index) },
                         tint = contentColor,
                         showLabel = showLabels,
@@ -304,6 +333,7 @@ private fun MeowFloatingNavigationBar(
                         MeowFloatingNavigationItem(
                             item = item,
                             selected = false,
+                            useSelectedIcon = true,
                             onClick = null,
                             tint = activeContentColor,
                             showLabel = showLabels,
@@ -323,6 +353,7 @@ private fun MeowFloatingNavigationBar(
 private fun MeowFloatingNavigationItem(
     item: MeowNavigationItem,
     selected: Boolean,
+    useSelectedIcon: Boolean,
     onClick: (() -> Unit)?,
     tint: Color,
     showLabel: Boolean,
@@ -351,7 +382,7 @@ private fun MeowFloatingNavigationItem(
         verticalArrangement = Arrangement.spacedBy(1.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        MeowFloatingNavigationIcon(item = item, tint = resolvedTint)
+        MeowFloatingNavigationIcon(item = item, selected = useSelectedIcon, tint = resolvedTint)
         if (showLabel) {
             BasicText(
                 text = item.label,
@@ -371,12 +402,14 @@ private fun MeowFloatingNavigationItem(
 @Composable
 private fun MeowFloatingNavigationIcon(
     item: MeowNavigationItem,
+    selected: Boolean,
     tint: Color,
 ) {
     val suite = LocalMeowThemeSuite.current
+    val painter = item.resolveIcon(selected).rememberPainter()
     val icon: @Composable () -> Unit = {
         suite.feedback.Icon(
-            imageVector = item.icon,
+            painter = painter,
             contentDescription = item.label,
             modifier = Modifier.size(26.dp),
             tint = tint,

@@ -19,6 +19,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.unit.Dp
@@ -365,6 +366,7 @@ interface MeowPreferenceRenderer {
         optionEnabled: ((T) -> Boolean)?,
         optionLeading: (@Composable (T) -> Unit)?,
         collapseOnSelection: Boolean,
+        leading: (@Composable () -> Unit)? = null,
     )
 
     @Composable
@@ -538,7 +540,7 @@ interface MeowFeedbackRenderer {
         modifier: Modifier,
         title: String?,
         style: MeowTipStyle,
-        icon: ImageVector?,
+        icon: Painter?,
         actionText: String?,
         onAction: (() -> Unit)?,
         actionModifier: Modifier,
@@ -552,7 +554,7 @@ interface MeowFeedbackRenderer {
         title: String,
         modifier: Modifier,
         message: String?,
-        icon: ImageVector?,
+        icon: Painter?,
         actionText: String?,
         onAction: (() -> Unit)?,
         actionModifier: Modifier,
@@ -560,7 +562,7 @@ interface MeowFeedbackRenderer {
 
     @Composable
     fun Fab(
-        icon: ImageVector,
+        icon: Painter,
         contentDescription: String,
         onClick: () -> Unit,
         modifier: Modifier,
@@ -571,7 +573,7 @@ interface MeowFeedbackRenderer {
 
     @Composable
     fun Icon(
-        imageVector: ImageVector,
+        painter: Painter,
         contentDescription: String?,
         modifier: Modifier,
         tint: Color,

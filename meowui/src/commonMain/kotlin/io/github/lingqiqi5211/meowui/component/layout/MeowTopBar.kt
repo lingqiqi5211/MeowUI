@@ -14,12 +14,26 @@ sealed interface MeowTopBarAction {
     val modifier: Modifier
 
     data class Icon(
-        val icon: ImageVector,
+        val icon: MeowIconSpec,
         val contentDescription: String,
         override val modifier: Modifier = Modifier,
         override val enabled: Boolean = true,
         val onClick: () -> Unit,
-    ) : MeowTopBarAction
+    ) : MeowTopBarAction {
+        constructor(
+            icon: ImageVector,
+            contentDescription: String,
+            modifier: Modifier = Modifier,
+            enabled: Boolean = true,
+            onClick: () -> Unit,
+        ) : this(
+            icon = MeowIconSpec.same(icon),
+            contentDescription = contentDescription,
+            modifier = modifier,
+            enabled = enabled,
+            onClick = onClick,
+        )
+    }
 
     data class Text(
         val text: String,
@@ -29,7 +43,7 @@ sealed interface MeowTopBarAction {
     ) : MeowTopBarAction
 
     data class Menu(
-        val icon: ImageVector,
+        val icon: MeowIconSpec,
         val contentDescription: String,
         val items: List<MeowMenuItem> = emptyList(),
         override val modifier: Modifier = Modifier,
@@ -37,7 +51,27 @@ sealed interface MeowTopBarAction {
         val groups: List<List<MeowMenuItem>> = emptyList(),
         val collapseOnSelection: Boolean = true,
         val cascade: MeowMenuCascade = MeowMenuCascade.Drill,
-    ) : MeowTopBarAction
+    ) : MeowTopBarAction {
+        constructor(
+            icon: ImageVector,
+            contentDescription: String,
+            items: List<MeowMenuItem> = emptyList(),
+            modifier: Modifier = Modifier,
+            enabled: Boolean = true,
+            groups: List<List<MeowMenuItem>> = emptyList(),
+            collapseOnSelection: Boolean = true,
+            cascade: MeowMenuCascade = MeowMenuCascade.Drill,
+        ) : this(
+            icon = MeowIconSpec.same(icon),
+            contentDescription = contentDescription,
+            items = items,
+            modifier = modifier,
+            enabled = enabled,
+            groups = groups,
+            collapseOnSelection = collapseOnSelection,
+            cascade = cascade,
+        )
+    }
 }
 
 /** 子菜单在 Material 分支的展开形态；Miuix 分支始终走原生级联弹窗。 */
@@ -55,13 +89,31 @@ val MeowTopBarAction.Menu.resolvedGroups: List<List<MeowMenuItem>>
 
 data class MeowMenuItem(
     val text: String,
-    val icon: ImageVector? = null,
+    val icon: MeowIconSpec? = null,
     val summary: String? = null,
     val enabled: Boolean = true,
     val selected: Boolean? = null,
     val onClick: () -> Unit = {},
     val children: List<MeowMenuItem> = emptyList(),
-)
+) {
+    constructor(
+        text: String,
+        icon: ImageVector?,
+        summary: String? = null,
+        enabled: Boolean = true,
+        selected: Boolean? = null,
+        onClick: () -> Unit = {},
+        children: List<MeowMenuItem> = emptyList(),
+    ) : this(
+        text = text,
+        icon = icon?.let { MeowIconSpec.same(it) },
+        summary = summary,
+        enabled = enabled,
+        selected = selected,
+        onClick = onClick,
+        children = children,
+    )
+}
 
 /** 锚定在调用处的弹出菜单，样式与 [MeowTopBarAction.Menu] 一致。 */
 @Composable

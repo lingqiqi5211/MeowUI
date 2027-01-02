@@ -10,11 +10,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.rounded.FilterList
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -23,6 +25,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
@@ -52,6 +56,7 @@ import io.github.lingqiqi5211.meowui.theme.material.MaterialExpressiveSuite
 import io.github.lingqiqi5211.meowui.theme.miuix.MiuixSuite
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -59,6 +64,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Home
+import top.yukonga.miuix.kmp.icon.symbol.HomeFill
+import top.yukonga.miuix.kmp.icon.symbol.Settings
+import top.yukonga.miuix.kmp.symbol.SymbolWeights
+import top.yukonga.miuix.kmp.symbol.VariableSymbolPainter
 
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [33], qualifiers = "w411dp-h891dp")
@@ -1223,6 +1234,237 @@ class MeowNewComponentsTest {
             "Material rail item already renders visible label text and should not duplicate it in contentDescription: $descriptions",
             descriptions.isNullOrEmpty(),
         )
+    }
+
+    @Test
+    fun preferenceRowMaterialOnlyIconHasZeroIndentInMiuixAndShiftsTitleInMaterial() {
+        val style = mutableStateOf(MeowUiStyle.Miuix)
+        compose.setContent {
+            MeowTheme(config = TestFullMeowConfig, appearance = appearance(style.value)) {
+                MeowPreferenceSection {
+                    action(
+                        id = "plain",
+                        title = "Plain row",
+                        onClick = {},
+                    )
+                    action(
+                        id = "matOnly",
+                        title = "Material icon row",
+                        icon = meowIcon(material = Icons.Rounded.Settings),
+                        onClick = {},
+                    )
+                    action(
+                        id = "both",
+                        title = "Dual icon row",
+                        icon = meowIcon(material = Icons.Rounded.Settings, miuix = MiuixIcons.Symbol.Settings),
+                        onClick = {},
+                    )
+                }
+            }
+        }
+        val miuixPlainLeft = compose.onNodeWithText("Plain row", useUnmergedTree = true).getUnclippedBoundsInRoot().left
+        val miuixMatOnlyLeft =
+            compose.onNodeWithText("Material icon row", useUnmergedTree = true).getUnclippedBoundsInRoot().left
+        val miuixBothLeft = compose.onNodeWithText("Dual icon row", useUnmergedTree = true).getUnclippedBoundsInRoot().left
+        assertEquals(
+            "Material-only icon must not leave placeholder indent in Miuix",
+            miuixPlainLeft,
+            miuixMatOnlyLeft,
+        )
+        assertTrue(
+            "Dual-theme icon must shift Miuix row title (plain=$miuixPlainLeft, dual=$miuixBothLeft)",
+            miuixBothLeft > miuixPlainLeft + 16.dp,
+        )
+
+        compose.runOnIdle { style.value = MeowUiStyle.MaterialExpressive }
+        compose.waitForIdle()
+        val matPlainLeft = compose.onNodeWithText("Plain row", useUnmergedTree = true).getUnclippedBoundsInRoot().left
+        val matIconRowLeft =
+            compose.onNodeWithText("Material icon row", useUnmergedTree = true).getUnclippedBoundsInRoot().left
+        val matBothLeft = compose.onNodeWithText("Dual icon row", useUnmergedTree = true).getUnclippedBoundsInRoot().left
+        assertTrue(
+            "Material-only icon must render leading icon in Material (plain=$matPlainLeft, icon=$matIconRowLeft)",
+            matIconRowLeft > matPlainLeft + 16.dp,
+        )
+        assertEquals(
+            "Material-only icon and dual-theme icon should align titles identically in Material",
+            matIconRowLeft,
+            matBothLeft,
+        )
+    }
+
+    @Test
+    fun miuixSymbolIconFollowsSuiteWeightAndCachesImageVectors() {
+        val customWeightConfig =
+            MeowConfig(
+                material = MaterialExpressiveSuite(),
+                miuix = MiuixSuite(symbolWeight = SymbolWeights.Medium),
+            )
+        val defaultWeightSpec = meowIcon(material = Icons.Outlined.Home, miuix = MiuixIcons.Symbol.Home)
+        val overrideWeightSpec =
+            meowIcon(
+                material = Icons.Rounded.Home,
+                miuix = MiuixIcons.Symbol.Home,
+                miuixWeight = SymbolWeights.Demibold,
+            )
+
+        var defaultPainterWeight = 0f
+        var overridePainterWeight = 0f
+        var vectorA1: ImageVector? = null
+        var vectorA2: ImageVector? = null
+        var vectorHeavy: ImageVector? = null
+
+        compose.setContent {
+            MeowTheme(config = customWeightConfig, appearance = appearance(MeowUiStyle.Miuix)) {
+                val defaultSource = defaultWeightSpec.resolveCurrentRequired()
+                val overrideSource = overrideWeightSpec.resolveCurrentRequired()
+                val defaultPainter = defaultSource.rememberPainter() as VariableSymbolPainter
+                val overridePainter = overrideSource.rememberPainter() as VariableSymbolPainter
+                defaultPainterWeight = defaultPainter.weight
+                overridePainterWeight = overridePainter.weight
+                vectorA1 = defaultSource.rememberImageVector()
+                vectorA2 = defaultWeightSpec.resolveCurrentRequired().rememberImageVector()
+                vectorHeavy = overrideSource.rememberImageVector()
+            }
+        }
+        compose.runOnIdle {
+            assertEquals(SymbolWeights.Medium, defaultPainterWeight, 0.001f)
+            assertEquals(SymbolWeights.Demibold, overridePainterWeight, 0.001f)
+            assertSame("Repeated symbol vector lookup should reuse bounded cache entry", vectorA1, vectorA2)
+            assertNotSame("Distinct symbol weights should cache distinct ImageVectors", vectorA1, vectorHeavy)
+        }
+    }
+
+    @Test
+    fun navigationItemSelectedIconNeverLeaksAcrossThemes() {
+        val matOnlySelected =
+            MeowNavigationItem(
+                label = "Home",
+                icon = meowIcon(material = Icons.Outlined.Home, miuix = MiuixIcons.Symbol.Home),
+                // 仅提供 Material 的选中态图标，Miuix 应保持其普通图标而不被 Material 图标覆盖。
+                selectedIcon = meowIcon(material = Icons.Rounded.Home),
+            )
+        val bothSelected =
+            MeowNavigationItem(
+                label = "Home",
+                icon = meowIcon(material = Icons.Outlined.Home, miuix = MiuixIcons.Symbol.Home),
+                selectedIcon = meowIcon(material = Icons.Rounded.Home, miuix = MiuixIcons.Symbol.HomeFill),
+            )
+        val style = mutableStateOf(MeowUiStyle.MaterialExpressive)
+        var unselectedSource: MeowIconSource? = null
+        var selectedSource: MeowIconSource? = null
+        var bothSelectedSource: MeowIconSource? = null
+        compose.setContent {
+            MeowTheme(config = TestFullMeowConfig, appearance = appearance(style.value)) {
+                unselectedSource = matOnlySelected.resolveIcon(selected = false)
+                selectedSource = matOnlySelected.resolveIcon(selected = true)
+                bothSelectedSource = bothSelected.resolveIcon(selected = true)
+                MeowIcon(
+                    icon = meowIcon(material = Icons.Rounded.Home),
+                    contentDescription = "Material only standalone icon",
+                )
+            }
+        }
+        compose.onNodeWithContentDescription("Material only standalone icon").assertIsDisplayed()
+        compose.runOnIdle {
+            assertEquals(Icons.Outlined.Home.asMeowIconSource(), unselectedSource)
+            assertEquals(Icons.Rounded.Home.asMeowIconSource(), selectedSource)
+            assertEquals(Icons.Rounded.Home.asMeowIconSource(), bothSelectedSource)
+        }
+
+        compose.runOnIdle { style.value = MeowUiStyle.Miuix }
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Material only standalone icon").assertDoesNotExist()
+        compose.runOnIdle {
+            assertEquals(MiuixIcons.Symbol.Home.asMeowIconSource(), unselectedSource)
+            assertEquals(
+                "Miuix selectedIcon was omitted, so selected state must keep Miuix base icon",
+                MiuixIcons.Symbol.Home.asMeowIconSource(),
+                selectedSource,
+            )
+            assertEquals(MiuixIcons.Symbol.HomeFill.asMeowIconSource(), bothSelectedSource)
+        }
+    }
+
+    @Test
+    fun positionalMiuixSymbolFillsBothClassicAndGlassSlots() {
+        val symbol = MiuixIcons.Symbol.Home.asMeowIconSource()
+
+        val both = meowIcon(Icons.Outlined.Home, MiuixIcons.Symbol.Home)
+        assertEquals(symbol, both.miuix)
+        assertEquals(symbol, both.miuixGlass)
+
+        val glassOnly = meowGlassIcon(Icons.Outlined.Home, MiuixIcons.Symbol.Home)
+        assertEquals(null, glassOnly.miuix)
+        assertEquals(symbol, glassOnly.miuixGlass)
+    }
+
+    @Test
+    fun glassSpecificIconIsUsedOnlyWhileGlassIsActive() {
+        val rendered = mutableSetOf<String>()
+        val spec =
+            MeowIconSpec(
+                miuix = RecordingIconSource("classic", rendered),
+                miuixGlass = RecordingIconSource("glass", rendered),
+            )
+        val item = MeowNavigationItem(label = "Home", icon = spec)
+        var current by mutableStateOf(appearance(MeowUiStyle.Miuix))
+        compose.setContent {
+            MeowTheme(config = TestFullMeowConfig, appearance = current) {
+                MeowIcon(icon = spec, contentDescription = "Icon")
+                item.resolveIcon(selected = false).rememberImageVector()
+            }
+        }
+        compose.runOnIdle {
+            assertEquals(setOf("classic.painter", "classic.vector"), rendered)
+            rendered.clear()
+            current = current.copy(blurEnabled = true, miuixGlassEnabled = true)
+        }
+        compose.runOnIdle { assertEquals(setOf("glass.painter", "glass.vector"), rendered) }
+    }
+
+    @Test
+    fun floatingBarRendersSelectedIcon() {
+        val rendered = mutableSetOf<String>()
+        val items =
+            listOf(
+                MeowNavigationItem(
+                    label = "Home",
+                    icon = MeowIconSpec.same(RecordingIconSource("normal", rendered)),
+                    selectedIcon = MeowIconSpec.same(RecordingIconSource("selected", rendered)),
+                ),
+            )
+        compose.setContent {
+            MeowTheme(config = TestFullMeowConfig, appearance = appearance(MeowUiStyle.Miuix)) {
+                MeowNavigationBar(
+                    items = items,
+                    selectedIndex = 0,
+                    onItemSelected = {},
+                    style = MeowNavigationBarStyle.Floating,
+                )
+            }
+        }
+        compose.runOnIdle { assertEquals(setOf("normal.painter", "selected.painter"), rendered) }
+    }
+
+    /** 记录实际被组件取用的图标及取用方式。 */
+    private class RecordingIconSource(
+        private val name: String,
+        private val rendered: MutableSet<String>,
+    ) : MeowIconSource {
+        private val delegate = Icons.Rounded.Home.asMeowIconSource()
+
+        @Composable
+        override fun rememberPainter(): Painter {
+            SideEffect { rendered += "$name.painter" }
+            return delegate.rememberPainter()
+        }
+
+        @Composable
+        override fun rememberImageVector(): ImageVector {
+            SideEffect { rendered += "$name.vector" }
+            return delegate.rememberImageVector()
+        }
     }
 
     private fun appearance(style: MeowUiStyle) =

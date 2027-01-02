@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -28,8 +29,10 @@ import androidx.compose.ui.unit.dp
 import io.github.lingqiqi5211.meowui.spi.InternalMeowUiApi
 import io.github.lingqiqi5211.meowui.spi.LocalMeowBottomBarInset
 import io.github.lingqiqi5211.meowui.spi.LocalMeowConfig
+import io.github.lingqiqi5211.meowui.spi.LocalMeowMiuixGlassActive
 import io.github.lingqiqi5211.meowui.spi.LocalMeowScaffoldEffect
 import io.github.lingqiqi5211.meowui.spi.LocalMeowThemeSuite
+import io.github.lingqiqi5211.meowui.theme.MeowTheme
 
 enum class MeowTabRowStyle {
     Standard,
@@ -44,20 +47,55 @@ enum class MeowNavigationBarStyle {
 /**
  * 底部导航栏与侧边导航栏的单个导航项。
  *
- * Miuix Glass 限制（受上游 `GlassNavigationItem` 契约约束）：
- * - [enabled] 为 `false` 时点击仍会被拦截不触发切页，但 Glass 外观与无障碍状态不区分禁用态；
- * - [modifier] 在 Miuix Glass 导航栏与侧栏中不生效。
+ * - [icon] 接受跨风格 [MeowIconSpec]（只填一侧时自动在两套主题共用）；也可用接收 [ImageVector] 的次构造。
+ * - [selectedIcon] 可选，提供选中态图标（如 MD3E 实心图标或 Miuix 加粗/实心符号）；
+ *   若当前风格在 [selectedIcon] 中未填，选中态自动沿用同风格的 [icon]，不会跨风格串图。
+ * - Miuix Glass 限制（受上游 `GlassNavigationItem` 契约约束）：
+ *   [enabled] 为 `false` 时点击仍会被拦截不触发切页，但 Glass 外观与无障碍状态不区分禁用态；
+ *   [modifier] 在 Miuix Glass 导航栏与侧栏中不生效；
+ *   Glass 底栏的 [selectedIcon] 与 [icon] 不同时，切换选中项会重建对应条目，键盘焦点与颜色过渡不会延续。
  */
 @Immutable
 data class MeowNavigationItem(
     val label: String,
-    val icon: ImageVector,
+    val icon: MeowIconSpec,
+    val selectedIcon: MeowIconSpec? = null,
     val badge: String? = null,
     val enabled: Boolean = true,
     val modifier: Modifier = Modifier,
     /** 顶栏显示的页面标题；为 null 时沿用 [label]。由 [MeowNavigationScaffold] 读取。 */
     val pageTitle: String? = null,
-)
+) {
+    constructor(
+        label: String,
+        icon: ImageVector,
+        badge: String? = null,
+        enabled: Boolean = true,
+        modifier: Modifier = Modifier,
+        pageTitle: String? = null,
+    ) : this(
+        label = label,
+        icon = MeowIconSpec.same(icon),
+        selectedIcon = null,
+        badge = badge,
+        enabled = enabled,
+        modifier = modifier,
+        pageTitle = pageTitle,
+    )
+
+    /** 按当前主题与选中态解析应渲染的图标源。 */
+    @Composable
+    @ReadOnlyComposable
+    fun resolveIcon(selected: Boolean): MeowIconSource {
+        val style = MeowTheme.style
+        val isGlass = LocalMeowMiuixGlassActive.current
+        return if (selected) {
+            selectedIcon?.resolveOrNull(style, isGlass) ?: icon.resolveRequired(style, isGlass)
+        } else {
+            icon.resolveRequired(style, isGlass)
+        }
+    }
+}
 
 @InternalMeowUiApi
 val MeowFloatingNavigationBarOuterPadding: Dp = 12.dp

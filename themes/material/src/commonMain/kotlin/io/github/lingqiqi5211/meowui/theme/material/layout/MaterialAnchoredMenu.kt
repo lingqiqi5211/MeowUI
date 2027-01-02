@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import io.github.lingqiqi5211.meowui.component.MeowMenuCascade
 import io.github.lingqiqi5211.meowui.component.MeowMenuItem
 import io.github.lingqiqi5211.meowui.component.rememberMeowHaptics
+import io.github.lingqiqi5211.meowui.component.resolveCurrentOrNull
 import androidx.compose.material3.DropdownMenuGroup as MaterialDropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem as MaterialDropdownMenuItem
 import androidx.compose.material3.DropdownMenuPopup as MaterialDropdownMenuPopup
@@ -334,10 +335,10 @@ internal fun MaterialTopBarMenuItem(
         shapes = shapes,
         enabled = item.enabled,
         leadingIcon =
-            item.icon?.let { icon ->
+            item.icon?.resolveCurrentOrNull()?.let { source ->
                 {
                     MaterialIcon(
-                        imageVector = icon,
+                        painter = source.rememberPainter(),
                         contentDescription = null,
                     )
                 }

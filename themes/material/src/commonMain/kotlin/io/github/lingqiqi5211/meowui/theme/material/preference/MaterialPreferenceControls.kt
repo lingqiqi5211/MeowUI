@@ -347,6 +347,7 @@ internal fun <T> MaterialChoicePreferenceImpl(
     modifier: Modifier,
     summary: String?,
     enabled: Boolean,
+    leading: (@Composable () -> Unit)?,
     optionLabel: (T) -> String,
     optionSummary: ((T) -> String?)?,
     optionEnabled: ((T) -> Boolean)?,
@@ -362,6 +363,7 @@ internal fun <T> MaterialChoicePreferenceImpl(
         summary = summary,
         value = optionLabel(value),
         enabled = enabled,
+        leading = leading,
         trailing = {
             Box {
                 MaterialIcon(

@@ -461,6 +461,10 @@ val LocalMeowInsidePersistentRailHost = compositionLocalOf { false }
 @InternalMeowUiApi
 val LocalMeowScaffoldScrollPageKey = compositionLocalOf<Any?> { null }
 
+/** 当前 Miuix 套件是否正处于 Glass 激活态，供跨风格图标解析等公共层区分经典 Miuix 与 Miuix Glass。 */
+@InternalMeowUiApi
+val LocalMeowMiuixGlassActive = compositionLocalOf { false }
+
 @InternalMeowUiApi
 val LocalMeowOverlayRailHost = compositionLocalOf<MeowOverlayRailHostState?> { null }
 

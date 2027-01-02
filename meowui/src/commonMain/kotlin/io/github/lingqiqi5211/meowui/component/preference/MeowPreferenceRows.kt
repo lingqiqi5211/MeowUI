@@ -19,13 +19,14 @@ fun MeowInfoPreference(
     value: String? = null,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
+    icon: MeowIconSpec? = null,
 ) {
     LocalMeowThemeSuite.current.preference.InfoPreference(
         title = title,
         modifier = modifier,
         summary = summary,
         value = value,
-        leading = leading,
+        leading = resolvePreferenceLeading(icon, leading),
         trailing = trailing,
     )
 }
@@ -40,6 +41,7 @@ fun MeowActionPreference(
     navigation: Boolean = false,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
+    icon: MeowIconSpec? = null,
     onClick: () -> Unit,
 ) {
     LocalMeowThemeSuite.current.preference.ActionPreference(
@@ -49,7 +51,7 @@ fun MeowActionPreference(
         value = value,
         enabled = enabled,
         navigation = navigation,
-        leading = leading,
+        leading = resolvePreferenceLeading(icon, leading),
         trailing = trailing,
         onClick = onClick,
     )
@@ -64,6 +66,7 @@ fun MeowSwitchPreference(
     summary: String? = null,
     enabled: Boolean = true,
     leading: (@Composable () -> Unit)? = null,
+    icon: MeowIconSpec? = null,
 ) {
     LocalMeowThemeSuite.current.preference.SwitchPreference(
         title = title,
@@ -72,7 +75,7 @@ fun MeowSwitchPreference(
         modifier = modifier,
         summary = summary,
         enabled = enabled,
-        leading = leading,
+        leading = resolvePreferenceLeading(icon, leading),
     )
 }
 
@@ -85,6 +88,7 @@ fun MeowCheckboxPreference(
     summary: String? = null,
     enabled: Boolean = true,
     leading: (@Composable () -> Unit)? = null,
+    icon: MeowIconSpec? = null,
 ) {
     LocalMeowThemeSuite.current.preference.CheckboxPreference(
         title = title,
@@ -93,7 +97,7 @@ fun MeowCheckboxPreference(
         modifier = modifier,
         summary = summary,
         enabled = enabled,
-        leading = leading,
+        leading = resolvePreferenceLeading(icon, leading),
     )
 }
 
@@ -183,6 +187,8 @@ fun <T> MeowPopupPreference(
     optionLeading: (@Composable (T) -> Unit)? = null,
     groups: List<List<T>> = emptyList(),
     collapseOnSelection: Boolean = true,
+    leading: (@Composable () -> Unit)? = null,
+    icon: MeowIconSpec? = null,
 ) {
     val resolvedGroups = groups.filter { it.isNotEmpty() }.ifEmpty { listOf(options) }
     require(resolvedGroups.any { it.isNotEmpty() }) { "options must not be empty" }
@@ -200,6 +206,7 @@ fun <T> MeowPopupPreference(
         optionEnabled = optionEnabled,
         optionLeading = optionLeading,
         collapseOnSelection = collapseOnSelection,
+        leading = resolvePreferenceLeading(icon, leading),
     )
 }
 
@@ -218,6 +225,8 @@ fun <T> MeowMultiChoicePreference(
     },
     confirmText: String = "OK",
     cancelText: String = "Cancel",
+    leading: (@Composable () -> Unit)? = null,
+    icon: MeowIconSpec? = null,
 ) {
     require(options.isNotEmpty()) { "options must not be empty" }
     var showDialog by remember { mutableStateOf(false) }
@@ -228,6 +237,8 @@ fun <T> MeowMultiChoicePreference(
         summary = summary,
         value = valueText(selected),
         enabled = enabled,
+        leading = leading,
+        icon = icon,
         onClick = { showDialog = true },
     )
     MeowMultiChoiceDialog(
@@ -262,6 +273,8 @@ fun MeowTextInputPreference(
     blankErrorText: String = MeowDefaultBlankErrorText,
     confirmText: String = "OK",
     cancelText: String = "Cancel",
+    leading: (@Composable () -> Unit)? = null,
+    icon: MeowIconSpec? = null,
     validator: (String) -> String? = { null },
 ) {
     var showDialog by remember { mutableStateOf(false) }
@@ -271,6 +284,8 @@ fun MeowTextInputPreference(
         summary = summary,
         value = value,
         enabled = enabled,
+        leading = leading,
+        icon = icon,
         onClick = { showDialog = true },
     )
     MeowTextInputDialog(

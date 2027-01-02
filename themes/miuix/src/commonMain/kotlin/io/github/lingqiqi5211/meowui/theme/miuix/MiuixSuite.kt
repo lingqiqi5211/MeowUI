@@ -17,6 +17,7 @@ import io.github.lingqiqi5211.meowui.core.MeowSuiteOption
 import io.github.lingqiqi5211.meowui.platform.meowHasSystemSeedColor
 import io.github.lingqiqi5211.meowui.platform.meowSystemSeedColor
 import io.github.lingqiqi5211.meowui.spi.InternalMeowUiApi
+import io.github.lingqiqi5211.meowui.spi.LocalMeowMiuixGlassActive
 import io.github.lingqiqi5211.meowui.spi.LocalMeowOnSheet
 import io.github.lingqiqi5211.meowui.spi.MeowAppearanceRenderer
 import io.github.lingqiqi5211.meowui.spi.MeowBlurExtension
@@ -69,6 +70,7 @@ internal data class MiuixRuntimeState(
     val overscrollBounce: Boolean = true,
     val activeGlass: MiuixGlassHooks? = null,
     val configuredGlass: MiuixGlassHooks? = null,
+    val symbolWeight: Float? = null,
 )
 
 internal val LocalMiuixRuntimeState = compositionLocalOf { MiuixRuntimeState() }
@@ -85,6 +87,9 @@ fun currentMiuixActiveGlass(): MiuixGlassHooks? = currentActiveGlass()
 
 @Composable
 internal fun currentOverscrollBounce(): Boolean = LocalMiuixRuntimeState.current.overscrollBounce
+
+@Composable
+internal fun currentSymbolWeight(): Float? = LocalMiuixRuntimeState.current.symbolWeight
 
 @Composable
 internal fun meowMiuixCardContainerColor(): Color {
@@ -115,18 +120,21 @@ constructor(
     val exposedOptions: Set<MeowSuiteOption<*>>,
     val overscrollBounceLabel: Pair<String, String>,
     val tokenTransform: ((MeowColorScheme) -> MeowColorScheme)?,
+    val symbolWeight: Float? = null,
 ) : MeowMiuixSuite {
     constructor(
         displayName: String = "Miuix",
         exposedOptions: Set<MeowSuiteOption<*>> = setOf(MiuixSuiteOptions.MonetEnabled),
         overscrollBounceLabel: Pair<String, String> = MiuixOverscrollBounceLabel,
         tokenTransform: ((MeowColorScheme) -> MeowColorScheme)? = null,
+        symbolWeight: Float? = null,
     ) : this(
         glass = null,
         displayName = displayName,
         exposedOptions = exposedOptions,
         overscrollBounceLabel = overscrollBounceLabel,
         tokenTransform = tokenTransform,
+        symbolWeight = symbolWeight,
     )
 
     override val bundledBlur: MeowBlurExtension?
@@ -197,11 +205,12 @@ constructor(
         val activeGlass = glass?.takeIf { it.isGlassActive(appearance, blurActive) }
         val overscrollBounce = appearance[MiuixSuiteOptions.OverscrollBounce]
         val runtimeState =
-            remember(overscrollBounce, activeGlass, glass) {
+            remember(overscrollBounce, activeGlass, glass, symbolWeight) {
                 MiuixRuntimeState(
                     overscrollBounce = overscrollBounce,
                     activeGlass = activeGlass,
                     configuredGlass = glass,
+                    symbolWeight = symbolWeight,
                 )
             }
 
@@ -401,7 +410,10 @@ private fun MiuixThemeTokensScope(
             tokenTransform?.invoke(baseScheme) ?: baseScheme
         }
 
-    CompositionLocalProvider(LocalMiuixRuntimeState provides runtimeState) {
+    CompositionLocalProvider(
+        LocalMiuixRuntimeState provides runtimeState,
+        LocalMeowMiuixGlassActive provides (runtimeState.activeGlass != null),
+    ) {
         ProvideMeowTokens(
             colors = resolvedScheme,
             typography = meowTypography,

@@ -291,6 +291,7 @@ internal object MaterialPreferenceRenderer : MeowPreferenceRenderer {
         optionEnabled: ((T) -> Boolean)?,
         optionLeading: (@Composable (T) -> Unit)?,
         collapseOnSelection: Boolean,
+        leading: (@Composable () -> Unit)?,
     ) {
         MaterialChoicePreferenceImpl(
             title = title,
@@ -300,6 +301,7 @@ internal object MaterialPreferenceRenderer : MeowPreferenceRenderer {
             modifier = modifier,
             summary = summary,
             enabled = enabled,
+            leading = leading,
             optionLabel = optionLabel,
             optionSummary = optionSummary,
             optionEnabled = optionEnabled,

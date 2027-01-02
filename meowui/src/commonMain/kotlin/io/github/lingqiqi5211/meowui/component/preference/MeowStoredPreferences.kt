@@ -23,6 +23,7 @@ fun MeowSwitchPreference(
     summary: String? = null,
     enabled: Boolean = true,
     leading: (@Composable () -> Unit)? = null,
+    icon: MeowIconSpec? = null,
     onCheckedChange: (Boolean) -> Unit = {},
 ) {
     val checked by rememberMeowPreferenceValue(key)
@@ -40,6 +41,7 @@ fun MeowSwitchPreference(
         summary = summary,
         enabled = enabled && connectionState !is PreferenceConnectionState.Disconnected,
         leading = leading,
+        icon = icon,
     )
 }
 
@@ -51,6 +53,7 @@ fun MeowCheckboxPreference(
     summary: String? = null,
     enabled: Boolean = true,
     leading: (@Composable () -> Unit)? = null,
+    icon: MeowIconSpec? = null,
     onCheckedChange: (Boolean) -> Unit = {},
 ) {
     val checked by rememberMeowPreferenceValue(key)
@@ -68,6 +71,7 @@ fun MeowCheckboxPreference(
         summary = summary,
         enabled = enabled && connectionState !is PreferenceConnectionState.Disconnected,
         leading = leading,
+        icon = icon,
     )
 }
 
@@ -139,6 +143,8 @@ fun <T : Any> MeowPopupPreference(
     summary: String? = null,
     enabled: Boolean = true,
     optionLabel: (T) -> String = { it.toString() },
+    leading: (@Composable () -> Unit)? = null,
+    icon: MeowIconSpec? = null,
     onValueChange: (T) -> Unit = {},
 ) {
     val value by rememberMeowPreferenceValue(key)
@@ -157,6 +163,8 @@ fun <T : Any> MeowPopupPreference(
         summary = summary,
         enabled = enabled && connectionState !is PreferenceConnectionState.Disconnected,
         optionLabel = optionLabel,
+        leading = leading,
+        icon = icon,
     )
 }
 
@@ -174,6 +182,8 @@ fun MeowMultiChoicePreference(
     },
     confirmText: String = "OK",
     cancelText: String = "Cancel",
+    leading: (@Composable () -> Unit)? = null,
+    icon: MeowIconSpec? = null,
     onSelectedChange: (Set<String>) -> Unit = {},
 ) {
     val selected by rememberMeowPreferenceValue(key)
@@ -195,6 +205,8 @@ fun MeowMultiChoicePreference(
         valueText = valueText,
         confirmText = confirmText,
         cancelText = cancelText,
+        leading = leading,
+        icon = icon,
     )
 }
 
@@ -214,6 +226,8 @@ fun MeowTextInputPreference(
     confirmText: String = "OK",
     cancelText: String = "Cancel",
     validator: (String) -> String? = { null },
+    leading: (@Composable () -> Unit)? = null,
+    icon: MeowIconSpec? = null,
     onValueChange: (String) -> Unit = {},
 ) {
     val value by rememberMeowPreferenceValue(key)
@@ -238,6 +252,8 @@ fun MeowTextInputPreference(
         blankErrorText = blankErrorText,
         confirmText = confirmText,
         cancelText = cancelText,
+        leading = leading,
+        icon = icon,
         validator = validator,
     )
 }

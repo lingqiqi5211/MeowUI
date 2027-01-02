@@ -22,8 +22,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.takeOrElse
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -164,7 +164,7 @@ internal object MiuixFeedbackRenderer : MeowFeedbackRenderer {
         modifier: Modifier,
         title: String?,
         style: MeowTipStyle,
-        icon: ImageVector?,
+        icon: Painter?,
         actionText: String?,
         onAction: (() -> Unit)?,
         actionModifier: Modifier,
@@ -187,7 +187,7 @@ internal object MiuixFeedbackRenderer : MeowFeedbackRenderer {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         icon?.let {
                             MiuixIcon(
-                                imageVector = it,
+                                painter = it,
                                 contentDescription = null,
                                 modifier = Modifier.size(TipIconSize),
                                 tint = colors.accent,
@@ -268,7 +268,7 @@ internal object MiuixFeedbackRenderer : MeowFeedbackRenderer {
         title: String,
         modifier: Modifier,
         message: String?,
-        icon: ImageVector?,
+        icon: Painter?,
         actionText: String?,
         onAction: (() -> Unit)?,
         actionModifier: Modifier,
@@ -315,7 +315,7 @@ internal object MiuixFeedbackRenderer : MeowFeedbackRenderer {
 
     @Composable
     override fun Fab(
-        icon: ImageVector,
+        icon: Painter,
         contentDescription: String,
         onClick: () -> Unit,
         modifier: Modifier,
@@ -337,7 +337,7 @@ internal object MiuixFeedbackRenderer : MeowFeedbackRenderer {
             modifier = modifier,
         ) {
             MiuixIcon(
-                imageVector = icon,
+                painter = icon,
                 contentDescription = contentDescription,
                 tint = MeowTheme.colors.onPrimary,
             )
@@ -354,13 +354,13 @@ internal object MiuixFeedbackRenderer : MeowFeedbackRenderer {
 
     @Composable
     override fun Icon(
-        imageVector: ImageVector,
+        painter: Painter,
         contentDescription: String?,
         modifier: Modifier,
         tint: Color,
     ) {
         MiuixIcon(
-            imageVector = imageVector,
+            painter = painter,
             contentDescription = contentDescription,
             modifier = modifier,
             tint = tint.takeIf { it != Color.Unspecified } ?: MiuixLocalContentColor.current,

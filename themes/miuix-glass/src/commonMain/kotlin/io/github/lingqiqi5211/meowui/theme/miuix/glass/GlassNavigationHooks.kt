@@ -142,11 +142,15 @@ internal fun GlassNavigationBarContent(
 ) {
     val isDark = LocalMeowDarkTheme.current
     val glassBackdrop = backdrop.asMiuixLayerBackdrop() ?: backdrop.asMiuixBackdrop()
+    val resolvedIcons =
+        items.mapIndexed { index, item ->
+            item.resolveIcon(selected = index == selectedIndex).rememberImageVector()
+        }
     val glassItems =
-        remember(items, showLabels) {
-            items.map { item ->
+        remember(items, resolvedIcons, showLabels) {
+            items.mapIndexed { index, item ->
                 GlassNavigationItem(
-                    icon = item.icon,
+                    icon = resolvedIcons[index],
                     label = if (showLabels) item.label else null,
                     contentDescription = item.label,
                     badge =
@@ -362,11 +366,15 @@ internal fun GlassNavigationRailContent(
         }
     }
 
+    val resolvedPrimaryIcons =
+        items.mapIndexed { index, item ->
+            item.resolveIcon(selected = index == selectedIndex).rememberImageVector()
+        }
     val glassItems =
-        remember(items) {
-            items.map { item ->
+        remember(items, resolvedPrimaryIcons) {
+            items.mapIndexed { index, item ->
                 GlassNavigationItem(
-                    icon = item.icon,
+                    icon = resolvedPrimaryIcons[index],
                     label = item.label,
                     contentDescription = item.label,
                     badge =
@@ -376,11 +384,15 @@ internal fun GlassNavigationRailContent(
                 )
             }
         }
+    val resolvedSecondaryIcons =
+        secondaryItems.mapIndexed { index, item ->
+            item.resolveIcon(selected = index == selectedSecondaryIndex).rememberImageVector()
+        }
     val glassSecondaryItems =
-        remember(secondaryItems) {
-            secondaryItems.map { item ->
+        remember(secondaryItems, resolvedSecondaryIcons) {
+            secondaryItems.mapIndexed { index, item ->
                 GlassNavigationItem(
-                    icon = item.icon,
+                    icon = resolvedSecondaryIcons[index],
                     label = item.label,
                     contentDescription = item.label,
                     badge =

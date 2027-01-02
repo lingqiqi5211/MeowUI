@@ -24,8 +24,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.takeOrElse
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.lingqiqi5211.meowui.component.MeowSnackbarResult
@@ -161,7 +161,7 @@ internal object MaterialFeedbackRenderer : MeowFeedbackRenderer {
         modifier: Modifier,
         title: String?,
         style: MeowTipStyle,
-        icon: ImageVector?,
+        icon: Painter?,
         actionText: String?,
         onAction: (() -> Unit)?,
         actionModifier: Modifier,
@@ -188,7 +188,7 @@ internal object MaterialFeedbackRenderer : MeowFeedbackRenderer {
         title: String,
         modifier: Modifier,
         message: String?,
-        icon: ImageVector?,
+        icon: Painter?,
         actionText: String?,
         onAction: (() -> Unit)?,
         actionModifier: Modifier,
@@ -214,7 +214,7 @@ internal object MaterialFeedbackRenderer : MeowFeedbackRenderer {
                     contentAlignment = Alignment.Center,
                 ) {
                     MaterialIcon(
-                        imageVector = it,
+                        painter = it,
                         contentDescription = null,
                         modifier = Modifier.size(EmptyStateIconSize),
                         tint = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -253,7 +253,7 @@ internal object MaterialFeedbackRenderer : MeowFeedbackRenderer {
 
     @Composable
     override fun Fab(
-        icon: ImageVector,
+        icon: Painter,
         contentDescription: String,
         onClick: () -> Unit,
         modifier: Modifier,
@@ -264,7 +264,7 @@ internal object MaterialFeedbackRenderer : MeowFeedbackRenderer {
             containerColor = MeowTheme.colors.primary,
             contentColor = MeowTheme.colors.onPrimary,
         ) {
-            MaterialIcon(imageVector = icon, contentDescription = contentDescription)
+            MaterialIcon(painter = icon, contentDescription = contentDescription)
         }
     }
 
@@ -276,13 +276,13 @@ internal object MaterialFeedbackRenderer : MeowFeedbackRenderer {
 
     @Composable
     override fun Icon(
-        imageVector: ImageVector,
+        painter: Painter,
         contentDescription: String?,
         modifier: Modifier,
         tint: Color,
     ) {
         MaterialIcon(
-            imageVector = imageVector,
+            painter = painter,
             contentDescription = contentDescription,
             modifier = modifier,
             tint = tint.takeIf { it != Color.Unspecified } ?: MaterialLocalContentColor.current,

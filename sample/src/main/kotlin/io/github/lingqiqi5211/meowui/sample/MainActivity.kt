@@ -9,18 +9,23 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.ViewSidebar
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.FilterList
 import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.ViewSidebar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -69,6 +74,7 @@ import io.github.lingqiqi5211.meowui.component.MeowSnackbarResult
 import io.github.lingqiqi5211.meowui.component.MeowTextInputDialog
 import io.github.lingqiqi5211.meowui.component.MeowTopBarAction
 import io.github.lingqiqi5211.meowui.component.MeowWindowWidth
+import io.github.lingqiqi5211.meowui.component.meowIcon
 import io.github.lingqiqi5211.meowui.component.rememberMeowNavigationRailState
 import io.github.lingqiqi5211.meowui.component.rememberMeowNavigationSelection
 import io.github.lingqiqi5211.meowui.component.rememberMeowSnackbarState
@@ -87,6 +93,25 @@ import io.github.lingqiqi5211.meowui.theme.miuix.MiuixSuiteOptions
 import io.github.lingqiqi5211.meowui.theme.miuix.glass.MiuixGlassSuite
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Add
+import top.yukonga.miuix.kmp.icon.symbol.Folder
+import top.yukonga.miuix.kmp.icon.symbol.FolderFill
+import top.yukonga.miuix.kmp.icon.symbol.Home
+import top.yukonga.miuix.kmp.icon.symbol.HomeFill
+import top.yukonga.miuix.kmp.icon.symbol.Info
+import top.yukonga.miuix.kmp.icon.symbol.LeftSplitScreen
+import top.yukonga.miuix.kmp.icon.symbol.LeftSplitScreenFill
+import top.yukonga.miuix.kmp.icon.symbol.More
+import top.yukonga.miuix.kmp.icon.symbol.Refresh
+import top.yukonga.miuix.kmp.icon.symbol.Search
+import top.yukonga.miuix.kmp.icon.symbol.Settings
+import top.yukonga.miuix.kmp.icon.symbol.SettingsFill
+import top.yukonga.miuix.kmp.icon.symbol.Sidebar
+import top.yukonga.miuix.kmp.icon.symbol.Theme
+import top.yukonga.miuix.kmp.icon.symbol.Tune
+import top.yukonga.miuix.kmp.icon.symbol.Widget
+import top.yukonga.miuix.kmp.symbol.SymbolWeights
 
 internal val SampleMeowConfig =
     MeowConfig(
@@ -198,23 +223,32 @@ private fun MeowSampleApp(appearanceHolder: SampleAppearanceHolder) {
             listOf(
                 MeowNavigationItem(
                     label = "Components",
-                    icon = Icons.Outlined.Home,
+                    icon = meowIcon(material = Icons.Outlined.Home, miuix = MiuixIcons.Symbol.Home),
+                    selectedIcon = meowIcon(material = Icons.Rounded.Home, miuix = MiuixIcons.Symbol.HomeFill),
                     pageTitle = "MeowUI",
                 ),
                 MeowNavigationItem(
                     label = "Overlays",
-                    icon = Icons.Outlined.Apps,
+                    icon = meowIcon(material = Icons.Outlined.Apps, miuix = MiuixIcons.Symbol.Widget),
+                    selectedIcon =
+                        meowIcon(
+                            material = Icons.Rounded.Apps,
+                            miuix = MiuixIcons.Symbol.Widget,
+                            miuixWeight = SymbolWeights.Demibold,
+                        ),
                     badge = "4",
                     pageTitle = "Overlays",
                 ),
                 MeowNavigationItem(
                     label = "List",
-                    icon = Icons.Rounded.Folder,
+                    icon = meowIcon(material = Icons.Outlined.Folder, miuix = MiuixIcons.Symbol.Folder),
+                    selectedIcon = meowIcon(material = Icons.Rounded.Folder, miuix = MiuixIcons.Symbol.FolderFill),
                     pageTitle = "Lazy List",
                 ),
                 MeowNavigationItem(
                     label = "Settings",
-                    icon = Icons.Outlined.Settings,
+                    icon = meowIcon(material = Icons.Outlined.Settings, miuix = MiuixIcons.Symbol.Settings),
+                    selectedIcon = meowIcon(material = Icons.Rounded.Settings, miuix = MiuixIcons.Symbol.SettingsFill),
                     pageTitle = "Settings",
                 ),
             )
@@ -224,11 +258,16 @@ private fun MeowSampleApp(appearanceHolder: SampleAppearanceHolder) {
             listOf(
                 MeowNavigationItem(
                     label = "Appearance",
-                    icon = Icons.Outlined.Palette,
+                    icon = meowIcon(material = Icons.Outlined.Palette, miuix = MiuixIcons.Symbol.Theme),
                 ),
                 MeowNavigationItem(
                     label = "Dual pane",
-                    icon = Icons.Outlined.ViewSidebar,
+                    icon = meowIcon(material = Icons.Outlined.ViewSidebar, miuix = MiuixIcons.Symbol.LeftSplitScreen),
+                    selectedIcon =
+                        meowIcon(
+                            material = Icons.Rounded.ViewSidebar,
+                            miuix = MiuixIcons.Symbol.LeftSplitScreenFill,
+                        ),
                 ),
             )
         }
@@ -408,7 +447,7 @@ private fun SampleShell(
 
     val optionsMenu =
         MeowTopBarAction.Menu(
-            icon = Icons.Rounded.Tune,
+            icon = meowIcon(material = Icons.Rounded.Tune, miuix = MiuixIcons.Symbol.Tune),
             contentDescription = "Display options",
             cascade = MeowMenuCascade.Sink,
             collapseOnSelection = false,
@@ -450,28 +489,28 @@ private fun SampleShell(
 
     val overflowMenu =
         MeowTopBarAction.Menu(
-            icon = Icons.Rounded.MoreVert,
+            icon = meowIcon(material = Icons.Rounded.MoreVert, miuix = MiuixIcons.Symbol.More),
             contentDescription = "More actions",
             items =
                 listOf(
                     MeowMenuItem(
                         text = "Appearance",
-                        icon = Icons.Outlined.Settings,
+                        icon = meowIcon(material = Icons.Outlined.Palette, miuix = MiuixIcons.Symbol.Theme),
                         onClick = onOpenAppearance,
                     ),
                     MeowMenuItem(
                         text = "Dual-pane layout demo",
-                        icon = Icons.Outlined.ViewSidebar,
+                        icon = meowIcon(material = Icons.Outlined.ViewSidebar, miuix = MiuixIcons.Symbol.Sidebar),
                         onClick = onOpenDualPaneDemo,
                     ),
                     MeowMenuItem(
                         text = "Open bottom sheet",
-                        icon = Icons.Outlined.Apps,
+                        icon = meowIcon(material = Icons.Outlined.Apps, miuix = MiuixIcons.Symbol.Widget),
                         onClick = { showBottomSheet = true },
                     ),
                     MeowMenuItem(
                         text = "About MeowUI",
-                        icon = Icons.Rounded.Info,
+                        icon = meowIcon(material = Icons.Rounded.Info, miuix = MiuixIcons.Symbol.Info),
                         onClick = { showAlert = true },
                     ),
                 ),
@@ -549,9 +588,10 @@ private fun SampleShell(
         }
     }
 
-    val infoIcon = Icons.Rounded.Info
-    val refreshIcon = Icons.Rounded.Refresh
-    val searchIcon = Icons.Rounded.Search
+    val infoIcon = remember { meowIcon(material = Icons.Rounded.Info, miuix = MiuixIcons.Symbol.Info) }
+    val refreshIcon = remember { meowIcon(material = Icons.Rounded.Refresh, miuix = MiuixIcons.Symbol.Refresh) }
+    val searchIcon = remember { meowIcon(material = Icons.Rounded.Search, miuix = MiuixIcons.Symbol.Search) }
+    val addIcon = remember { meowIcon(material = Icons.Rounded.Add, miuix = MiuixIcons.Symbol.Add) }
 
     MeowNavigationScaffold(
         items = navigationItems,
@@ -602,7 +642,7 @@ private fun SampleShell(
         floatingActionButton = { page ->
             if (page == 2) {
                 MeowFab(
-                    icon = Icons.Rounded.Add,
+                    icon = addIcon,
                     contentDescription = "Add sample entry",
                     onClick = {
                         listItemCount += 1

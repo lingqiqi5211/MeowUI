@@ -179,6 +179,14 @@ MeowNavigationItem(label = "文件", icon = MeowIcons.folder)
 MeowNavigationItem(label = "文件", icon = Icons.Rounded.Folder)
 ```
 
+需要给 Material 与 Miuix 配不同图标，或只在其中一套主题显示图标时，使用 `meowIcon(...)`，详见[跨风格图标](components.md#跨风格图标meowiconspec-与-meowicon)。
+
+`MeowNavigationItem`、`MeowTopBarAction.Icon`、`MeowTopBarAction.Menu` 与 `MeowMenuItem` 的 `icon` 属性类型改为 `MeowIconSpec`，以下写法需要调整：
+
+- `item.copy(icon = Icons.Rounded.Folder)` 改为 `item.copy(icon = MeowIconSpec.same(Icons.Rounded.Folder))`；
+- 把 `item.icon` 当作 `ImageVector` 读取的代码，改为自行保存原图标；
+- 直接写 `icon = null` 的 `MeowMenuItem`、`MeowTip`、`MeowEmptyState` 会出现重载歧义，删去该参数即可；传入 `ImageVector?` 变量不受影响。
+
 返回、搜索、关闭和 `MeowTip` 状态等组件自带的图标不受影响。
 
 ## 存储与 libxposed

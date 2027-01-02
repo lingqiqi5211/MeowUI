@@ -35,9 +35,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -63,6 +63,7 @@ import io.github.lingqiqi5211.meowui.component.MeowSnackbarResult
 import io.github.lingqiqi5211.meowui.component.MeowTabRowStyle
 import io.github.lingqiqi5211.meowui.component.MeowTipStyle
 import io.github.lingqiqi5211.meowui.component.MeowTopBarAction
+import io.github.lingqiqi5211.meowui.component.resolveCurrentRequired
 import io.github.lingqiqi5211.meowui.core.MeowBuiltInSuiteOptions
 import io.github.lingqiqi5211.meowui.core.MeowSuiteOption
 import io.github.lingqiqi5211.meowui.core.MeowUiStyle
@@ -498,7 +499,12 @@ internal abstract class TestThemeSuite(
                                     .clickable(enabled = action.enabled, role = Role.Button, onClick = action.onClick)
                                     .padding(4.dp),
                         ) {
-                            Icon(action.icon, action.contentDescription, Modifier.size(20.dp), MeowTheme.colors.onSurface)
+                            Icon(
+                                action.icon.resolveCurrentRequired().rememberPainter(),
+                                action.contentDescription,
+                                Modifier.size(20.dp),
+                                MeowTheme.colors.onSurface,
+                            )
                         }
                     }
 
@@ -523,7 +529,12 @@ internal abstract class TestThemeSuite(
                                         .clickable(enabled = action.enabled, role = Role.Button) { open = true }
                                         .padding(4.dp),
                             ) {
-                                Icon(action.icon, action.contentDescription, Modifier.size(20.dp), MeowTheme.colors.onSurface)
+                                Icon(
+                                    action.icon.resolveCurrentRequired().rememberPainter(),
+                                    action.contentDescription,
+                                    Modifier.size(20.dp),
+                                    MeowTheme.colors.onSurface,
+                                )
                             }
                             AnchoredMenu(
                                 expanded = open,
@@ -950,6 +961,7 @@ internal abstract class TestThemeSuite(
         optionEnabled: ((T) -> Boolean)?,
         optionLeading: (@Composable (T) -> Unit)?,
         collapseOnSelection: Boolean,
+        leading: (@Composable () -> Unit)?,
     ) {
         var expanded by remember { mutableStateOf(false) }
         Box {
@@ -960,7 +972,7 @@ internal abstract class TestThemeSuite(
                 value = optionLabel(value),
                 enabled = enabled,
                 navigation = false,
-                leading = null,
+                leading = leading,
                 trailing = null,
                 onClick = { expanded = true },
             )
@@ -1402,7 +1414,7 @@ internal abstract class TestThemeSuite(
         modifier: Modifier,
         title: String?,
         style: MeowTipStyle,
-        icon: ImageVector?,
+        icon: Painter?,
         actionText: String?,
         onAction: (() -> Unit)?,
         actionModifier: Modifier,
@@ -1458,7 +1470,7 @@ internal abstract class TestThemeSuite(
         title: String,
         modifier: Modifier,
         message: String?,
-        icon: ImageVector?,
+        icon: Painter?,
         actionText: String?,
         onAction: (() -> Unit)?,
         actionModifier: Modifier,
@@ -1478,7 +1490,7 @@ internal abstract class TestThemeSuite(
 
     @Composable
     override fun Fab(
-        icon: ImageVector,
+        icon: Painter,
         contentDescription: String,
         onClick: () -> Unit,
         modifier: Modifier,
@@ -1504,12 +1516,11 @@ internal abstract class TestThemeSuite(
 
     @Composable
     override fun Icon(
-        imageVector: ImageVector,
+        painter: Painter,
         contentDescription: String?,
         modifier: Modifier,
         tint: Color,
     ) {
-        val painter = rememberVectorPainter(imageVector)
         Canvas(
             modifier =
                 modifier

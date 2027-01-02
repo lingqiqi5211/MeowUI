@@ -10,7 +10,7 @@ fun MeowEmptyState(
     title: String,
     modifier: Modifier = Modifier,
     message: String? = null,
-    icon: ImageVector? = null,
+    icon: MeowIconSpec? = null,
     actionText: String? = null,
     onAction: (() -> Unit)? = null,
     actionModifier: Modifier = Modifier,
@@ -19,11 +19,33 @@ fun MeowEmptyState(
         "onAction is required when actionText is provided"
     }
     val resolvedMessage = message?.takeIf(String::isNotBlank)
+    val resolvedIcon = icon?.resolveCurrentOrNull()?.rememberPainter()
     LocalMeowThemeSuite.current.feedback.EmptyState(
         title = title,
         modifier = modifier,
         message = resolvedMessage,
-        icon = icon,
+        icon = resolvedIcon,
+        actionText = actionText,
+        onAction = onAction,
+        actionModifier = actionModifier,
+    )
+}
+
+@Composable
+fun MeowEmptyState(
+    title: String,
+    modifier: Modifier = Modifier,
+    message: String? = null,
+    icon: ImageVector?,
+    actionText: String? = null,
+    onAction: (() -> Unit)? = null,
+    actionModifier: Modifier = Modifier,
+) {
+    MeowEmptyState(
+        title = title,
+        modifier = modifier,
+        message = message,
+        icon = icon?.let { MeowIconSpec.same(it) },
         actionText = actionText,
         onAction = onAction,
         actionModifier = actionModifier,

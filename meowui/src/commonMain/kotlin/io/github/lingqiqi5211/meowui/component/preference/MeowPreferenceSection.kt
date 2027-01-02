@@ -95,6 +95,7 @@ class MeowPreferenceSectionScope
         value: String? = null,
         leading: (@Composable () -> Unit)? = null,
         trailing: (@Composable () -> Unit)? = null,
+        icon: MeowIconSpec? = null,
     ) = preference(id) {
         MeowInfoPreference(
             title = title,
@@ -103,6 +104,7 @@ class MeowPreferenceSectionScope
             value = value,
             leading = leading,
             trailing = trailing,
+            icon = icon,
         )
     }
 
@@ -128,6 +130,7 @@ class MeowPreferenceSectionScope
         navigation: Boolean = false,
         leading: (@Composable () -> Unit)? = null,
         trailing: (@Composable () -> Unit)? = null,
+        icon: MeowIconSpec? = null,
         onClick: () -> Unit,
     ) = preference(id) {
         MeowActionPreference(
@@ -139,6 +142,7 @@ class MeowPreferenceSectionScope
             navigation = navigation,
             leading = leading,
             trailing = trailing,
+            icon = icon,
             onClick = onClick,
         )
     }
@@ -152,6 +156,7 @@ class MeowPreferenceSectionScope
         summary: String? = null,
         enabled: Boolean = true,
         leading: (@Composable () -> Unit)? = null,
+        icon: MeowIconSpec? = null,
     ) = preference(id) {
         MeowSwitchPreference(
             title = title,
@@ -161,6 +166,7 @@ class MeowPreferenceSectionScope
             summary = summary,
             enabled = enabled,
             leading = leading,
+            icon = icon,
         )
     }
 
@@ -172,6 +178,7 @@ class MeowPreferenceSectionScope
         summary: String? = null,
         enabled: Boolean = true,
         leading: (@Composable () -> Unit)? = null,
+        icon: MeowIconSpec? = null,
         onCheckedChange: (Boolean) -> Unit = {},
     ) = preference(id) {
         MeowSwitchPreference(
@@ -181,6 +188,7 @@ class MeowPreferenceSectionScope
             summary = summary,
             enabled = enabled,
             leading = leading,
+            icon = icon,
             onCheckedChange = onCheckedChange,
         )
     }
@@ -194,6 +202,7 @@ class MeowPreferenceSectionScope
         summary: String? = null,
         enabled: Boolean = true,
         leading: (@Composable () -> Unit)? = null,
+        icon: MeowIconSpec? = null,
     ) = preference(id) {
         MeowCheckboxPreference(
             title = title,
@@ -203,6 +212,7 @@ class MeowPreferenceSectionScope
             summary = summary,
             enabled = enabled,
             leading = leading,
+            icon = icon,
         )
     }
 
@@ -214,6 +224,7 @@ class MeowPreferenceSectionScope
         summary: String? = null,
         enabled: Boolean = true,
         leading: (@Composable () -> Unit)? = null,
+        icon: MeowIconSpec? = null,
         onCheckedChange: (Boolean) -> Unit = {},
     ) = preference(id) {
         MeowCheckboxPreference(
@@ -223,6 +234,7 @@ class MeowPreferenceSectionScope
             summary = summary,
             enabled = enabled,
             leading = leading,
+            icon = icon,
             onCheckedChange = onCheckedChange,
         )
     }
@@ -309,6 +321,8 @@ class MeowPreferenceSectionScope
         summary: String? = null,
         enabled: Boolean = true,
         optionLabel: (T) -> String = { it.toString() },
+        leading: (@Composable () -> Unit)? = null,
+        icon: MeowIconSpec? = null,
     ) = preference(id) {
         MeowPopupPreference(
             title = title,
@@ -319,6 +333,8 @@ class MeowPreferenceSectionScope
             summary = summary,
             enabled = enabled,
             optionLabel = optionLabel,
+            leading = leading,
+            icon = icon,
         )
     }
 
@@ -331,6 +347,8 @@ class MeowPreferenceSectionScope
         summary: String? = null,
         enabled: Boolean = true,
         optionLabel: (T) -> String = { it.toString() },
+        leading: (@Composable () -> Unit)? = null,
+        icon: MeowIconSpec? = null,
         onValueChange: (T) -> Unit = {},
     ) = preference(id) {
         MeowPopupPreference(
@@ -341,6 +359,8 @@ class MeowPreferenceSectionScope
             summary = summary,
             enabled = enabled,
             optionLabel = optionLabel,
+            leading = leading,
+            icon = icon,
             onValueChange = onValueChange,
         )
     }
@@ -360,6 +380,8 @@ class MeowPreferenceSectionScope
         },
         confirmText: String = "OK",
         cancelText: String = "Cancel",
+        leading: (@Composable () -> Unit)? = null,
+        icon: MeowIconSpec? = null,
     ) = preference(id) {
         MeowMultiChoicePreference(
             title = title,
@@ -373,6 +395,8 @@ class MeowPreferenceSectionScope
             valueText = valueText,
             confirmText = confirmText,
             cancelText = cancelText,
+            leading = leading,
+            icon = icon,
         )
     }
 
@@ -390,6 +414,8 @@ class MeowPreferenceSectionScope
         },
         confirmText: String = "OK",
         cancelText: String = "Cancel",
+        leading: (@Composable () -> Unit)? = null,
+        icon: MeowIconSpec? = null,
         onSelectedChange: (Set<String>) -> Unit = {},
     ) = preference(id) {
         MeowMultiChoicePreference(
@@ -403,6 +429,8 @@ class MeowPreferenceSectionScope
             valueText = valueText,
             confirmText = confirmText,
             cancelText = cancelText,
+            leading = leading,
+            icon = icon,
             onSelectedChange = onSelectedChange,
         )
     }
@@ -423,6 +451,8 @@ class MeowPreferenceSectionScope
         blankErrorText: String = MeowDefaultBlankErrorText,
         confirmText: String = "OK",
         cancelText: String = "Cancel",
+        leading: (@Composable () -> Unit)? = null,
+        icon: MeowIconSpec? = null,
         validator: (String) -> String? = { null },
     ) = preference(id) {
         MeowTextInputPreference(
@@ -440,6 +470,8 @@ class MeowPreferenceSectionScope
             blankErrorText = blankErrorText,
             confirmText = confirmText,
             cancelText = cancelText,
+            leading = leading,
+            icon = icon,
             validator = validator,
         )
     }
@@ -460,6 +492,8 @@ class MeowPreferenceSectionScope
         confirmText: String = "OK",
         cancelText: String = "Cancel",
         validator: (String) -> String? = { null },
+        leading: (@Composable () -> Unit)? = null,
+        icon: MeowIconSpec? = null,
         onValueChange: (String) -> Unit = {},
     ) = preference(id) {
         MeowTextInputPreference(
@@ -477,6 +511,8 @@ class MeowPreferenceSectionScope
             confirmText = confirmText,
             cancelText = cancelText,
             validator = validator,
+            leading = leading,
+            icon = icon,
             onValueChange = onValueChange,
         )
     }

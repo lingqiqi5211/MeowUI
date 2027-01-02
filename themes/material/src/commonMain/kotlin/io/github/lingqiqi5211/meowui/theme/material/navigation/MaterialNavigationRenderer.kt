@@ -37,7 +37,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -147,12 +147,13 @@ internal object MaterialNavigationRenderer : MeowNavigationRenderer {
             containerColor = containerColorOverride ?: ShortNavigationBarDefaults.containerColor,
         ) {
             items.forEachIndexed { index, item ->
+                val isSelected = index == selectedIndex
                 MaterialShortNavigationBarItem(
-                    selected = index == selectedIndex,
+                    selected = isSelected,
                     onClick = { onSelectItem(index) },
                     modifier = item.modifier,
                     enabled = item.enabled,
-                    icon = { MaterialNavigationIcon(item.icon, item.badge) },
+                    icon = { MaterialNavigationIcon(item.resolveIcon(isSelected).rememberPainter(), item.badge) },
                     label = { MaterialText(item.label) },
                 )
             }
@@ -242,11 +243,12 @@ internal object MaterialNavigationRenderer : MeowNavigationRenderer {
                 },
         ) {
             items.forEachIndexed { index, item ->
+                val isSelected = index == selectedIndex
                 WideNavigationRailItem(
                     railExpanded = showExpanded,
-                    selected = index == selectedIndex,
+                    selected = isSelected,
                     onClick = { onSelectItem(index) },
-                    icon = { MaterialNavigationIcon(item.icon, item.badge) },
+                    icon = { MaterialNavigationIcon(item.resolveIcon(isSelected).rememberPainter(), item.badge) },
                     label = { MaterialText(item.label) },
                     modifier = item.modifier,
                     enabled = item.enabled,
@@ -255,11 +257,12 @@ internal object MaterialNavigationRenderer : MeowNavigationRenderer {
             if (secondaryItems.isNotEmpty()) {
                 HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                 secondaryItems.forEachIndexed { index, item ->
+                    val isSelected = index == selectedSecondaryIndex
                     WideNavigationRailItem(
                         railExpanded = showExpanded,
-                        selected = index == selectedSecondaryIndex,
+                        selected = isSelected,
                         onClick = { onSelectSecondaryItem?.invoke(index) },
-                        icon = { MaterialNavigationIcon(item.icon, item.badge) },
+                        icon = { MaterialNavigationIcon(item.resolveIcon(isSelected).rememberPainter(), item.badge) },
                         label = { MaterialText(item.label) },
                         modifier = item.modifier,
                         enabled = item.enabled,
@@ -297,12 +300,12 @@ internal object MaterialNavigationRenderer : MeowNavigationRenderer {
 
 @Composable
 private fun MaterialNavigationIcon(
-    icon: ImageVector,
+    icon: Painter,
     badge: String?,
 ) {
     // ShortNavigationBarItem 与 WideNavigationRailItem 始终显示 label 文本，图标不再重复声明同名 contentDescription。
     val content = @Composable {
-        MaterialIcon(imageVector = icon, contentDescription = null)
+        MaterialIcon(painter = icon, contentDescription = null)
     }
     if (badge.isNullOrEmpty()) {
         content()

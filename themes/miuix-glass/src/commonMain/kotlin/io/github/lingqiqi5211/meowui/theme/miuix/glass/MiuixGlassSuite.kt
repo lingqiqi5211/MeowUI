@@ -10,7 +10,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
@@ -57,6 +57,7 @@ fun GlassSuite(
     exposedOptions: Set<MeowSuiteOption<*>> = setOf(MiuixSuiteOptions.MonetEnabled),
     overscrollBounceLabel: Pair<String, String> = MiuixOverscrollBounceLabel,
     tokenTransform: ((MeowColorScheme) -> MeowColorScheme)? = null,
+    symbolWeight: Float? = null,
 ): MiuixSuite =
     MiuixSuite(
         glass = DefaultMiuixGlassHooks(alwaysOn = true),
@@ -64,6 +65,7 @@ fun GlassSuite(
         exposedOptions = exposedOptions,
         overscrollBounceLabel = overscrollBounceLabel,
         tokenTransform = tokenTransform,
+        symbolWeight = symbolWeight,
     )
 
 /**
@@ -77,6 +79,7 @@ fun MiuixGlassSuite(
     exposedOptions: Set<MeowSuiteOption<*>> = setOf(MiuixSuiteOptions.MonetEnabled),
     overscrollBounceLabel: Pair<String, String> = MiuixOverscrollBounceLabel,
     tokenTransform: ((MeowColorScheme) -> MeowColorScheme)? = null,
+    symbolWeight: Float? = null,
 ): MiuixSuite =
     MiuixSuite(
         glass = DefaultMiuixGlassHooks(alwaysOn = false),
@@ -84,6 +87,7 @@ fun MiuixGlassSuite(
         exposedOptions = exposedOptions,
         overscrollBounceLabel = overscrollBounceLabel,
         tokenTransform = tokenTransform,
+        symbolWeight = symbolWeight,
     )
 
 @Immutable
@@ -348,6 +352,7 @@ internal data class DefaultMiuixGlassHooks(
         modifier: Modifier,
         summary: String?,
         enabled: Boolean,
+        leading: (@Composable () -> Unit)?,
         optionLabel: (T) -> String,
         optionSummary: ((T) -> String?)?,
         optionEnabled: ((T) -> Boolean)?,
@@ -363,6 +368,7 @@ internal data class DefaultMiuixGlassHooks(
             modifier = modifier,
             summary = summary,
             enabled = enabled,
+            leading = leading,
             optionLabel = optionLabel,
             optionSummary = optionSummary,
             optionEnabled = optionEnabled,
@@ -487,7 +493,7 @@ internal data class DefaultMiuixGlassHooks(
 
     @Composable
     override fun Fab(
-        icon: ImageVector,
+        icon: Painter,
         contentDescription: String,
         onClick: () -> Unit,
         modifier: Modifier,

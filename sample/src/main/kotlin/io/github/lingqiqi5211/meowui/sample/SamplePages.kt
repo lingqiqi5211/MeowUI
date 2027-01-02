@@ -20,7 +20,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import io.github.lingqiqi5211.meowui.component.MeowText
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.ViewSidebar
 import androidx.compose.material.icons.rounded.FilterList
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -59,6 +61,7 @@ import io.github.lingqiqi5211.meowui.component.MeowTip
 import io.github.lingqiqi5211.meowui.component.MeowTipStyle
 import io.github.lingqiqi5211.meowui.component.MeowWindowHeight
 import io.github.lingqiqi5211.meowui.component.MeowWindowWidth
+import io.github.lingqiqi5211.meowui.component.meowIcon
 import io.github.lingqiqi5211.meowui.component.meowScaffoldScroll
 import io.github.lingqiqi5211.meowui.core.MeowUiStyle
 import io.github.lingqiqi5211.meowui.preference.rememberMeowPreferenceValue
@@ -67,6 +70,9 @@ import io.github.lingqiqi5211.meowui.theme.MeowAppearance
 import io.github.lingqiqi5211.meowui.theme.MeowBlur
 import io.github.lingqiqi5211.meowui.theme.MeowTheme
 import kotlin.math.roundToInt
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Filter
+import top.yukonga.miuix.kmp.icon.symbol.Theme
 
 @Composable
 internal fun ComponentsTabPage(onOpenAppearance: () -> Unit) {
@@ -365,7 +371,7 @@ internal fun LazyListTabPage(
                     MeowEmptyState(
                         title = "No matching rules",
                         message = "No entries match \"$query\".",
-                        icon = Icons.Rounded.FilterList,
+                        icon = meowIcon(material = Icons.Rounded.FilterList, miuix = MiuixIcons.Symbol.Filter),
                         actionText = "Clear search",
                         onAction = onClearQuery,
                     )
@@ -407,7 +413,7 @@ internal fun LazyListTabPage(
                 MeowEmptyState(
                     title = "No matching rules",
                     message = "No entries match \"$query\". Clear the filter or tap + to add a new rule.",
-                    icon = Icons.Rounded.FilterList,
+                    icon = meowIcon(material = Icons.Rounded.FilterList, miuix = MiuixIcons.Symbol.Filter),
                     actionText = "Clear search",
                     onAction = onClearQuery,
                 )
@@ -611,6 +617,7 @@ internal fun SettingsTabPage(
                 id = "openAppearance",
                 title = "Theme & appearance",
                 summary = "Colors, dark mode, UI style, blur, Miuix Glass, and scale",
+                icon = meowIcon(material = Icons.Outlined.Palette, miuix = MiuixIcons.Symbol.Theme),
                 value =
                     when {
                         appearance.style != MeowUiStyle.Miuix -> "Material"
@@ -624,6 +631,7 @@ internal fun SettingsTabPage(
                 id = "openDualPane",
                 title = "Dual-pane layout demo",
                 summary = "Standalone master-detail showcase via MeowAdaptiveLayout",
+                icon = meowIcon(material = Icons.Outlined.ViewSidebar),
                 navigation = true,
                 onClick = onOpenDualPaneDemo,
             )
@@ -688,7 +696,7 @@ internal fun SettingsTabPage(
                 info(
                     id = "icons",
                     title = "Bring your own icons",
-                    summary = "Pass any ImageVector to navigation, menus and actions",
+                    summary = "Bind native Material ImageVector and Miuix VariableSymbol via meowIcon(...)",
                 )
             }
         }

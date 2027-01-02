@@ -30,6 +30,7 @@ MeowUI 的公共组件只暴露一套业务 API。`MeowTheme` 根据 `MeowUiStyl
 | 页面栈 | `MeowNavHost`（调用侧持有返回栈 `List`；宿主负责推入/弹出转场、预测式返回拖拽与页面层级） |
 | 容器 | `MeowBottomSheet`、`MeowAdaptiveLayout`、`MeowCard`（首页式状态卡/信息卡；`containerColor` 给状态色调，`index`/`count` 让相邻卡片在 Material 下拼成分组卡片）、`MeowFab` |
 | 提示与刷新 | `MeowTip`、`MeowText`、`MeowEmptyState`、`MeowPullToRefresh`、`MeowLoadingIndicator`、`rememberMeowSnackbarState` |
+| 图标 | `MeowIconSpec`、`MeowIconSource`、`meowIcon`、`MeowIcon` |
 | 取色（`:meowui-color`） | `MeowColorPicker`、`MeowColorPickerDialog`、`MeowColorPickerDefaults`、`MeowColorPalette`、`MeowColorPaletteDialog` |
 | 效果 | `MeowScaffoldEffect` |
 
@@ -265,34 +266,80 @@ MeowActionPreference(
 
 ### 带图标的列表项
 
-Switch、Checkbox、Action 都有可为空的 `leading` 槽位，用来做“左侧图标 + 常规列表项”的行。两种常见形态（sample 的 Controls 页有完整示例）：
+设置行（`MeowInfoPreference`、`MeowActionPreference`、`MeowSwitchPreference`、`MeowCheckboxPreference`、`MeowPopupPreference`、`MeowMultiChoicePreference`、`MeowTextInputPreference` 及对应分组行助手）同时提供 `icon: MeowIconSpec? = null` 与 `leading: (@Composable () -> Unit)? = null`：
+
+- 常规图标直接传 `icon = meowIcon(...)`：只填 `material` 时仅在 Material 3 Expressive 显示，Miuix（含 Glass）下不渲染且不留占位缩进；只填 `miuix` 反之；同时传 `leading` 时优先使用 `leading`。
+- 自定义复杂内容（如 40dp 应用图标）使用 `leading` 槽位。
 
 ```kotlin
-// 应用列表（HyperCeiler 首页式）：大图标 + 应用名/包名
+// 1. 仅 Material 显示图标，Miuix 下无图标无缩进
+MeowActionPreference(
+    title = "外观与主题",
+    icon = meowIcon(material = Icons.Outlined.Palette),
+    navigation = true,
+    onClick = onOpenAppearance,
+)
+
+// 2. 两套主题各自填入原生图标（Material 用 ImageVector，Miuix 用 VariableSymbol）
+MeowActionPreference(
+    title = "外观与主题",
+    icon = meowIcon(material = Icons.Outlined.Palette, miuix = MiuixIcons.Symbol.Theme),
+    navigation = true,
+    onClick = onOpenAppearance,
+)
+
+// 3. 应用列表（自定义大图标）仍用 leading 槽位
 MeowActionPreference(
     title = "Meow Music",
     summary = "com.meow.music",
-    leading = { AppIcon(packageInfo) }, // 约 40dp，通常是真实应用图标
+    leading = { AppIcon(packageInfo) },
     onClick = { openAppConfig() },
-)
-
-// 选项列表（带图标的设置式列表项）：小图标 + 标题/摘要
-MeowActionPreference(
-    title = "Theme palette",
-    summary = "Seed color and palette style",
-    leading = {
-        Image(
-            imageVector = Icons.Rounded.Palette,
-            contentDescription = null,
-            modifier = Modifier.size(24.dp),
-            colorFilter = ColorFilter.tint(MeowTheme.colors.onSurfaceVariant),
-        )
-    },
-    onClick = onOpenPalette,
 )
 ```
 
-`leading` 为 null 时布局自动收紧，同一分组内可以混排有图标和无图标的行。
+`icon` 在当前风格解析为 `null` 且 `leading == null` 时，布局自动收紧，同一分组内可自由混排有图标和无图标的行。
+
+## 跨风格图标（`MeowIconSpec` 与 `MeowIcon`）
+
+库不内置图标映射表，由调用侧按主题分别填入各自原生的图标：`Material 3 Expressive` 使用 Compose `ImageVector`（如 `Icons.Outlined.*` / `Icons.Rounded.*`），`Miuix`（含 Glass）直接复用 `:themes:meowui-miuix` 以 `api` 暴露的 `MiuixIcons.Symbol.*`（`VariableSymbol`，支持连续字重 `SymbolWeights.*`）。
+
+```kotlin
+// 双套原生图标
+val homeIcon = meowIcon(
+    material = Icons.Outlined.Home,
+    miuix = MiuixIcons.Symbol.Home,
+)
+
+// 选中态支持图标切换或 Miuix 字重加重；未填某套主题的 selectedIcon 时自动保持该主题的普通图标
+val navItems = listOf(
+    MeowNavigationItem(
+        label = "首页",
+        icon = homeIcon,
+        selectedIcon = meowIcon(material = Icons.Rounded.Home, miuix = MiuixIcons.Symbol.HomeFill),
+    ),
+    MeowNavigationItem(
+        label = "弹窗",
+        icon = meowIcon(material = Icons.Outlined.Apps, miuix = MiuixIcons.Symbol.Widget),
+        selectedIcon = meowIcon(
+            material = Icons.Rounded.Apps,
+            miuix = MiuixIcons.Symbol.Widget,
+            miuixWeight = SymbolWeights.Demibold,
+        ),
+    ),
+)
+
+// 独立绘制组件（当前风格未填时不渲染、不占位）
+MeowIcon(
+    icon = meowIcon(material = Icons.Rounded.Info, miuix = MiuixIcons.Symbol.Info),
+    contentDescription = "关于",
+)
+```
+
+- **可选槽位 vs 必填槽位**：
+  - 可选槽位（设置列表行 `icon`、`MeowMenuItem.icon`、`MeowTip.icon`、`MeowEmptyState.icon`、`MeowIcon`）：当前风格未填时隐藏且不占位。
+  - 必填槽位（`MeowNavigationItem.icon`、`MeowTopBarAction.Icon`、`MeowTopBarAction.Menu`、`MeowFab`）：只填了一侧时自动回退到已填的一侧（等同 `MeowIconSpec.same(...)`）。
+  - 直接传入 `ImageVector` 的原有写法继续可用，两套主题共用同一个图标；`copy(icon = ...)` 等少数写法需要调整，见[迁移指南](migration-0.1-to-0.2.md#图标)。
+- **Miuix `VariableSymbol` 字重**：默认跟随 `MiuixSuite(symbolWeight = ...)` / `GlassSuite(symbolWeight = ...)` / `MiuixGlassSuite(symbolWeight = ...)`（默认 `null`，取每个符号自身 `defaultWeight`），单个图标可通过 `miuixWeight` / `miuixGlassWeight` 覆盖。`miuixGlass` 默认复用 `miuix`，仅在经典 Miuix 与 Glass 需要区分实心/空心或字重时单独指定；只想给 Glass 配图标时使用 `meowGlassIcon(...)`。普通图标位通过 `rememberSymbolPainter` 绘制；底层硬性要求 `ImageVector` 的导航槽位走进程级有界缓存。
 
 ### Button
 
@@ -583,7 +630,7 @@ MeowNavigationBar(
 - `showFloatingLabels = false` 可隐藏悬浮底栏图标下方的名称，仅悬浮样式受影响。
 - sample 的“Floating bottom bar”开关可直接比较普通与悬浮样式。
 - `badge` 为空时不显示；`enabled = false` 时该项不可操作。
-- Miuix Glass 限制（受上游 `GlassNavigationItem` / `GlassNavigationBar` / `GlassNavigationRail` 约束）：`MeowNavigationItem.enabled = false` 仍会拦截点击不触发切页，但外观与无障碍状态不区分禁用态；单条 `MeowNavigationItem.modifier` 与侧栏自定义 `header` 槽位在 Glass 风格下不生效。
+- Miuix Glass 限制（受上游 `GlassNavigationItem` / `GlassNavigationBar` / `GlassNavigationRail` 约束）：`MeowNavigationItem.enabled = false` 仍会拦截点击不触发切页，但外观与无障碍状态不区分禁用态；单条 `MeowNavigationItem.modifier` 与侧栏自定义 `header` 槽位在 Glass 风格下不生效；Glass 底栏的 `selectedIcon` 与 `icon` 不同时，切换选中项会重建对应条目，键盘焦点与颜色过渡不会延续，需要保持键盘焦点时 Glass 两种状态应使用同一图标。
 - 重复点击当前项不会再次触发切页；悬浮指示器拖动时会接管并取消旧动画，松手后只提交一次最终目标。
 
 ## 底部导航页面外壳

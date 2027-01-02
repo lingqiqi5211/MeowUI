@@ -9,7 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import io.github.lingqiqi5211.meowui.component.MeowAppearanceLabels
@@ -22,6 +22,7 @@ import io.github.lingqiqi5211.meowui.component.MeowPreferenceSectionScope
 import io.github.lingqiqi5211.meowui.component.MeowTabRowStyle
 import io.github.lingqiqi5211.meowui.component.MeowTopBarAction
 import io.github.lingqiqi5211.meowui.core.MeowSuiteOption
+import io.github.lingqiqi5211.meowui.core.MeowUiStyle
 import io.github.lingqiqi5211.meowui.spi.InternalMeowUiApi
 import io.github.lingqiqi5211.meowui.spi.MeowBackdropHandle
 import io.github.lingqiqi5211.meowui.spi.MeowBlurExtension
@@ -178,6 +179,7 @@ interface MiuixGlassHooks {
         modifier: Modifier,
         summary: String?,
         enabled: Boolean,
+        leading: (@Composable () -> Unit)?,
         optionLabel: (T) -> String,
         optionSummary: ((T) -> String?)?,
         optionEnabled: ((T) -> Boolean)?,
@@ -247,7 +249,7 @@ interface MiuixGlassHooks {
 
     @Composable
     fun Fab(
-        icon: ImageVector,
+        icon: Painter,
         contentDescription: String,
         onClick: () -> Unit,
         modifier: Modifier,
@@ -259,13 +261,20 @@ interface MiuixGlassHooks {
  * 递归把 [MeowMenuItem] 分组转换为 Miuix `DropdownEntry`，叶子项点选时触发 `Confirm` 触感。
  */
 @InternalMeowUiApi
-fun List<List<MeowMenuItem>>.toMiuixDropdownEntries(haptics: MeowHaptics): List<DropdownEntry> =
+fun List<List<MeowMenuItem>>.toMiuixDropdownEntries(
+    haptics: MeowHaptics,
+    isGlass: Boolean = false,
+): List<DropdownEntry> =
     map { group ->
-        DropdownEntry(items = group.map { it.toMiuixDropdownItem(haptics) })
+        DropdownEntry(items = group.map { it.toMiuixDropdownItem(haptics, isGlass) })
     }
 
-private fun MeowMenuItem.toMiuixDropdownItem(haptics: MeowHaptics): DropdownItem {
+private fun MeowMenuItem.toMiuixDropdownItem(
+    haptics: MeowHaptics,
+    isGlass: Boolean,
+): DropdownItem {
     val onPicked = onClick
+    val resolvedIcon = icon?.resolveOrNull(MeowUiStyle.Miuix, isGlass = isGlass)
     return DropdownItem(
         text = text,
         summary = summary,
@@ -276,15 +285,15 @@ private fun MeowMenuItem.toMiuixDropdownItem(haptics: MeowHaptics): DropdownItem
             onPicked()
         },
         icon =
-            icon?.let { image ->
+            resolvedIcon?.let { source ->
                 { modifier ->
                     MiuixIcon(
-                        imageVector = image,
+                        painter = source.rememberPainter(),
                         contentDescription = null,
                         modifier = modifier,
                     )
                 }
             },
-        children = children.takeIf { it.isNotEmpty() }?.map { it.toMiuixDropdownItem(haptics) },
+        children = children.takeIf { it.isNotEmpty() }?.map { it.toMiuixDropdownItem(haptics, isGlass) },
     )
 }

@@ -310,6 +310,7 @@ internal object MiuixPreferenceRenderer : MeowPreferenceRenderer {
         optionEnabled: ((T) -> Boolean)?,
         optionLeading: (@Composable (T) -> Unit)?,
         collapseOnSelection: Boolean,
+        leading: (@Composable () -> Unit)?,
     ) {
         MiuixPopupPreferenceContent(
             title = title,
@@ -319,6 +320,7 @@ internal object MiuixPreferenceRenderer : MeowPreferenceRenderer {
             modifier = modifier,
             summary = summary,
             enabled = enabled,
+            leading = leading,
             optionLabel = optionLabel,
             optionSummary = optionSummary,
             optionEnabled = optionEnabled,

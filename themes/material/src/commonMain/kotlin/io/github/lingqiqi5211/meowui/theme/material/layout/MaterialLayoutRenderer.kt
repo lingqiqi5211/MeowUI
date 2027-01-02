@@ -35,6 +35,7 @@ import io.github.lingqiqi5211.meowui.component.MeowTopBar
 import io.github.lingqiqi5211.meowui.component.MeowTopBarAction
 import io.github.lingqiqi5211.meowui.component.meowScaffoldScroll
 import io.github.lingqiqi5211.meowui.component.rememberMeowHaptics
+import io.github.lingqiqi5211.meowui.component.resolveCurrentRequired
 import io.github.lingqiqi5211.meowui.component.resolvedGroups
 import io.github.lingqiqi5211.meowui.spi.LocalMeowBackdropHandle
 import io.github.lingqiqi5211.meowui.spi.LocalMeowConfig
@@ -254,7 +255,7 @@ private fun MaterialTopBarAction(action: MeowTopBarAction) {
                 enabled = action.enabled,
             ) {
                 MaterialIcon(
-                    imageVector = action.icon,
+                    painter = action.icon.resolveCurrentRequired().rememberPainter(),
                     contentDescription = action.contentDescription,
                 )
             }
@@ -284,7 +285,7 @@ private fun MaterialTopBarAction(action: MeowTopBarAction) {
                 enabled = action.enabled && groups.isNotEmpty(),
             ) {
                 MaterialIcon(
-                    imageVector = action.icon,
+                    painter = action.icon.resolveCurrentRequired().rememberPainter(),
                     contentDescription = action.contentDescription,
                 )
                 MaterialAnchoredMenu(
